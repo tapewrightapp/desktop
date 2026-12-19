@@ -23,10 +23,11 @@ public static class FfmpegPlexArguments
 
     /// <param name="master">The master. It is only read.</param>
     /// <param name="copy">The MP4 file to make. It must not exist yet.</param>
-    /// <param name="from">Where the movie starts on the tape.</param>
+    /// <param name="from">Where the copy starts on the tape.</param>
     /// <param name="to">Where it ends.</param>
     /// <param name="useNvidia">Uses an NVIDIA graphics card for the video.</param>
-    public static IReadOnlyList<string> Build(string master, string copy, TimeSpan from, TimeSpan to, bool useNvidia = false)
+    /// <param name="chapters">A file with chapter marks, if the copy has any.</param>
+    public static IReadOnlyList<string> Build(string master, string copy, TimeSpan from, TimeSpan to, bool useNvidia = false, string? chapters = null)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(from, TimeSpan.Zero);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(to, from);
@@ -36,6 +37,7 @@ public static class FfmpegPlexArguments
         [
             "-hide_banner", "-nostats", "-loglevel", "error", "-progress", "pipe:1", "-n",
             "-ss", Seconds(from), "-t", Seconds(to - from), "-i", master,
+            .. chapters is null ? (string[])[] : ["-f", "ffmetadata", "-i", chapters, "-map_chapters", "1"],
             "-map", "0:v", "-map", "0:a",
             "-filter:v", Film, "-fps_mode:v", "cfr", "-r", "24000/1001",
             .. useNvidia ? NvidiaCard : Processor,
@@ -44,5 +46,17 @@ public static class FfmpegPlexArguments
             "-filter:a", "aresample=async=1000:first_pts=0", "-c:a", "aac", "-b:a", "192k",
             "-movflags", "+faststart", copy,
         ];
+    }
+
+    /// <summary>Describes two chapters, so the previews can be watched or skipped.</summary>
+    public static string PreviewChapters(TimeSpan from, TimeSpan movie, TimeSpan to)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(movie, from);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(to, movie);
+        static string Chapter(string title, TimeSpan start, TimeSpan end) => string.Create(
+            CultureInfo.InvariantCulture,
+            $"[CHAPTER]\nTIMEBASE=1/1000\nSTART={(long)start.TotalMilliseconds}\nEND={(long)end.TotalMilliseconds}\ntitle={title}\n");
+
+        return ";FFMETADATA1\n" + Chapter("Previews", TimeSpan.Zero, movie - from) + Chapter("Movie", movie - from, to - from);
     }
 }

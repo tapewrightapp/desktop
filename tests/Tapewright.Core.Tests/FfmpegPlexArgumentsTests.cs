@@ -17,6 +17,16 @@ public class FfmpegPlexArgumentsTests
         Assert.Contains("h264_nvenc", FfmpegPlexArguments.Build("m", "c", TimeSpan.Zero, TimeSpan.FromSeconds(1), useNvidia: true));
 
     [Fact]
+    public void Previews_get_their_own_chapter()
+    {
+        string chapters = FfmpegPlexArguments.PreviewChapters(TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(672.5), TimeSpan.FromSeconds(5960.5));
+
+        Assert.Contains("START=0\nEND=642500\ntitle=Previews", chapters, StringComparison.Ordinal);
+        Assert.Contains("START=642500\nEND=5930500\ntitle=Movie", chapters, StringComparison.Ordinal);
+        Assert.Contains("-map_chapters", FfmpegPlexArguments.Build("m", "c", TimeSpan.Zero, TimeSpan.FromSeconds(1), chapters: "x"));
+    }
+
+    [Fact]
     public void Refuses_an_end_before_the_start() =>
         Assert.Throws<ArgumentOutOfRangeException>(() => FfmpegPlexArguments.Build("m", "c", TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(1)));
 }

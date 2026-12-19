@@ -54,9 +54,17 @@ public sealed class MasterMaker(string ffmpeg)
     }
 
     /// <summary>Makes a movie's viewing copy, which appears only once it is complete.</summary>
+    /// <param name="master">The master. It is only read.</param>
+    /// <param name="copy">The MP4 file to make. It must not exist yet.</param>
+    /// <param name="from">Where the copy starts on the tape.</param>
+    /// <param name="to">Where it ends.</param>
+    /// <param name="movie">Where the movie starts, if the copy keeps the previews before it.</param>
+    /// <param name="useNvidia">Uses an NVIDIA graphics card for the video.</param>
+    /// <param name="progress">Told the step and how much of the copy is done.</param>
+    /// <param name="cancel">Stops the work and removes what was made so far.</param>
     /// <exception cref="InvalidDataException">ffmpeg reported a problem.</exception>
     public async Task MakePlexCopyAsync(
-        string master, string copy, TimeSpan from, TimeSpan to, bool useNvidia, Action<string, TimeSpan>? progress = null, CancellationToken cancel = default)
+        string master, string copy, TimeSpan from, TimeSpan to, TimeSpan? movie, bool useNvidia, Action<string, TimeSpan>? progress = null, CancellationToken cancel = default)
     {
         if (File.Exists(copy))
         {
@@ -67,7 +75,14 @@ public sealed class MasterMaker(string ffmpeg)
         try
         {
             string made = Path.Combine(work, "copy.mp4");
-            await RunAsync(FfmpegPlexArguments.Build(master, made, from, to, useNvidia), "Plex copy", progress, cancel);
+            string? chapters = null;
+            if (movie is { } start)
+            {
+                chapters = Path.Combine(work, "chapters.txt");
+                await File.WriteAllTextAsync(chapters, FfmpegPlexArguments.PreviewChapters(from, start, to), cancel);
+            }
+
+            await RunAsync(FfmpegPlexArguments.Build(master, made, from, to, useNvidia, chapters), "Plex copy", progress, cancel);
             File.Move(made, copy);
         }
         finally
