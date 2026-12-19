@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Tapewright.Core/Tapewright.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Tapewright.Core.Tests/Tapewright.Core.Tests.csproj" />
+  </Folder>
+</Solution>
