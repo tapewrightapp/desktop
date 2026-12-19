@@ -32,6 +32,14 @@ Needs Windows and the [.NET 10 SDK](https://dotnet.microsoft.com/download).
 dotnet test
 ```
 
+## Trying the recorder
+
+Needs FFmpeg 5.1 or later. This records a simulated tape, so no VCR is needed:
+
+```powershell
+dotnet run --project src/Tapewright.Recorder -- --output test.mkv --simulate-seconds 10 --stop-after-blank-seconds 5
+```
+
 ## Hardware
 
 The I-O DATA GV-USB2 with NTSC tapes is the only planned target for now.

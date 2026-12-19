@@ -17,4 +17,5 @@ jobs:
         with:
           global-json-file: global.json
       - run: dotnet format --verify-no-changes
-      - run: dotnet test --configuration Release
+      - run: dotnet build --configuration Release
+      - run: dotnet test --configuration Release --no-build
