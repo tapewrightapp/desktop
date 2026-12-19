@@ -33,6 +33,16 @@ public sealed class LibraryViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task A_lookup_without_internet_explains_itself_and_keeps_the_barcode()
+    {
+        Scan("012345678905");
+        await _screen.LookUpCommand.ExecuteAsync(null);
+
+        Assert.Contains("could not be reached", _screen.Notice);
+        Assert.Equal("012345678905", _screen.NewBarcode);
+    }
+
+    [Fact]
     public void Each_list_shows_the_right_tapes()
     {
         Add("Wanted");
@@ -91,7 +101,7 @@ public sealed class LibraryViewModelTests : IDisposable
         Assert.Equal(900, _screen.Selected!.Picture!.PixelSize.Height);
     }
 
-    private LibraryViewModel Open() => new(Path.Combine(_folder, "library.db"), "no film list");
+    private LibraryViewModel Open() => new(Path.Combine(_folder, "library.db"), "no film list", new BarcodeLookup(new HttpClient(new Offline())));
 
     private void Reopen()
     {
@@ -109,6 +119,12 @@ public sealed class LibraryViewModelTests : IDisposable
     {
         _screen.Query = barcode;
         _screen.SubmitCommand.Execute(null);
+    }
+
+    private sealed class Offline : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            throw new HttpRequestException("No internet");
     }
 
     private List<string> Titles(TapeFilter filter)

@@ -41,8 +41,11 @@
         </TextBox.KeyBindings>
       </TextBox>
 
-      <TextBlock Grid.Row="1" Text="{Binding Notice}" Foreground="{StaticResource Warn}" Margin="2,12,0,2" TextWrapping="Wrap"
-                 IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="2,12,0,2" IsVisible="{Binding HasNewBarcode}">
+        <TextBlock Text="{Binding Notice}" Foreground="{StaticResource Warn}" TextWrapping="Wrap" VerticalAlignment="Center" />
+        <Button Grid.Column="1" Content="Look it up online" Command="{Binding LookUpCommand}"
+                ToolTip.Tip="Sends only this barcode to UPCitemdb, a free service." />
+      </Grid>
 
       <Border Grid.Row="2" Background="#16181B" CornerRadius="12" Padding="6" Margin="0,8,0,0" IsVisible="{Binding CanAddTyped}">
         <StackPanel>
@@ -138,6 +141,8 @@
             <Button Content="{Binding #View.((l:LibraryViewModel)DataContext).RemoveText}"
                     Command="{Binding #View.((l:LibraryViewModel)DataContext).RemoveCommand}" />
           </StackPanel>
+          <Button Content="Look for this tape on ctlgs.org" Click="OnOpenCtlgs" Margin="0,8,0,0"
+                  ToolTip.Tip="Opens a community catalogue of releases in your browser." />
           <TextBlock x:Name="FileProblem" Classes="attention" FontSize="13" TextWrapping="Wrap" Margin="0,8,0,0" />
         </StackPanel>
       </ScrollViewer>

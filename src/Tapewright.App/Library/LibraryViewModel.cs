@@ -1,5 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.Net;
+using System.Text.Json;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -33,9 +35,11 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     private readonly TapeLibrary _library;
     private readonly FilmCatalogue? _catalogue;
     private readonly List<TapeItem> _all;
+    private readonly BarcodeLookup _lookup;
 
-    public LibraryViewModel(string libraryPath, string cataloguePath)
+    public LibraryViewModel(string libraryPath, string cataloguePath, BarcodeLookup lookup)
     {
+        _lookup = lookup;
         _library = new TapeLibrary(libraryPath);
         _catalogue = File.Exists(cataloguePath) ? new FilmCatalogue(cataloguePath) : null;
         _all = [.. _library.All().Select(Load)];
@@ -56,7 +60,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
 
     /// <summary>Gets or sets a scanned barcode that is waiting for its film.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Notice))]
+    [NotifyPropertyChangedFor(nameof(Notice), nameof(HasNewBarcode))]
     public partial string? NewBarcode { get; set; }
 
     /// <summary>Gets or sets a value indicating whether Remove has been pressed once.</summary>
@@ -76,9 +80,16 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
 
     public string AddTypedText => $"Add “{Query.Trim()}” as typed";
 
+    /// <summary>Gets or sets what went wrong with an online lookup, if anything.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Notice))]
+    public partial string? LookupProblem { get; set; }
+
+    public bool HasNewBarcode => NewBarcode is not null;
+
     public string? Notice => NewBarcode is null
         ? null
-        : $"New barcode {NewBarcode}. Find its film, and Tapewright will know this tape next time.";
+        : LookupProblem ?? $"New barcode {NewBarcode}. Find its film, and Tapewright will know this tape next time.";
 
     public string RemoveText => IsRemoving ? "Press again to remove" : "Remove from library";
 
@@ -130,11 +141,49 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
 
         Query = string.Empty;
         TapeItem? known = _all.FirstOrDefault(t => t.Tape.Barcode == typed);
+        LookupProblem = null;
         NewBarcode = known is null ? typed : null;
         if (known is not null)
         {
             Filter = TapeFilter.All;
             Selected = known;
+        }
+    }
+
+    /// <summary>Searches with the title an online service has for the new barcode.</summary>
+    [RelayCommand]
+    private async Task LookUpAsync()
+    {
+        if (NewBarcode is not { } barcode)
+        {
+            return;
+        }
+
+        LookupProblem = null;
+        try
+        {
+            string? title = await _lookup.FindTitleAsync(barcode);
+            if (NewBarcode != barcode)
+            {
+                return; // Another tape was scanned in the meantime.
+            }
+
+            if (title is null)
+            {
+                LookupProblem = $"UPCitemdb does not know {barcode}. Type the film's title instead.";
+            }
+            else
+            {
+                Query = title;
+            }
+        }
+        catch (HttpRequestException problem) when (problem.StatusCode == HttpStatusCode.TooManyRequests)
+        {
+            LookupProblem = "UPCitemdb allows 6 lookups a minute and 100 a day. Try again later, or type the title.";
+        }
+        catch (Exception problem) when (problem is HttpRequestException or TaskCanceledException or JsonException)
+        {
+            LookupProblem = "UPCitemdb could not be reached. Type the film's title instead.";
         }
     }
 

@@ -17,6 +17,15 @@ public sealed partial class LibraryView : UserControl
         }
     }
 
+    private async void OnOpenCtlgs(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is LibraryViewModel { Selected: { } tape } && TopLevel.GetTopLevel(this) is { } window)
+        {
+            await window.Launcher.LaunchUriAsync(
+                new Uri("https://ctlgs.org/search/?q=" + Uri.EscapeDataString(tape.Title)));
+        }
+    }
+
     private async void OnExport(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not LibraryViewModel model || TopLevel.GetTopLevel(this) is not { } window)

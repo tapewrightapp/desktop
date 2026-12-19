@@ -30,19 +30,21 @@ This records how the project limits risk. It is not legal advice.
 
 ## Lists of VHS releases
 
-Checked on 2026-12-19. These would add release years, catalogue numbers and barcodes.
+Checked on 2026-12-19, using the Lion King tape's barcode. The rule is to use only services that
+publish an offer anyone may take up, so that nothing depends on private permission.
 
-- **[ctlgs](https://ctlgs.org/about/)** is the best lead. It is edited by its community and holds the
-  old Filmogs database. No licence was found on its site, and its `robots.txt` keeps automated tools
-  out of its search and API. Ask before using any of its data.
-- **VHSCollector** could not be reached. Ask before using any of its data.
-- **[UPCitemdb](https://www.upcitemdb.com/terms)** recognised the Lion King barcode in its free trial.
-  Its terms call for registration and limit use to the customer's own operations. Before adding it,
-  confirm that an open-source app may use it, and test it with barcodes from real tapes. It would be
-  optional, and send only the barcode.
-
-Nothing is copied from these sites, by hand or by script, without permission. Being factual does not
-settle it: site terms and database rights, especially in Europe, can still apply.
+- **UPCitemdb: used for single barcode lookups.** It recognised the tape. Its
+  [documentation](https://www.upcitemdb.com/wp/docs/main/development/api-rate-limits/) offers a free
+  plan without a key, 100 requests a day for each connection. Its
+  [general terms](https://www.upcitemdb.com/terms) mention registration and do not cover storage, so
+  Tapewright stays cautious: it asks only when the user presses a button, sends only the barcode, and
+  keeps nothing from the answer. The title found there only searches the Wikidata list.
+- **[ctlgs](https://ctlgs.org/about/): opened in the browser only.** It has good details of releases,
+  but no published licence or API, and its `robots.txt` keeps automated tools out of its search and
+  API. That file is not a law, but it is a clear request, and an app sent to many people should respect it.
+- **MusicBrainz, the Library of Congress and Open Library: not used.** None recognised the tape.
+  MusicBrainz lists about 1,400 VHS releases.
+- **VHSCollector: not used.** It could not be reached, and no public API was found.
 
 ## Copying commercial tapes
 

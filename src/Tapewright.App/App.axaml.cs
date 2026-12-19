@@ -3,6 +3,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Tapewright.App.Library;
 using Tapewright.Core;
+using Tapewright.Library;
 
 namespace Tapewright.App;
 
@@ -14,10 +15,13 @@ public sealed class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("Tapewright/0.1");
             var library = new LibraryViewModel(
                 Option(desktop.Args, "--library") ?? Path.Combine(
                     Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Tapewright", "library.db"),
-                Path.Combine(AppContext.BaseDirectory, "movies.db"));
+                Path.Combine(AppContext.BaseDirectory, "movies.db"),
+                new BarcodeLookup(http));
             desktop.MainWindow = new MainWindow(library)
             {
                 DataContext = new RecordingViewModel(Option(desktop.Args, "--live") ?? LiveFeed.DefaultName),
