@@ -171,7 +171,7 @@ for (int n = 0; pictures.ReadAtLeast(picture, picture.Length, throwOnEndOfStream
 
     if (n % (60 * MonitorPicture.PerSecond) == 0)
     {
-        Console.WriteLine($"{time:hh\\:mm\\:ss}  {(tape.PictureSeen ? "picture seen" : "waiting for a picture")}");
+        Console.WriteLine($"{time:hh\\:mm\\:ss}  {(!tape.PictureSeen ? "waiting for a picture" : tape.IsBlank ? "blank since the last picture" : "recording")}");
     }
 }
 
