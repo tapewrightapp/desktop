@@ -21,10 +21,12 @@ archive copy is exact, and makes copies that are nice to watch.
 
 1. Recording engine: lossless capture, missing-frame log, end-of-tape detection
 2. Master pipeline: trim, FFV1, exact-copy check
-3. WinUI 3 app with live preview
+3. [Avalonia](https://github.com/AvaloniaUI/Avalonia) app with live preview and diagnostics
 4. Calibration screen for capture card and VCR settings
 5. Regular and AI Enhanced copies
 6. Multi-pass recording
+
+More detail is in the [roadmap](docs/roadmap.md).
 
 ## Building
 
@@ -32,6 +34,14 @@ Needs Windows and the [.NET 10 SDK](https://dotnet.microsoft.com/download).
 
 ```powershell
 dotnet test
+```
+
+## Trying the interface
+
+A mock-up of the Record screen, using a simulated tape:
+
+```powershell
+dotnet run --project src/Tapewright.App
 ```
 
 ## Trying the recorder
@@ -44,7 +54,8 @@ dotnet run --project src/Tapewright.Recorder -- --output test.mkv --simulate-sec
 
 ## Hardware
 
-The I-O DATA GV-USB2 with NTSC tapes is the only planned target for now.
+Tuned first for the [I-O DATA GV-USB2](docs/cards/gv-usb2.md) with NTSC tapes. Support for other
+DirectShow cards is planned.
 
 ## Licence
 

@@ -1,6 +1,6 @@
 # 5. Avalonia for the interface
 
-Status: proposed, 2026-12-19, pending a look at the mock-up
+Status: accepted, 2026-12-19, after trying a working mock-up
 
 ## Decision
 
@@ -19,5 +19,3 @@ Build the desktop app with [Avalonia](https://github.com/AvaloniaUI/Avalonia) 12
 - Windows 11's Mica background has an
   [open bug](https://github.com/AvaloniaUI/Avalonia/issues/22867). The design does not use it.
 - It will not match Windows' own apps exactly.
-
-If accepted, the Windows App SDK entries in ADR 4 no longer apply.
