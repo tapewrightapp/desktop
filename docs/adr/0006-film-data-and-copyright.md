@@ -1,0 +1,55 @@
+# 6. Film data, covers and staying clear of copyright trouble
+
+Status: accepted, 2026-12-19
+
+This records how the project limits risk. It is not legal advice.
+
+## Decision
+
+- **Film facts come from Wikidata**, whose data is
+  [public domain (CC0)](https://www.wikidata.org/wiki/Wikidata:Licensing). Tapewright uses titles,
+  years, running times and ID numbers. `tools/build-catalogue.py` turns them into a file that is
+  searched offline, so nothing about a user's collection leaves their computer.
+- **Tapewright never ships, downloads or hosts posters.** It draws its own covers, and users can add
+  a picture of their own tape.
+- **Plex supplies the real posters.** Tapewright names files the way
+  [Plex matches them](https://support.plex.tv/articles/naming-and-organizing-your-movie-media-files/),
+  such as `The Lion King (1994) {imdb-tt0110357}`, and Plex fetches the artwork under its own terms.
+
+## Sources turned down
+
+- **TMDB.** Its [API terms](https://www.themoviedb.org/api-terms-of-use) forbid use with an
+  AI-based application, which Tapewright will be once it offers AI enhancement. They also forbid
+  keeping data for more than six months and make the developer cover TMDB's legal costs.
+- **IMDb's data files.** They are for
+  [personal and non-commercial use](https://developer.imdb.com/non-commercial-datasets/), so they
+  cannot be passed on in an MIT-licensed project. Using an IMDb ID as a plain reference is fine.
+- **Wikipedia's poster images.** They are [not free to reuse](https://en.wikipedia.org/wiki/Template:Non-free_poster).
+
+## Copying commercial tapes
+
+US law does not clearly allow or forbid copying a tape you own for yourself. The Copyright Office
+has [declined to call it fair use in general](https://cdn.loc.gov/copyright/1201/2021/2021_Section_1201_Registers_Recommendation.pdf).
+Being non-commercial helps, but does not settle it.
+
+Making a recording tool is a separate question. In March 2026 the Supreme Court held that a service
+provider is liable for what its users do only if it
+[encouraged infringement or offered a service tailored to it](https://fairuse.stanford.edu/case/cox-communications-inc-v-sony-music-entertainment).
+Separately, [17 U.S.C. § 1201](https://www.law.cornell.edu/uscode/text/17/1201) forbids offering
+tools mainly designed to get around copy protection.
+
+## Rules for the project
+
+- No feature, setting, document or accepted contribution that removes or avoids copy protection.
+  If a capture card refuses a tape, Tapewright reports that and stops.
+- No sharing, uploading or downloading of recordings.
+- Describe Tapewright as a tool for preserving tapes you own.
+- No film frames, posters or studio logos in the repository, website or screenshots. Use the
+  simulated tape.
+- Film names only identify a tape. Never suggest that a studio is involved.
+
+## Costs
+
+- Wikidata marks only about 1,500 films as released on VHS, so the list covers films and television
+  up to 2006 instead. Anything missing can be typed in.
+- The list is 20 MB and is attached to releases rather than kept in the repository.

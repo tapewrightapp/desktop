@@ -13,9 +13,10 @@ The order may change. Nothing here is a promise.
   what was received, and whether the file has changed since.
 - Show and save every measurement listed in [diagnostics](diagnostics.md).
 - A short list of places worth checking, so nobody has to rewatch a whole tape.
-
 - Recover the original 24 film frames a second for viewing copies of movies, the main kind of tape
   available for testing.
+- Choose a tape from the library before recording. A finished recording marks it as recorded and
+  keeps its measurements, ready to be verified.
 
 ## Later
 

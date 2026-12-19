@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using Avalonia.Controls;
 using Avalonia.Threading;
+using Tapewright.App.Library;
 using Tapewright.App.Live;
 using Tapewright.Core;
 
@@ -16,9 +17,10 @@ public sealed partial class MainWindow : Window
     private double _left, _right, _loudest;
     private LivePicture? _latest;
 
-    public MainWindow()
+    public MainWindow(LibraryViewModel library)
     {
         InitializeComponent();
+        Library.DataContext = library;
         Opened += (_, _) =>
         {
             Model.Client.StatusReceived += s => Dispatcher.UIThread.Post(() => ShowStatus(s));

@@ -21,3 +21,8 @@ Never copy code from GPL projects such as VirtualDub2.
 
 **Never commit recordings or clips from tapes.** Tests must use generated video.
 Also keep out email addresses, API keys and personal folder paths.
+
+## Staying clear of copyright trouble
+
+Please read [ADR 6](docs/adr/0006-film-data-and-copyright.md) first. In short: nothing that avoids
+copy protection, no sharing of recordings, and no film frames, posters or studio logos.

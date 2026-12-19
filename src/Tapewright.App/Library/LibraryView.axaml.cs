@@ -1,0 +1,44 @@
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
+
+namespace Tapewright.App.Library;
+
+public sealed partial class LibraryView : UserControl
+{
+    public LibraryView() => InitializeComponent();
+
+    private void OnFilter(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is LibraryViewModel model && sender is RadioButton { IsChecked: true, Name: { } name })
+        {
+            model.Filter = Enum.Parse<TapeFilter>(name);
+        }
+    }
+
+    private async void OnChoosePicture(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not LibraryViewModel model || TopLevel.GetTopLevel(this) is not { } window)
+        {
+            return;
+        }
+
+        PictureProblem.Text = null;
+        IReadOnlyList<IStorageFile> files = await window.StorageProvider.OpenFilePickerAsync(
+            new FilePickerOpenOptions { Title = "Choose a picture of your tape", FileTypeFilter = [FilePickerFileTypes.ImageAll] });
+        if (files.Count == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            await using Stream picture = await files[0].OpenReadAsync();
+            model.SetCover(picture);
+        }
+        catch (Exception problem) when (problem is IOException or ArgumentException or InvalidOperationException or UnauthorizedAccessException)
+        {
+            PictureProblem.Text = "That picture could not be opened.";
+        }
+    }
+}

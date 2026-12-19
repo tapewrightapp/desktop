@@ -17,11 +17,17 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Tapewright.Core\Tapewright.Core.csproj" />
+    <ProjectReference Include="..\Tapewright.Library\Tapewright.Library.csproj" />
     <ProjectReference Include="..\Tapewright.Recorder\Tapewright.Recorder.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <AvaloniaResource Include="../../assets/tapewright.ico" Link="Assets/tapewright.ico" />
+  </ItemGroup>
+
+  <!-- The film list, made by tools/build-catalogue.py. Without it, titles can still be typed in. -->
+  <ItemGroup>
+    <None Include="../../.local/movies.db" Link="movies.db" CopyToOutputDirectory="PreserveNewest" Condition="Exists('../../.local/movies.db')" />
   </ItemGroup>
 
 </Project>
