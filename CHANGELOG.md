@@ -17,6 +17,8 @@ Based on [Keep a Changelog](https://keepachangelog.com), using [Semantic Version
 - Optional listening while recording. It plays a copy, so it cannot disturb the recording.
 - Library of the tapes you own or want, showing which are recorded and verified, with a daily backup.
 - Several copies of one film, each with its own release year, barcode and shelf.
+- Lossless masters, checked frame by frame against the recording, and cropped 24 fps Plex copies of movies.
+  Both are commands of the recorder for now.
 - Barcode scanning that remembers each tape, VHS editions with studio barcodes for each film, and export to a spreadsheet.
 - Film search with 194,000 titles that works offline, and file names that Plex matches exactly.
 - Covers drawn by the app, or your own pictures.

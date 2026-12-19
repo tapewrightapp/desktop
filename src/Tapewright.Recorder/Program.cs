@@ -6,7 +6,9 @@ using Tapewright.Recorder;
 
 const long StopBelowFreeBytes = 5L << 30;
 
-string? output = null, ffmpeg = "ffmpeg", liveName = null;
+string? output = null, ffmpeg = "ffmpeg", liveName = null, recording = null, master = null;
+TimeSpan? length = null, from = null, to = null;
+bool useNvidia = false;
 var faults = TapeFaults.None;
 int flatSeconds = 180, maxMinutes = 300, simulateSeconds = 0;
 
@@ -28,11 +30,21 @@ try
                     : throw new FormatException($"Unknown fault in {value}");
                 break;
             case "--live": liveName = value; break;
+            case "--master-of": recording = Path.GetFullPath(value); break;
+            case "--plex-of": master = Path.GetFullPath(value); break;
+            case "--from": from = TimeSpan.Parse(value, CultureInfo.InvariantCulture); break;
+            case "--to": to = TimeSpan.Parse(value, CultureInfo.InvariantCulture); break;
+            case "--nvidia": useNvidia = bool.Parse(value); break;
+            case "--length": length = TimeSpan.Parse(value, CultureInfo.InvariantCulture); break;
             default: throw new FormatException($"Unknown option {args[i]}");
         }
     }
 
     _ = output ?? throw new FormatException("--output is required");
+    if (master is not null && !(from < to))
+    {
+        throw new FormatException("--plex-of needs --from and a later --to");
+    }
 }
 catch (FormatException problem)
 {
@@ -40,8 +52,15 @@ catch (FormatException problem)
     Console.Error.WriteLine(
         "Usage: tapewright-recorder --output tape.mkv [--ffmpeg path] [--stop-after-blank-seconds 180] " +
         "[--max-minutes 300] [--live name] [--simulate-seconds 10] " +
-        "[--simulate-faults MissingFrames,RepeatedFrames,SoundGap,SoundDrift]");
+        "[--simulate-faults MissingFrames,RepeatedFrames,SoundGap,SoundDrift]\n" +
+        "   or: tapewright-recorder --master-of tape.mkv --output master.mkv [--length 01:30:00] [--ffmpeg path]\n" +
+        "   or: tapewright-recorder --plex-of master.mkv --output movie.mp4 --from 00:10:00 --to 01:40:00 [--nvidia true] [--ffmpeg path]");
     return 2;
+}
+
+if (recording is not null || master is not null)
+{
+    return await ConvertAsync();
 }
 
 string timingLog = Path.ChangeExtension(output, ".frames.txt");
@@ -219,5 +238,39 @@ static bool TakeCard(Mutex card)
     catch (AbandonedMutexException)
     {
         return true; // The last recorder crashed, so the card is free.
+    }
+}
+
+async Task<int> ConvertAsync()
+{
+    var shown = Stopwatch.StartNew();
+    var total = Stopwatch.StartNew();
+    try
+    {
+        using var awake = new SleepBlocker();
+        var maker = new MasterMaker(ffmpeg);
+        if (master is not null)
+        {
+            await maker.MakePlexCopyAsync(master, output, from!.Value, to!.Value, useNvidia, Show);
+            Console.WriteLine($"Plex copy made in {total.Elapsed:hh\\:mm\\:ss}");
+            return 0;
+        }
+
+        Master made = await maker.MakeAsync(recording!, output, length, Show);
+        Console.WriteLine($"Master matches the recording exactly: {made.Frames} frames, {made.Bytes / 1e9:0.0} GB, made in {total.Elapsed:hh\\:mm\\:ss}");
+        return 0;
+    }
+    catch (Exception problem) when (problem is IOException or InvalidDataException or Win32Exception)
+    {
+        Console.Error.WriteLine(problem.Message);
+        return 1;
+    }
+    void Show(string step, TimeSpan done)
+    {
+        if (shown.Elapsed.TotalSeconds >= 30)
+        {
+            shown.Restart();
+            Console.WriteLine($"{step}: {done:hh\\:mm\\:ss}");
+        }
     }
 }
