@@ -1,3 +1,5 @@
+<img src="assets/logo.png" alt="" width="96">
+
 # Tapewright
 
 Press Play on the VCR. Tapewright does the rest.

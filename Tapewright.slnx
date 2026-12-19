@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Tapewright.App/Tapewright.App.csproj" />
     <Project Path="src/Tapewright.Core/Tapewright.Core.csproj" />
     <Project Path="src/Tapewright.Recorder/Tapewright.Recorder.csproj" />
   </Folder>

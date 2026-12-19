@@ -1,0 +1,85 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Tapewright.App.App"
+             RequestedThemeVariant="Dark">
+  <Application.Resources>
+    <Color x:Key="SystemAccentColor">#FF9A0A</Color>
+    <SolidColorBrush x:Key="Backdrop" Color="#0D0E10" />
+    <SolidColorBrush x:Key="Text" Color="#F8F1E0" />
+    <SolidColorBrush x:Key="TextSoft" Color="#A5A7AB" />
+    <SolidColorBrush x:Key="Record" Color="#FF5414" />
+    <SolidColorBrush x:Key="Brand" Color="#FF9A0A" />
+    <SolidColorBrush x:Key="BrandShade" Color="#D94F00" />
+    <LinearGradientBrush x:Key="BrandFold" StartPoint="100%,0%" EndPoint="60%,62%">
+      <GradientStop Offset="0.3" Color="#D94F00" />
+      <GradientStop Offset="1" Color="#FF9A0A" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="Warn" Color="#FFD02E" />
+    <SolidColorBrush x:Key="Good" Color="#7CCBA2" />
+  </Application.Resources>
+
+  <Application.Styles>
+    <FluentTheme />
+
+    <Style Selector="TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource Text}" />
+      <Setter Property="FontSize" Value="14" />
+    </Style>
+    <Style Selector="TextBlock.soft">
+      <Setter Property="Foreground" Value="{StaticResource TextSoft}" />
+    </Style>
+    <Style Selector="TextBlock.value">
+      <Setter Property="FontWeight" Value="Medium" />
+      <Setter Property="FontFeatures" Value="tnum" />
+      <Setter Property="HorizontalAlignment" Value="Right" />
+    </Style>
+
+    <Style Selector="TextBlock.attention">
+      <Setter Property="Foreground" Value="{StaticResource Warn}" />
+    </Style>
+
+    <Style Selector="Button.primary">
+      <Setter Property="Background" Value="{StaticResource Text}" />
+      <Setter Property="Foreground" Value="#111214" />
+      <Setter Property="FontSize" Value="15" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Height" Value="52" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Style Selector="^:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="#FFFFFF" />
+        <Setter Property="Foreground" Value="#111214" />
+      </Style>
+      <Style Selector="^:pressed /template/ ContentPresenter">
+        <Setter Property="Background" Value="#D8D6D2" />
+        <Setter Property="Foreground" Value="#111214" />
+      </Style>
+    </Style>
+
+    <Style Selector="RadioButton.nav">
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border x:Name="Pill" Background="Transparent" CornerRadius="8" Padding="14,6"
+                  BorderThickness="1" BorderBrush="Transparent">
+            <TextBlock x:Name="Label" Text="{TemplateBinding Content}" Foreground="{StaticResource TextSoft}" />
+          </Border>
+        </ControlTemplate>
+      </Setter>
+      <Style Selector="^:pointerover /template/ TextBlock#Label">
+        <Setter Property="Foreground" Value="{StaticResource Text}" />
+      </Style>
+      <Style Selector="^:checked /template/ Border#Pill">
+        <Setter Property="Background" Value="#22252A" />
+      </Style>
+      <Style Selector="^:checked /template/ TextBlock#Label">
+        <Setter Property="Foreground" Value="{StaticResource Text}" />
+      </Style>
+      <Style Selector="^:focus-visible /template/ Border#Pill">
+        <Setter Property="BorderBrush" Value="{StaticResource Text}" />
+      </Style>
+    </Style>
+  </Application.Styles>
+</Application>

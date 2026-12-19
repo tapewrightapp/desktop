@@ -1,0 +1,156 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:app="using:Tapewright.App"
+        xmlns:c="using:Tapewright.App.Controls"
+        x:Class="Tapewright.App.MainWindow"
+        x:DataType="app:RecordingViewModel"
+        Title="Tapewright"
+        Icon="/Assets/tapewright.ico"
+        Width="1440" Height="900" MinWidth="1080" MinHeight="780"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource Backdrop}"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaTitleBarHeightHint="56"
+        WindowDrawnDecorations.TitleBarDecorations="MinimizeButton, MaximizeButton, CloseButton">
+  <Window.KeyBindings>
+    <KeyBinding Gesture="Ctrl+R" Command="{Binding ToggleCommand}" />
+    <KeyBinding Gesture="Ctrl+D" Command="{Binding ToggleDiagnosticsCommand}" />
+  </Window.KeyBindings>
+
+  <Grid x:Name="Root" Background="{StaticResource Backdrop}" RowDefinitions="56,*,Auto">
+
+    <Grid ColumnDefinitions="*,Auto,*">
+      <StackPanel Orientation="Horizontal" Spacing="10" Margin="24,0" VerticalAlignment="Center" IsHitTestVisible="False">
+        <Viewbox Width="30" Height="26">
+          <Canvas Width="206" Height="174">
+            <Canvas Canvas.Left="-22" Canvas.Top="-39">
+              <Path Data="M100,60V185" Stroke="{StaticResource BrandShade}" StrokeThickness="36" />
+              <Path Data="M204,124L100,185H24" Stroke="{StaticResource BrandFold}" StrokeThickness="36" StrokeJoin="Round" />
+              <Path Data="M89,41L215,113L215,139L89,66Z" Fill="{StaticResource Brand}"
+                    Stroke="{StaticResource Brand}" StrokeThickness="14" StrokeJoin="Round" />
+            </Canvas>
+          </Canvas>
+        </Viewbox>
+        <TextBlock Text="Tapewright" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
+        <TextBlock Classes="soft" Text="Mock-up with a simulated tape" FontSize="13" Margin="8,1,0,0" VerticalAlignment="Center" />
+      </StackPanel>
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+        <RadioButton Classes="nav" GroupName="nav" Content="Record" IsChecked="True" />
+        <RadioButton Classes="nav" GroupName="nav" Content="Library" />
+        <RadioButton Classes="nav" GroupName="nav" Content="Queue" />
+        <RadioButton Classes="nav" GroupName="nav" Content="Calibrate" />
+      </StackPanel>
+    </Grid>
+
+    <Grid Grid.Row="1" ColumnDefinitions="*,328" ColumnSpacing="32" Margin="24,4,32,22">
+      <c:Stage x:Name="Picture" />
+
+      <Grid Grid.Column="1" RowDefinitions="Auto,Auto,*,Auto">
+        <StackPanel Spacing="4">
+          <TextBlock Text="Summer at the lake" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap" />
+          <TextBlock Classes="soft" Text="Camcorder tape, NTSC" />
+        </StackPanel>
+
+        <StackPanel Grid.Row="1" Margin="0,22,0,0">
+          <StackPanel Orientation="Horizontal" Spacing="9">
+            <Ellipse Width="9" Height="9" Classes.live="{Binding IsRecording}" VerticalAlignment="Center">
+              <Ellipse.Styles>
+                <Style Selector="Ellipse">
+                  <Setter Property="Fill" Value="{StaticResource TextSoft}" />
+                </Style>
+                <Style Selector="Ellipse.live">
+                  <Setter Property="Fill" Value="{StaticResource Record}" />
+                  <Style.Animations>
+                    <Animation Duration="0:0:1.8" IterationCount="INFINITE" Easing="SineEaseInOut">
+                      <KeyFrame Cue="0%"><Setter Property="Opacity" Value="1" /></KeyFrame>
+                      <KeyFrame Cue="50%"><Setter Property="Opacity" Value="0.35" /></KeyFrame>
+                      <KeyFrame Cue="100%"><Setter Property="Opacity" Value="1" /></KeyFrame>
+                    </Animation>
+                  </Style.Animations>
+                </Style>
+              </Ellipse.Styles>
+            </Ellipse>
+            <TextBlock Text="{Binding Status}" FontWeight="Medium" />
+          </StackPanel>
+          <TextBlock Text="{Binding Clock}" FontSize="66" FontWeight="Light" LetterSpacing="-2.5"
+                     FontFeatures="tnum" Margin="-4,-2,0,0" />
+        </StackPanel>
+
+        <Grid Grid.Row="2" Margin="0,12,0,20">
+          <Grid RowDefinitions="Auto,*">
+            <StackPanel Spacing="11">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Classes="soft" Text="Picture" />
+                <TextBlock Grid.Column="1" Classes="value" Text="Steady" Foreground="{StaticResource Good}" />
+              </Grid>
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Classes="soft" Text="Missing frames" />
+                <TextBlock Grid.Column="1" Classes="value" Text="{Binding MissingFrames}" Foreground="{StaticResource Warn}" />
+              </Grid>
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Classes="soft" Text="Sound sync" />
+                <TextBlock Grid.Column="1" Classes="value" Text="Within 1 ms" />
+              </Grid>
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Classes="soft" Text="Space left" />
+                <TextBlock Grid.Column="1" Classes="value" Text="About 100 hours" />
+              </Grid>
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Classes="soft" Text="Listen while recording" VerticalAlignment="Center" />
+                <ToggleSwitch Grid.Column="1" IsChecked="{Binding IsListening}" OnContent="" OffContent=""
+                              AutomationProperties.Name="Listen while recording" MinWidth="0" Margin="0,-6,-12,-6" />
+              </Grid>
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Classes="soft" Text="Show diagnostics" VerticalAlignment="Center" />
+                <ToggleSwitch Grid.Column="1" IsChecked="{Binding IsDiagnostics}" OnContent="" OffContent=""
+                              AutomationProperties.Name="Show diagnostics" MinWidth="0" Margin="0,-6,-12,-6" />
+              </Grid>
+            </StackPanel>
+            <c:BrightnessScope x:Name="Scope" Grid.Row="1" Margin="0,18,0,0" MaxHeight="190" />
+          </Grid>
+        </Grid>
+
+        <StackPanel Grid.Row="3" Spacing="12">
+          <Button Classes="primary" Content="{Binding ButtonText}" Command="{Binding ToggleCommand}" />
+          <TextBlock Classes="soft" Text="{Binding Hint}" FontSize="13" LineHeight="19" TextWrapping="Wrap" />
+        </StackPanel>
+      </Grid>
+    </Grid>
+
+    <c:TapeTimeline x:Name="Timeline" Grid.Row="2" Height="166" Margin="24,0,32,16" Position="{Binding Position}"
+                    IsVisible="{Binding !IsDiagnostics}" />
+
+    <Grid Grid.Row="2" Height="166" Margin="24,0,32,16" ColumnDefinitions="1.2*,4*" ColumnSpacing="28"
+          IsVisible="{Binding IsDiagnostics}">
+      <Grid RowDefinitions="24,*">
+        <TextBlock Text="Frame timing" FontWeight="SemiBold" />
+        <c:FrameTimingGraph x:Name="Timing" Grid.Row="1" />
+      </Grid>
+      <ItemsControl Grid.Column="1" ItemsSource="{Binding Diagnostics}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <UniformGrid Rows="1" ColumnSpacing="28" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="app:ReadingGroup">
+            <StackPanel>
+              <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Height="24" />
+              <ItemsControl ItemsSource="{Binding Readings}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="app:Reading">
+                    <Grid ColumnDefinitions="*,Auto" Height="20" Background="Transparent" ToolTip.Tip="{Binding Help}">
+                      <TextBlock Classes="soft" Text="{Binding Name}" FontSize="13" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="1" Classes="value" Classes.attention="{Binding NeedsAttention}"
+                                 Text="{Binding Value}" FontSize="13" VerticalAlignment="Center" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </Grid>
+  </Grid>
+</Window>

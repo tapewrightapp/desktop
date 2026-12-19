@@ -5,7 +5,8 @@ Status: accepted, 2026-12-19
 ## Decision
 
 Tapewright ships as a per-user installer with automatic updates, plus a portable zip,
-built with [Velopack](https://github.com/velopack/velopack) (MIT) and published on GitHub Releases.
+built with [Velopack](https://github.com/velopack/velopack) (MIT) and published on GitHub Releases. It will not be listed in the Microsoft Store. Signing is wanted but does not
+hold up a release, and must not reveal a maintainer's legal name.
 
 FFmpeg is not included. On first run Tapewright asks, then downloads one pinned version
 from its publisher and refuses it unless the SHA-256 checksum matches. People can choose
