@@ -1,0 +1,46 @@
+# 4. Small installer, with FFmpeg fetched on first run
+
+Status: accepted, 2026-12-19
+
+## Decision
+
+Tapewright ships as a per-user installer with automatic updates, plus a portable zip,
+built with [Velopack](https://github.com/velopack/velopack) (MIT) and published on GitHub Releases.
+
+FFmpeg is not included. On first run Tapewright asks, then downloads one pinned version
+from its publisher and refuses it unless the SHA-256 checksum matches. People can choose
+their own FFmpeg instead.
+
+## Why
+
+- Our FFmpeg build includes x264 and x265, so it is GPL. Distributing it would oblige us to
+  provide its matching source with every release. Running it as a separate program does not
+  change the licence of our own code.
+- H.264 and H.265 may be covered by patents in some countries. Not distributing encoders
+  keeps that question away from our releases.
+- The Windows App SDK licence lets apps redistribute its files, but not under terms that would
+  force them to be open source. MIT is compatible with that; switching Tapewright to the
+  GPL would need a fresh look.
+
+## Dependencies
+
+| Component | Licence | How it is used |
+|---|---|---|
+| .NET, Windows App SDK | MIT source; Microsoft terms for Windows App SDK binaries | Shipped |
+| Velopack | MIT | Shipped |
+| FFmpeg with x264 and x265 | GPL | Downloaded on first run, run separately |
+| VapourSynth | LGPL-2.1 | Optional download, run separately |
+| SeedVR2 | Apache-2.0 | Optional; check the licence of the model files too |
+| Real-ESRGAN | BSD-3-Clause | Optional; check the licence of the model files too |
+| VideoJaNai | GPL-3.0 | Used only if already installed, run separately |
+| Topaz Video | Proprietary | Used only if already installed, with the owner's licence |
+
+## Before the first release
+
+- Generate third-party notices from the packages actually shipped.
+- Include Microsoft's terms for the Windows App SDK files in the installer.
+- Apply to SignPath Foundation for free code signing. It bars proprietary components except
+  system libraries, so ask whether the Windows App SDK qualifies. An unsigned app will
+  trigger Windows warnings.
+
+This records our reasoning. It is not legal advice.

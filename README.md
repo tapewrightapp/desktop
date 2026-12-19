@@ -47,4 +47,4 @@ The I-O DATA GV-USB2 with NTSC tapes is the only planned target for now.
 ## Licence
 
 [MIT](LICENSE). Tapewright runs [FFmpeg](https://ffmpeg.org) as a separate program
-with its own licence. Only digitize tapes you have the right to copy.
+with its own licence. See [how dependencies are handled](docs/adr/0004-distribution-and-licensing.md). Only digitize tapes you have the right to copy.

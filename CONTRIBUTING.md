@@ -6,5 +6,18 @@
 - Add tests for behaviour you change, and run `dotnet test` and `dotnet format --verify-no-changes`.
 - Record significant design choices in `docs/adr`.
 
+## Adding a dependency
+
+Say in the pull request what it is for and which licence it uses.
+
+- **Fine to ship:** MIT, BSD, Apache-2.0, ISC, zlib.
+- **Run as a separate, optional program only:** GPL, LGPL, AGPL, proprietary.
+- **Not accepted:** no licence, or non-commercial terms. This includes AI model files, which
+  often have a different licence from their code.
+
+Never copy code from GPL projects such as VirtualDub2.
+
+## Private material
+
 **Never commit recordings or clips from tapes.** Tests must use generated video.
 Also keep out email addresses, API keys and personal folder paths.
