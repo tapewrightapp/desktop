@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using Tapewright.Core;
@@ -16,7 +17,7 @@ try
         switch (args[i])
         {
             case "--output": output = Path.GetFullPath(value); break;
-            case "--ffmpeg": ffmpeg = value; break;
+            case "--ffmpeg": ffmpeg = Path.GetFileName(value) == value ? value : Path.GetFullPath(value); break;
             case "--stop-after-blank-seconds": flatSeconds = int.Parse(value, CultureInfo.InvariantCulture); break;
             case "--max-minutes": maxMinutes = int.Parse(value, CultureInfo.InvariantCulture); break;
             case "--simulate-seconds": simulateSeconds = int.Parse(value, CultureInfo.InvariantCulture); break;
@@ -58,7 +59,17 @@ foreach (string argument in FfmpegCaptureArguments.Build(input, output, timingLo
 }
 
 using var awake = new SleepBlocker();
-using Process recorder = Process.Start(start) ?? throw new InvalidOperationException("ffmpeg did not start.");
+using var recorder = new Process { StartInfo = start };
+try
+{
+    recorder.Start();
+}
+catch (Win32Exception problem)
+{
+    Console.Error.WriteLine($"Could not start ffmpeg ({ffmpeg}): {problem.Message}");
+    return 1;
+}
+
 recorder.PriorityClass = ProcessPriorityClass.High;
 
 bool stopping = false;
