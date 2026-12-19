@@ -16,6 +16,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Tapewright.Core\Tapewright.Core.csproj" />
+    <ProjectReference Include="..\Tapewright.Recorder\Tapewright.Recorder.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <AvaloniaResource Include="../../assets/tapewright.ico" Link="Assets/tapewright.ico" />
   </ItemGroup>
 

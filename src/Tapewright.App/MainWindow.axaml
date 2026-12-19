@@ -32,7 +32,7 @@
           </Canvas>
         </Viewbox>
         <TextBlock Text="Tapewright" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
-        <TextBlock Classes="soft" Text="Mock-up with a simulated tape" FontSize="13" Margin="8,1,0,0" VerticalAlignment="Center" />
+        <TextBlock Classes="soft" Text="Early version" FontSize="13" Margin="8,1,0,0" VerticalAlignment="Center" />
       </StackPanel>
       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
         <RadioButton Classes="nav" GroupName="nav" Content="Record" IsChecked="True" />
@@ -47,8 +47,8 @@
 
       <Grid Grid.Column="1" RowDefinitions="Auto,Auto,*,Auto">
         <StackPanel Spacing="4">
-          <TextBlock Text="Summer at the lake" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap" />
-          <TextBlock Classes="soft" Text="Camcorder tape, NTSC" />
+          <TextBlock Text="Simulated tape" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap" />
+          <TextBlock Classes="soft" Text="A test pattern with planted faults" />
         </StackPanel>
 
         <StackPanel Grid.Row="1" Margin="0,22,0,0">
@@ -81,19 +81,19 @@
             <StackPanel Spacing="11">
               <Grid ColumnDefinitions="*,Auto">
                 <TextBlock Classes="soft" Text="Picture" />
-                <TextBlock Grid.Column="1" Classes="value" Text="Steady" Foreground="{StaticResource Good}" />
+                <TextBlock Grid.Column="1" Classes="value" Text="{Binding PictureState}" />
               </Grid>
               <Grid ColumnDefinitions="*,Auto">
                 <TextBlock Classes="soft" Text="Missing frames" />
-                <TextBlock Grid.Column="1" Classes="value" Text="{Binding MissingFrames}" Foreground="{StaticResource Warn}" />
+                <TextBlock Grid.Column="1" Classes="value" Classes.attention="{Binding HasMissingFrames}" Text="{Binding MissingFrames}" />
               </Grid>
               <Grid ColumnDefinitions="*,Auto">
                 <TextBlock Classes="soft" Text="Sound sync" />
-                <TextBlock Grid.Column="1" Classes="value" Text="Within 1 ms" />
+                <TextBlock Grid.Column="1" Classes="value" Classes.attention="{Binding HasSoundProblem}" Text="{Binding SoundSync}" />
               </Grid>
               <Grid ColumnDefinitions="*,Auto">
                 <TextBlock Classes="soft" Text="Space left" />
-                <TextBlock Grid.Column="1" Classes="value" Text="About 100 hours" />
+                <TextBlock Grid.Column="1" Classes="value" Text="{Binding SpaceLeft}" />
               </Grid>
               <Grid ColumnDefinitions="*,Auto">
                 <TextBlock Classes="soft" Text="Listen while recording" VerticalAlignment="Center" />

@@ -1,100 +1,121 @@
-using System.Diagnostics;
-using Avalonia;
+using System.Runtime.InteropServices;
 using Avalonia.Controls;
-using Avalonia.Media.Imaging;
 using Avalonia.Threading;
-using Tapewright.App.Demo;
+using Tapewright.App.Live;
+using Tapewright.Core;
 
 namespace Tapewright.App;
 
 public sealed partial class MainWindow : Window
 {
-    private readonly CancellationTokenSource _closing = new();
-    private int _shown;
+    private readonly LivePicture[] _pictures = [new(), new()];
+    private readonly SoundPlayer _player = new();
+    private Task _showing = Task.CompletedTask;
+    private int _next;
     private int _skipped;
+    private double _left, _right, _loudest;
+    private LivePicture? _latest;
 
     public MainWindow()
     {
         InitializeComponent();
         Opened += (_, _) =>
         {
-            Timeline.Problems = Model.Problems;
-            _ = Task.Run(() => PlayAsync(_closing.Token));
-            _ = RunScreenshotAsync();
+            Model.Client.StatusReceived += s => Dispatcher.UIThread.Post(() => ShowStatus(s));
+            Model.Client.PictureReceived += ReceivePicture;
+            Model.Client.SoundReceived += ReceiveSound;
+            Model.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(Model.IsListening))
+                {
+                    Listen(Model.IsListening);
+                }
+            };
+            Model.Client.Start();
         };
-        Closed += (_, _) => _closing.Cancel();
+        Closed += async (_, _) =>
+        {
+            await Model.Client.DisposeAsync();
+            _player.Dispose();
+        };
     }
 
     private RecordingViewModel Model => (RecordingViewModel)DataContext!;
 
-    // Frames arrive on their own thread, like the real recorder's. A busy window skips
-    // pictures instead of holding the recording up.
-    private async Task PlayAsync(CancellationToken stop)
+    private void Listen(bool on)
     {
-        using var tape = new DemoTape();
-        DemoFrame[] frames = [new(), new()];
-        var clock = Stopwatch.StartNew();
-        Task showing = Task.CompletedTask;
-        TimeSpan last = TimeSpan.Zero;
-        long due = 0;
-        try
+        if (!on)
         {
-            for (int n = 0; ; due++)
-            {
-                // Counting from the start keeps the average at exactly 29.97 pictures a second.
-                TimeSpan wait = TimeSpan.FromSeconds(due * 1001 / 30000.0) - clock.Elapsed;
-                if (wait > TimeSpan.Zero)
-                {
-                    await Task.Delay(wait, stop);
-                }
-
-                stop.ThrowIfCancellationRequested();
-                if (!showing.IsCompleted)
-                {
-                    _skipped++;
-                    continue;
-                }
-
-                DemoFrame frame = frames[n++ % 2];
-                TimeSpan now = clock.Elapsed, passed = now - last;
-                last = now;
-                tape.Render(now.TotalSeconds, frame);
-                showing = Dispatcher.UIThread.InvokeAsync(() => Show(frame, passed)).GetTask();
-            }
+            _player.Stop();
         }
-        catch (OperationCanceledException)
+        else if (!_player.Start())
         {
-            // The window closed.
+            Model.IsListening = false;
+            Model.Message = "No speakers or headphones were found.";
         }
     }
 
-    private void Show(DemoFrame frame, TimeSpan passed)
+    // Runs on a background thread. A busy window skips pictures instead of falling behind.
+    private void ReceivePicture(byte[] pixels)
     {
-        _shown++;
-        Picture.Show(frame);
-        Scope.Show(frame);
-        if (Model.IsRecording)
+        if (!_showing.IsCompleted)
         {
-            Model.Position += passed;
-            Timing.Add(Model.Readings.Update(Model.Position, Model.MissingCount));
-        }
-    }
-
-    // TAPEWRIGHT_SCREENSHOT=file.png saves a picture of the window after a few seconds, then exits.
-    private async Task RunScreenshotAsync()
-    {
-        if (Environment.GetEnvironmentVariable("TAPEWRIGHT_SCREENSHOT") is not { Length: > 0 } path)
-        {
+            Interlocked.Increment(ref _skipped);
             return;
         }
 
-        int seconds = int.TryParse(Environment.GetEnvironmentVariable("TAPEWRIGHT_SCREENSHOT_AFTER"), out int s) ? s : 5;
-        await Task.Delay(TimeSpan.FromSeconds(seconds));
-        string counts = $"{_shown} frames shown, {_skipped} skipped in {seconds} s";
-        using var image = new RenderTargetBitmap(new PixelSize((int)Root.Bounds.Width, (int)Root.Bounds.Height));
-        image.Render(Root);
-        image.Save(path, PngBitmapEncoderOptions.Default);
-        await File.WriteAllTextAsync(path + ".txt", counts);
-        Close();
+        LivePicture picture = _pictures[_next++ % 2];
+        picture.Load(pixels);
+        _showing = Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            _latest = picture;
+            Picture.Show(picture, Level(_left), Level(_right));
+            Scope.Show(picture);
+        }).GetTask();
     }
+
+    // Runs on a background thread.
+    private void ReceiveSound(byte[] block)
+    {
+        int left = 0, right = 0;
+        ReadOnlySpan<short> samples = MemoryMarshal.Cast<byte, short>(block);
+        for (int i = 0; i < samples.Length; i += 2)
+        {
+            left = Math.Max(left, Math.Abs((int)samples[i]));
+            right = Math.Max(right, Math.Abs((int)samples[i + 1]));
+        }
+
+        _left = left / 32768.0;
+        _right = right / 32768.0;
+        _loudest = Math.Max(_loudest, Math.Max(_left, _right));
+        _player.Play(block);
+    }
+
+    private void ShowStatus(RecorderStatus status)
+    {
+        if (status.Position < Model.Position)
+        {
+            // A new recording.
+            Timeline.Clear();
+            Timing.Clear();
+            _loudest = 0;
+            _skipped = 0;
+        }
+
+        Model.Show(status, _loudest, _latest?.Darkest ?? 0, _latest?.Brightest ?? 0, _skipped);
+        Timing.Show(status.JitterMs);
+        Timeline.Problems = status.Problems;
+        if (_latest is not null && status.Finished is null)
+        {
+            Timeline.Add(status.Position, _latest, Level(Math.Max(_left, _right)));
+        }
+
+        if (status.Finished is not null)
+        {
+            Picture.Clear();
+        }
+    }
+
+    // Ears hear loudness in decibels. The meter covers the top 60.
+    private static double Level(double peak) => peak <= 0 ? 0 : Math.Clamp(1 + (20 * Math.Log10(peak) / 60), 0, 1);
 }

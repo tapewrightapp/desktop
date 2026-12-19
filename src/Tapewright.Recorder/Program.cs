@@ -6,7 +6,7 @@ using Tapewright.Recorder;
 
 const long StopBelowFreeBytes = 5L << 30;
 
-string? output = null, ffmpeg = "ffmpeg", statusPipe = null;
+string? output = null, ffmpeg = "ffmpeg", liveName = null;
 var faults = TapeFaults.None;
 int flatSeconds = 180, maxMinutes = 300, simulateSeconds = 0;
 
@@ -27,7 +27,7 @@ try
                     ? parsed
                     : throw new FormatException($"Unknown fault in {value}");
                 break;
-            case "--status-pipe": statusPipe = value; break;
+            case "--live": liveName = value; break;
             default: throw new FormatException($"Unknown option {args[i]}");
         }
     }
@@ -39,7 +39,7 @@ catch (FormatException problem)
     Console.Error.WriteLine(problem.Message);
     Console.Error.WriteLine(
         "Usage: tapewright-recorder --output tape.mkv [--ffmpeg path] [--stop-after-blank-seconds 180] " +
-        "[--max-minutes 300] [--status-pipe name] [--simulate-seconds 10] " +
+        "[--max-minutes 300] [--live name] [--simulate-seconds 10] " +
         "[--simulate-faults MissingFrames,RepeatedFrames,SoundGap,SoundDrift]");
     return 2;
 }
@@ -49,6 +49,14 @@ if (File.Exists(output) || File.Exists(timingLog))
 {
     Console.Error.WriteLine("That recording already exists. Nothing was changed.");
     return 2;
+}
+
+// Two recorders sharing the card would spoil both recordings.
+using var card = new Mutex(false, @"Local\Tapewright.CaptureCard");
+if (simulateSeconds == 0 && !TakeCard(card))
+{
+    Console.Error.WriteLine("Another Tapewright recording is using the capture card.");
+    return 3;
 }
 
 var drive = new DriveInfo(Path.GetPathRoot(output)!);
@@ -61,13 +69,17 @@ var start = new ProcessStartInfo(ffmpeg)
 IReadOnlyList<string> input = simulateSeconds > 0
     ? SimulatedTape.Input(simulateSeconds, faults)
     : FfmpegCaptureArguments.CardInput(CaptureProfile.GvUsb2Ntsc);
-foreach (string argument in FfmpegCaptureArguments.Build(input, output, timingLog))
+bool stopping = false;
+string stopReason = "ffmpeg stopped by itself";
+using var recorder = new Process { StartInfo = start };
+await using LiveView? live = liveName is null ? null : new LiveView(liveName, () => Stop("stopped by you"));
+foreach (string argument in FfmpegCaptureArguments.Build(
+    input, output, timingLog, live?.PictureAddress, live?.SoundAddress))
 {
     start.ArgumentList.Add(argument);
 }
 
 using var awake = new SleepBlocker();
-using var recorder = new Process { StartInfo = start };
 try
 {
     recorder.Start();
@@ -80,8 +92,6 @@ catch (Win32Exception problem)
 
 recorder.PriorityClass = ProcessPriorityClass.High;
 
-bool stopping = false;
-string stopReason = "ffmpeg stopped by itself";
 void Stop(string reason)
 {
     if (stopping)
@@ -96,9 +106,9 @@ void Stop(string reason)
         recorder.StandardInput.Write('q'); // Lets ffmpeg finish the file properly.
         recorder.StandardInput.Flush();
     }
-    catch (IOException)
+    catch (Exception problem) when (problem is IOException or InvalidOperationException)
     {
-        // ffmpeg has already exited.
+        // ffmpeg has already exited, or never started.
     }
 }
 
@@ -108,15 +118,22 @@ Console.CancelKeyPress += (_, e) =>
     Stop("stopped by you");
 };
 
+var tape = new EndOfTapeDetector(TimeSpan.FromSeconds(flatSeconds));
+var timing = new TimingMonitor();
+using var log = new LogFollower(timingLog);
+
+RecorderStatus Status(string? finished) => RecorderStatus.From(
+    timing,
+    tape.PictureSeen,
+    new FileInfo(output) is { Exists: true } file ? file.Length : 0,
+    drive.AvailableFreeSpace,
+    finished);
+
 Console.WriteLine("Recording. Press Play on the VCR. Ctrl+C stops early.");
 
 // This loop must keep reading: a full pipe would hold up the recording itself.
-var tape = new EndOfTapeDetector(TimeSpan.FromSeconds(flatSeconds));
 byte[] picture = new byte[MonitorPicture.Bytes];
 Stream pictures = recorder.StandardOutput.BaseStream;
-var timing = new TimingMonitor();
-using var log = new LogFollower(timingLog);
-await using StatusFeed? feed = statusPipe is null ? null : new StatusFeed(statusPipe);
 int faultsShown = 0, gapsShown = 0;
 for (int n = 0; pictures.ReadAtLeast(picture, picture.Length, throwOnEndOfStream: false) == picture.Length; n++)
 {
@@ -150,19 +167,7 @@ for (int n = 0; pictures.ReadAtLeast(picture, picture.Length, throwOnEndOfStream
         Console.WriteLine($"{gap.At:hh\\:mm\\:ss}  {gap.Length.TotalMilliseconds:0} ms of sound missing");
     }
 
-    feed?.Publish(new RecorderStatus(
-        timing.Duration,
-        tape.PictureSeen,
-        timing.Frames,
-        timing.Faults.Sum(f => f.MissingFrames),
-        timing.Repeated,
-        timing.AverageRate,
-        timing.LongestGap.TotalMilliseconds,
-        timing.RecentJitter(),
-        timing.SoundGaps.Count,
-        timing.AudioMinusClock.TotalMilliseconds,
-        new FileInfo(output) is { Exists: true } file ? file.Length : 0,
-        drive.AvailableFreeSpace));
+    live?.Publish(Status(null));
 
     if (n % (60 * MonitorPicture.PerSecond) == 0)
     {
@@ -171,6 +176,13 @@ for (int n = 0; pictures.ReadAtLeast(picture, picture.Length, throwOnEndOfStream
 }
 
 recorder.WaitForExit();
+foreach (string line in log.ReadNew())
+{
+    timing.Add(line);
+}
+
+timing.Finish();
+live?.Publish(Status(stopReason));
 
 if (!File.Exists(timingLog))
 {
@@ -197,3 +209,15 @@ foreach (SoundGap gap in report.SoundGaps)
 }
 
 return recorder.ExitCode == 0 && report.Frames > 0 ? 0 : 1;
+
+static bool TakeCard(Mutex card)
+{
+    try
+    {
+        return card.WaitOne(0);
+    }
+    catch (AbandonedMutexException)
+    {
+        return true; // The last recorder crashed, so the card is free.
+    }
+}

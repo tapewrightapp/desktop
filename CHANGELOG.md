@@ -12,5 +12,7 @@ Based on [Keep a Changelog](https://keepachangelog.com), using [Semantic Version
 - Live measurements while recording: missing and repeated frames, jitter, and gaps or drift in the
   sound. An app can read them, and cannot slow the recording down.
 - Simulated tape faults, for testing without a VCR.
-- Mock-up of the Record screen, with a simulated tape and a diagnostics view.
+- Record screen with live picture, sound meters, timeline and diagnostics, following a separate
+  recorder. It records simulated tapes for now.
+- Optional listening while recording. It plays a copy, so it cannot disturb the recording.
 - Logo and app icon.

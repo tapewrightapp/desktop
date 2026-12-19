@@ -3,7 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Platform;
-using Tapewright.App.Demo;
+using Tapewright.App.Live;
 
 namespace Tapewright.App.Controls;
 
@@ -16,11 +16,11 @@ internal sealed class BrightnessScope : Control
     private static readonly Pen Limit =
         new(new SolidColorBrush(Color.Parse("#FFD02E"), 0.6), 1, new DashStyle([3, 4], 0));
 
-    private readonly PixelSurface _trace = new(DemoFrame.ScopeWidth, DemoFrame.ScopeHeight, AlphaFormat.Premul);
+    private readonly PixelSurface _trace = new(LivePicture.ScopeWidth, LivePicture.ScopeHeight, AlphaFormat.Premul);
 
-    public void Show(DemoFrame frame)
+    public void Show(LivePicture picture)
     {
-        _trace.Write(frame.Scope);
+        _trace.Write(picture.Scope);
         InvalidateVisual();
     }
 

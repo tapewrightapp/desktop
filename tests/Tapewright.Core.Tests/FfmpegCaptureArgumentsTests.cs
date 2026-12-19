@@ -35,6 +35,18 @@ public class FfmpegCaptureArgumentsTests
         Assert.DoesNotContain("-y", Args);
     }
 
+    [Fact]
+    public void Watching_live_leaves_the_recording_settings_alone()
+    {
+        List<string> live = [.. FfmpegCaptureArguments.Build(
+            FfmpegCaptureArguments.CardInput(CaptureProfile.GvUsb2Ntsc),
+            "tape.mkv", "tape.frames.txt", "tcp://picture", "tcp://sound")];
+
+        Assert.Equal(Recording, live[..(live.IndexOf("tape.mkv") + 1)]);
+        Assert.Contains("tcp://picture", live);
+        Assert.Contains("tcp://sound", live);
+    }
+
     [Theory]
     [InlineData("tape.avi")]
     [InlineData("tape")]

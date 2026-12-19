@@ -4,7 +4,8 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
-using Tapewright.App.Demo;
+using Tapewright.App.Live;
+using Tapewright.Core;
 
 namespace Tapewright.App.Controls;
 
@@ -16,7 +17,10 @@ internal sealed class TapeTimeline : Control
 
     private const int Shrink = 4;
     private const double StripTop = 30, StripHeight = 66, WaveTop = 104, WaveHeight = 30;
-    private static readonly TimeSpan Tape = TimeSpan.FromMinutes(120);
+    private const int MostThumbs = 120;
+
+    // The scale grows with the recording, so short and long tapes both fill the strip.
+    private static readonly int[] SpanMinutes = [2, 5, 15, 30, 60, 120, 180, 240, 360];
     private static readonly IBrush Empty = new SolidColorBrush(Color.Parse("#16181B"));
     private static readonly IBrush Soft = new SolidColorBrush(Color.Parse("#A5A7AB"));
     private static readonly IBrush Text = new SolidColorBrush(Color.Parse("#F8F1E0"));
@@ -24,8 +28,9 @@ internal sealed class TapeTimeline : Control
     private static readonly IBrush Head = new SolidColorBrush(Color.Parse("#FF5414"));
     private static readonly IBrush Wave = new SolidColorBrush(Color.Parse("#6E7278"));
 
-    private readonly Dictionary<int, Bitmap> _thumbs = [];
-    private readonly DemoTape _source = new();
+    private readonly List<(TimeSpan At, WriteableBitmap Picture)> _thumbs = [];
+    private readonly List<(TimeSpan At, double Level)> _sound = [];
+    private TimeSpan _thumbEvery = TimeSpan.FromSeconds(2);
     private Point? _pointer;
 
     static TapeTimeline() => AffectsRender<TapeTimeline>(PositionProperty);
@@ -36,8 +41,46 @@ internal sealed class TapeTimeline : Control
         set => SetValue(PositionProperty, value);
     }
 
-    /// <summary>Gets or sets the places where frames went missing, and how many.</summary>
-    public IReadOnlyList<(TimeSpan At, int Frames)> Problems { get; set; } = [];
+    /// <summary>Gets or sets the places worth checking.</summary>
+    public IReadOnlyList<Problem> Problems { get; set; } = [];
+
+    private TimeSpan Span => TimeSpan.FromMinutes(
+        SpanMinutes.FirstOrDefault(m => m > Position.TotalMinutes, (int)Math.Ceiling(Position.TotalMinutes) + 1));
+
+    /// <summary>Remembers how the tape looks and sounds at this moment.</summary>
+    public void Add(TimeSpan at, LivePicture picture, double level)
+    {
+        _sound.Add((at, level));
+        if (_thumbs.Count > 0 && at - _thumbs[^1].At < _thumbEvery)
+        {
+            return;
+        }
+
+        var small = new PixelSurface(LiveFeed.Width / Shrink, LiveFeed.Height / Shrink);
+        small.Write(Reduce(picture.Pixels));
+        _thumbs.Add((at, small.Bitmap));
+        if (_thumbs.Count > MostThumbs)
+        {
+            // Keep every other one, so memory stays small however long the tape is.
+            for (int i = _thumbs.Count - 1; i > 0; i -= 2)
+            {
+                _thumbs[i - 1].Picture.Dispose();
+                _thumbs.RemoveAt(i - 1);
+            }
+
+            _thumbEvery *= 2;
+        }
+    }
+
+    public void Clear()
+    {
+        _thumbs.ForEach(t => t.Picture.Dispose());
+        _thumbs.Clear();
+        _sound.Clear();
+        _thumbEvery = TimeSpan.FromSeconds(2);
+        Problems = [];
+        InvalidateVisual();
+    }
 
     public override void Render(DrawingContext context)
     {
@@ -51,39 +94,49 @@ internal sealed class TapeTimeline : Control
             using (context.PushClip(new Rect(0, StripTop, now, StripHeight)))
             {
                 const double step = StripHeight * 4 / 3;
-                for (int i = 0; i * step < now; i++)
+                for (int i = 0; i * step < now && _thumbs.Count > 0; i++)
                 {
-                    context.DrawImage(Thumb(i), new Rect(i * step, StripTop, step - 1, StripHeight));
+                    TimeSpan middle = Span * ((i + 0.5) * step / width);
+                    WriteableBitmap picture = _thumbs.MinBy(t => (t.At - middle).Duration()).Picture;
+                    context.DrawImage(picture, new Rect(i * step, StripTop, step - 1, StripHeight));
                 }
             }
         }
 
+        var loudness = new double[(int)(width / 4) + 1];
+        foreach ((TimeSpan at, double level) in _sound)
+        {
+            int column = Math.Clamp((int)(X(at) / 4), 0, loudness.Length - 1);
+            loudness[column] = Math.Max(loudness[column], level);
+        }
+
         for (double x = 0; x < width; x += 4)
         {
-            double n = x * 0.11;
-            double loud = Math.Abs((Math.Sin(n) * 0.5) + (Math.Sin(n * 2.31) * 0.3) + (Math.Sin(n * 7.7) * 0.2));
-            double h = x < now ? (0.2 + (0.8 * loud)) * WaveHeight : 2;
+            double h = Math.Max(2, loudness[(int)(x / 4)] * WaveHeight);
             context.DrawRectangle(
                 x < now ? Wave : Empty, null, new Rect(x, WaveTop + ((WaveHeight - h) / 2), 2, h), 1, 1);
         }
 
-        for (int minute = 0; minute < 120; minute += 15)
+        for (int i = 0; i < 8; i++)
         {
-            string label = minute == 0 ? "0" : $"{minute} min";
-            Write(context, label, new(X(TimeSpan.FromMinutes(minute)), WaveTop + WaveHeight + 8), Soft);
+            TimeSpan time = Span * (i / 8.0);
+            string label = i == 0 ? "0" : time.ToString(time.TotalHours >= 1 ? @"h\:mm\:ss" : @"m\:ss", CultureInfo.InvariantCulture);
+            Write(context, label, new(X(time), WaveTop + WaveHeight + 8), Soft);
         }
 
-        foreach ((TimeSpan at, int frames) in Problems.Where(p => p.At <= Position))
+        foreach (Problem problem in Problems)
         {
-            double x = X(at);
+            double x = X(problem.At);
             bool near = _pointer is { } p && Math.Abs(p.X - x) < 10;
             double size = near ? 6 : 4.5;
             context.DrawRectangle(Warn, null, new Rect(x - 1, StripTop - 8, 2, StripHeight + 8));
             context.DrawEllipse(Warn, null, new Point(x, StripTop - 10), size, size);
             if (near)
             {
-                string unit = frames == 1 ? "frame" : "frames";
-                Write(context, $"{frames} missing {unit} at {at:h\\:mm\\:ss}", new(x + 12, 2), Text);
+                string what = problem.MissingFrames != 0
+                    ? $"{problem.MissingFrames} missing {(problem.MissingFrames == 1 ? "frame" : "frames")}"
+                    : $"{problem.MissingSoundMs:0} ms of sound missing";
+                Write(context, $"{what} at {problem.At:h\\:mm\\:ss}", new(x + 12, 2), Text);
             }
         }
 
@@ -115,15 +168,15 @@ internal sealed class TapeTimeline : Control
     // Averages each block of pixels, which also hides the tape noise at this size.
     private static byte[] Reduce(byte[] picture)
     {
-        const int width = DemoFrame.Width / Shrink, height = DemoFrame.Height / Shrink;
+        const int width = LiveFeed.Width / Shrink, height = LiveFeed.Height / Shrink;
         byte[] small = new byte[width * height * 4];
         for (int i = 0; i < small.Length; i++)
         {
             int pixel = i / 4, channel = i % 4, sum = 0;
-            int start = ((pixel / width * Shrink * DemoFrame.Width) + (pixel % width * Shrink)) * 4;
+            int start = ((pixel / width * Shrink * LiveFeed.Width) + (pixel % width * Shrink)) * 4;
             for (int k = 0; k < Shrink * Shrink; k++)
             {
-                sum += picture[start + (((k / Shrink * DemoFrame.Width) + (k % Shrink)) * 4) + channel];
+                sum += picture[start + (((k / Shrink * LiveFeed.Width) + (k % Shrink)) * 4) + channel];
             }
 
             small[i] = (byte)(sum / (Shrink * Shrink));
@@ -132,19 +185,5 @@ internal sealed class TapeTimeline : Control
         return small;
     }
 
-    private double X(TimeSpan time) => time / Tape * Bounds.Width;
-
-    private Bitmap Thumb(int index)
-    {
-        if (_thumbs.TryGetValue(index, out Bitmap? ready))
-        {
-            return ready;
-        }
-
-        var frame = new DemoFrame();
-        _source.Render((index * 13.7) + (index * index * 0.61), frame);
-        var small = new PixelSurface(DemoFrame.Width / Shrink, DemoFrame.Height / Shrink);
-        small.Write(Reduce(frame.Picture));
-        return _thumbs[index] = small.Bitmap;
-    }
+    private double X(TimeSpan time) => time / Span * Bounds.Width;
 }

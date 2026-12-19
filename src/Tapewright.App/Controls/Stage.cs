@@ -1,8 +1,10 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
-using Tapewright.App.Demo;
+using Tapewright.App.Live;
+using Tapewright.Core;
 
 namespace Tapewright.App.Controls;
 
@@ -14,20 +16,31 @@ internal sealed class Stage : Control
     private static readonly IBrush Shade = new SolidColorBrush(Color.Parse("#0D0E10"), 0.42);
     private static readonly IBrush Off = new SolidColorBrush(Colors.White, 0.13);
     private static readonly IBrush On = new SolidColorBrush(Color.Parse("#F8F1E0"));
+    private static readonly IBrush Quiet = new SolidColorBrush(Color.Parse("#A5A7AB"));
     private static readonly IBrush Hot = new SolidColorBrush(Color.Parse("#FF5414"));
     private static readonly RenderOptions Smooth = new() { BitmapInterpolationMode = BitmapInterpolationMode.HighQuality };
 
-    private readonly PixelSurface _picture = new(DemoFrame.Width, DemoFrame.Height);
-    private readonly PixelSurface _glow = new(DemoFrame.GlowWidth, DemoFrame.GlowHeight);
+    private readonly PixelSurface _picture = new(LiveFeed.Width, LiveFeed.Height);
+    private readonly PixelSurface _glow = new(LivePicture.GlowWidth, LivePicture.GlowHeight);
+    private bool _hasPicture;
     private readonly double[] _level = new double[2];
     private readonly double[] _peak = new double[2];
 
-    public void Show(DemoFrame frame)
+    public void Show(LivePicture picture, double left, double right)
     {
-        _picture.Write(frame.Picture);
-        _glow.Write(frame.Glow);
-        Follow(0, frame.Left);
-        Follow(1, frame.Right);
+        _hasPicture = true;
+        _picture.Write(picture.Pixels);
+        _glow.Write(picture.Glow);
+        Follow(0, left);
+        Follow(1, right);
+        InvalidateVisual();
+    }
+
+    public void Clear()
+    {
+        _hasPicture = false;
+        Array.Clear(_level);
+        Array.Clear(_peak);
         InvalidateVisual();
     }
 
@@ -37,7 +50,7 @@ internal sealed class Stage : Control
         using (context.PushClip(new RoundedRect(area, 18)))
         {
             context.FillRectangle(Base, area);
-            using (context.PushOpacity(0.5))
+            using (context.PushOpacity(_hasPicture ? 0.5 : 0))
             using (context.PushRenderOptions(Smooth))
             {
                 context.DrawImage(_glow.Bitmap, area.Inflate(40));
@@ -60,7 +73,18 @@ internal sealed class Stage : Control
         using (context.PushClip(corners))
         using (context.PushRenderOptions(Smooth))
         {
-            context.DrawImage(_picture.Bitmap, screen);
+            if (_hasPicture)
+            {
+                context.DrawImage(_picture.Bitmap, screen);
+            }
+        }
+
+        if (!_hasPicture)
+        {
+            var face = new Typeface("fonts:Inter#Inter");
+            var words = new FormattedText(
+                "The tape will appear here", CultureInfo.CurrentCulture, FlowDirection.LeftToRight, face, 16, Quiet);
+            context.DrawText(words, screen.Center - new Point(words.Width / 2, words.Height / 2));
         }
 
         DrawMeters(context, screen);

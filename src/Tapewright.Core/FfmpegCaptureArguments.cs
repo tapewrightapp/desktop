@@ -32,9 +32,14 @@ public static class FfmpegCaptureArguments
     /// <summary>
     /// Records <paramref name="input"/> to <paramref name="outputPath"/>, logs every frame's timing
     /// to <paramref name="timingLogPath"/>, and sends small monitoring pictures to standard output.
+    /// With addresses for them, also sends full pictures and sound for watching live.
     /// </summary>
     public static IReadOnlyList<string> Build(
-        IReadOnlyList<string> input, string outputPath, string timingLogPath)
+        IReadOnlyList<string> input,
+        string outputPath,
+        string timingLogPath,
+        string? livePicture = null,
+        string? liveSound = null)
     {
         ArgumentNullException.ThrowIfNull(input);
         ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
@@ -45,6 +50,16 @@ public static class FfmpegCaptureArguments
         {
             throw new ArgumentException("Recordings must be saved as .mkv.", nameof(outputPath));
         }
+
+        // Deinterlaced only here, because screens show both halves of a frame at once.
+        string[] live = livePicture is null || liveSound is null ? [] :
+        [
+            "-map", "0:v", "-fps_mode:v", "passthrough",
+            "-filter:v", $"setfield=tff,yadif,scale={LiveFeed.Width}:{LiveFeed.Height},format=bgra",
+            "-flush_packets", "1", "-f", "rawvideo", livePicture,
+            "-map", "0:a", "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2",
+            "-flush_packets", "1", "-f", "s16le", liveSound,
+        ];
 
         return
         [
@@ -70,6 +85,9 @@ public static class FfmpegCaptureArguments
             "-map", "0:v",
             "-filter:v", $"fps={MonitorPicture.PerSecond},scale={MonitorPicture.Width}:{MonitorPicture.Height},format=gray",
             "-f", "rawvideo", "pipe:1",
+
+            // 4. Copies for watching and listening, if wanted.
+            .. live,
         ];
     }
 }
