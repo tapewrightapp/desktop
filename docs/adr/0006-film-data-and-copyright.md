@@ -28,6 +28,22 @@ This records how the project limits risk. It is not legal advice.
   archives. It had no Jurassic Park or Aladdin on VHS, and the records sampled had no barcodes.
 - **Wikipedia's poster images.** They are [not free to reuse](https://en.wikipedia.org/wiki/Template:Non-free_poster).
 
+## Lists of VHS releases
+
+Checked on 2026-12-19. These would add release years, catalogue numbers and barcodes.
+
+- **[ctlgs](https://ctlgs.org/about/)** is the best lead. It is edited by its community and holds the
+  old Filmogs database. No licence was found on its site, and its `robots.txt` keeps automated tools
+  out of its search and API. Ask before using any of its data.
+- **VHSCollector** could not be reached. Ask before using any of its data.
+- **[UPCitemdb](https://www.upcitemdb.com/terms)** recognised the Lion King barcode in its free trial.
+  Its terms call for registration and limit use to the customer's own operations. Before adding it,
+  confirm that an open-source app may use it, and test it with barcodes from real tapes. It would be
+  optional, and send only the barcode.
+
+Nothing is copied from these sites, by hand or by script, without permission. Being factual does not
+settle it: site terms and database rights, especially in Europe, can still apply.
+
 ## Copying commercial tapes
 
 US law does not clearly allow or forbid copying a tape you own for yourself. The Copyright Office
