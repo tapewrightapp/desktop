@@ -13,6 +13,14 @@ public class FfmpegPlexArgumentsTests
     }
 
     [Fact]
+    public void Fills_gaps_before_rebuilding_the_film_frames()
+    {
+        string all = string.Join(' ', FfmpegPlexArguments.Build("m", "c", TimeSpan.Zero, TimeSpan.FromSeconds(1)));
+
+        Assert.InRange(all.IndexOf("fps=30000/1001,", StringComparison.Ordinal), 0, all.IndexOf("decimate", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Can_use_the_graphics_card() =>
         Assert.Contains("h264_nvenc", FfmpegPlexArguments.Build("m", "c", TimeSpan.Zero, TimeSpan.FromSeconds(1), useNvidia: true));
 

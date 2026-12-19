@@ -5,6 +5,15 @@ namespace Tapewright.Core;
 /// <summary>Builds the ffmpeg arguments for a movie's viewing copy, made from its master.</summary>
 public static class FfmpegPlexArguments
 {
+    // "decimate" assumes that no frame is ever missing, so each lost frame would move the picture ahead
+    // of the sound. This counts from the first frame, gives every frame a place on a steady clock, and
+    // repeats a frame where one is missing. It moves only when a frame is most of a place off, so small
+    // timing errors do nothing.
+    private const string FillGaps =
+        "setpts='st(2,if(eq(N,0),T*30000/1001,ld(2)));st(1,T*30000/1001-ld(2)-ld(0)-1);" +
+        "st(0,if(eq(N,0),0,ld(0)+1+if(gt(abs(ld(1)),0.75),round(ld(1)),0)));" +
+        "ld(0)*1001/30000/TB',fps=30000/1001,";
+
     // Rebuilds the original 24 film frames a second, removes the black edges and the noise at the
     // bottom that every VCR leaves, and calms tape noise without softening lines.
     private const string Film =
@@ -39,7 +48,7 @@ public static class FfmpegPlexArguments
             "-ss", Seconds(from), "-t", Seconds(to - from), "-i", master,
             .. chapters is null ? (string[])[] : ["-f", "ffmetadata", "-i", chapters, "-map_chapters", "1"],
             "-map", "0:v", "-map", "0:a",
-            "-filter:v", Film, "-fps_mode:v", "cfr", "-r", "24000/1001",
+            "-filter:v", FillGaps + Film, "-fps_mode:v", "cfr", "-r", "24000/1001",
             .. useNvidia ? NvidiaCard : Processor,
 
             // Follows the master's timestamps, so lost frames and a drifting clock cannot shift the sound.
