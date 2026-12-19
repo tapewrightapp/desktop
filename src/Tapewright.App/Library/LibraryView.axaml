@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:Tapewright.App.Controls"
              xmlns:l="using:Tapewright.App.Library"
+             xmlns:lib="using:Tapewright.Library"
              x:Class="Tapewright.App.Library.LibraryView"
              x:DataType="l:LibraryViewModel"
              x:Name="View">
@@ -43,8 +44,8 @@
 
       <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="2,12,0,2" IsVisible="{Binding HasNewBarcode}">
         <TextBlock Text="{Binding Notice}" Foreground="{StaticResource Warn}" TextWrapping="Wrap" VerticalAlignment="Center" />
-        <Button Grid.Column="1" Content="Look it up online" Command="{Binding LookUpCommand}"
-                ToolTip.Tip="Sends only this barcode to UPCitemdb, a free service." />
+        <Button Grid.Column="1" Content="Look it up online" Command="{Binding LookUpCommand}" IsVisible="{Binding CanLookUp}"
+                ToolTip.Tip="Sends only this barcode, to UPCitemdb first and then to MusicBrainz and the BnF if needed." />
       </Grid>
 
       <Border Grid.Row="2" Background="#16181B" CornerRadius="12" Padding="6" Margin="0,8,0,0" IsVisible="{Binding CanAddTyped}">
@@ -65,6 +66,31 @@
           </ItemsControl>
           <Button Classes="row" Command="{Binding AddTypedCommand}">
             <TextBlock Classes="soft" Text="{Binding AddTypedText}" />
+          </Button>
+          <Button Classes="row" Command="{Binding FindReleasesCommand}" IsEnabled="{Binding !IsSearching}"
+                  ToolTip.Tip="Sends only the title, to UPCitemdb first and then to MusicBrainz if needed.">
+            <TextBlock Classes="soft" Text="Find VHS editions online" />
+          </Button>
+          <TextBlock Classes="soft" Text="{Binding ReleaseStatus}" FontSize="13" Margin="16,8" TextWrapping="Wrap"
+                     IsVisible="{Binding ReleaseStatus, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <ScrollViewer MaxHeight="240">
+            <ItemsControl ItemsSource="{Binding Releases}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="lib:Release">
+                  <Button Classes="row" Command="{Binding #View.((l:LibraryViewModel)DataContext).PickReleaseCommand}" CommandParameter="{Binding}"
+                          ToolTip.Tip="{Binding Details}">
+                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="12">
+                      <TextBlock Text="{Binding Details}" FontSize="14" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Grid.Row="1" Classes="soft" Text="{Binding Facts}" FontSize="13" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Grid.Column="1" Grid.RowSpan="2" Classes="soft" Text="{Binding From}" FontSize="13" VerticalAlignment="Center" />
+                    </Grid>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+          <Button Classes="row" Command="{Binding FindEverywhereCommand}" IsVisible="{Binding CanSearchEverywhere}">
+            <TextBlock Classes="soft" Text="Include tapes sold outside the US" />
           </Button>
         </StackPanel>
       </Border>
@@ -110,7 +136,7 @@
 
     <Grid Grid.Column="1" RowDefinitions="*,Auto">
       <ScrollViewer IsVisible="{Binding HasSelected}">
-        <StackPanel x:Name="Details" DataContext="{Binding Selected}" x:DataType="l:TapeItem">
+        <StackPanel Margin="0,0,16,0" x:Name="Details" DataContext="{Binding Selected}" x:DataType="l:TapeItem">
           <c:Cover Title="{Binding Title}" Year="{Binding Year}" Picture="{Binding Picture}" Width="160" Height="240" HorizontalAlignment="Left" />
           <TextBlock Text="{Binding Title}" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,18,0,0" />
           <TextBlock Classes="soft" Text="{Binding Details}" Margin="0,4,0,14" />
@@ -141,8 +167,13 @@
             <Button Content="{Binding #View.((l:LibraryViewModel)DataContext).RemoveText}"
                     Command="{Binding #View.((l:LibraryViewModel)DataContext).RemoveCommand}" />
           </StackPanel>
-          <Button Content="Look for this tape on ctlgs.org" Click="OnOpenCtlgs" Margin="0,8,0,0"
-                  ToolTip.Tip="Opens a community catalogue of releases in your browser." />
+          <TextBlock Classes="soft" Text="Look for this tape in your browser" FontSize="13" Margin="0,16,0,6" />
+          <WrapPanel ItemSpacing="8" LineSpacing="8">
+            <Button Content="VHSCollector" Click="OnOpenSite" Tag="https://duckduckgo.com/?q=site%3Avhscollector.com+" />
+            <Button Content="ctlgs" Click="OnOpenSite" Tag="https://ctlgs.org/search/?q=" />
+            <Button Content="Video Collector" Click="OnOpenSite" Tag="https://duckduckgo.com/?q=site%3Avideocollector.co+" />
+            <Button Content="eBay" Click="OnOpenSite" Tag="https://www.ebay.com/sch/i.html?_nkw=vhs+" />
+          </WrapPanel>
           <TextBlock x:Name="FileProblem" Classes="attention" FontSize="13" TextWrapping="Wrap" Margin="0,8,0,0" />
         </StackPanel>
       </ScrollViewer>

@@ -43,6 +43,30 @@ public sealed class LibraryViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task A_picked_edition_gives_its_barcode_to_that_film_only()
+    {
+        _screen.Query = "Toy Story 1995";
+        await _screen.FindReleasesCommand.ExecuteAsync(null);
+        _screen.PickReleaseCommand.Execute(Assert.Single(_screen.Releases));
+        Assert.Equal(("Toy Story", "786936670332"), (_screen.Query, _screen.NewBarcode));
+        Assert.Empty(_screen.Releases);
+
+        _screen.Query = "Aladdin";
+        Assert.Null(_screen.NewBarcode);
+    }
+
+    [Fact]
+    public async Task A_scanned_barcode_wins_over_the_picked_edition()
+    {
+        Scan("012345678905");
+        _screen.Query = "toy";
+        await _screen.FindReleasesCommand.ExecuteAsync(null);
+        _screen.PickReleaseCommand.Execute(_screen.Releases[0]);
+
+        Assert.Equal("012345678905", _screen.NewBarcode);
+    }
+
+    [Fact]
     public void Each_list_shows_the_right_tapes()
     {
         Add("Wanted");
@@ -101,7 +125,7 @@ public sealed class LibraryViewModelTests : IDisposable
         Assert.Equal(900, _screen.Selected!.Picture!.PixelSize.Height);
     }
 
-    private LibraryViewModel Open() => new(Path.Combine(_folder, "library.db"), "no film list", new BarcodeLookup(new HttpClient(new Offline())));
+    private LibraryViewModel Open() => new(Path.Combine(_folder, "library.db"), "no film list", new ReleaseSearch([new Shop()]));
 
     private void Reopen()
     {
@@ -121,9 +145,16 @@ public sealed class LibraryViewModelTests : IDisposable
         _screen.SubmitCommand.Execute(null);
     }
 
-    private sealed class Offline : HttpMessageHandler
+    private sealed class Shop : IReleaseSource
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+        public string Name => "Shop";
+
+        public bool International => false;
+
+        public Task<IReadOnlyList<Release>> FindTitleAsync(string title, CancellationToken cancel) =>
+            Task.FromResult<IReadOnlyList<Release>>([new("Vintage Toy Story", 1996, "786936670332", "Disney", null, "Toy Story [VHS]", [Name])]);
+
+        public Task<IReadOnlyList<Release>> FindBarcodeAsync(string barcode, CancellationToken cancel) =>
             throw new HttpRequestException("No internet");
     }
 

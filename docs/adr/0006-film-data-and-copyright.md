@@ -30,21 +30,30 @@ This records how the project limits risk. It is not legal advice.
 
 ## Lists of VHS releases
 
-Checked on 2026-12-19, using the Lion King tape's barcode. The rule is to use only services that
-publish an offer anyone may take up, so that nothing depends on private permission.
+No complete list of VHS releases exists, so Tapewright asks several sources and merges their answers.
+It copies no catalogue: it asks only when the user presses a button, sends only a title or barcode, and
+remembers answers only until it closes. The library stores the film and barcode the user chose. Only
+services with a public API that needs no key, account or private permission are asked, in this order.
+It stops at three editions with a barcode, or at the first answer for a barcode.
 
-- **UPCitemdb: used for single barcode lookups.** It recognised the tape. Its
-  [documentation](https://www.upcitemdb.com/wp/docs/main/development/api-rate-limits/) offers a free
-  plan without a key, 100 requests a day for each connection. Its
-  [general terms](https://www.upcitemdb.com/terms) mention registration and do not cover storage, so
-  Tapewright stays cautious: it asks only when the user presses a button, sends only the barcode, and
-  keeps nothing from the answer. The title found there only searches the Wikidata list.
-- **[ctlgs](https://ctlgs.org/about/): opened in the browser only.** It has good details of releases,
-  but no published licence or API, and its `robots.txt` keeps automated tools out of its search and
-  API. That file is not a law, but it is a clear request, and an app sent to many people should respect it.
-- **MusicBrainz, the Library of Congress and Open Library: not used.** None recognised the tape.
-  MusicBrainz lists about 1,400 VHS releases.
-- **VHSCollector: not used.** It could not be reached, and no public API was found.
+| Order | Source | Why | Measured on 2026-12-19 |
+|---|---|---|---|
+| 1 | [UPCitemdb](https://www.upcitemdb.com/wp/docs/main/development/api-rate-limits/) | US shop listings with barcodes | 0.3 to 1.3 s; found The Lion King, Toy Story and Home Alone |
+| 2 | [MusicBrainz](https://musicbrainz.org/doc/MusicBrainz_API) | Concerts and music videos, with label and year | About 1 s, sometimes busy; no Hollywood films |
+| 3, on request | [BnF](https://www.bnf.fr/fr/service-sru-catalogue-general-de-la-bnf) | Tapes sold in France, under the Licence Ouverte | 1.6 to 2.6 s; 12 records for Toy Story |
+
+UPCitemdb's free plan allows 100 requests a day for each connection, 40 of them searches, and 6 a minute.
+Its [general terms](https://www.upcitemdb.com/terms) mention registration and do not cover storage, which
+is why its answers are not kept. Recheck them before the first public release.
+
+**Opened in the browser only:** [ctlgs](https://ctlgs.org/about/), VHSCollector, Video Collector and eBay.
+None offers a public API without a key. The `robots.txt` of ctlgs keeps automated tools out of its search
+and API. That is not a law, but an app sent to many people should respect it.
+
+**Tested and not used:** the Library of Congress (cannot filter for tapes, and returned none), Harvard and
+Open Library (nothing found), the German and Swedish national libraries (almost nothing), K10plus (four
+results for Toy Story, but no licence confirmed), Finna (refused access) and the Internet Archive (mostly
+copies of the tapes themselves).
 
 ## Copying commercial tapes
 
