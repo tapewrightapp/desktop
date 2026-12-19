@@ -6,6 +6,7 @@
     <Project Path="src/Tapewright.Recorder/Tapewright.Recorder.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Tapewright.App.Tests/Tapewright.App.Tests.csproj" />
     <Project Path="tests/Tapewright.Core.Tests/Tapewright.Core.Tests.csproj" />
     <Project Path="tests/Tapewright.Library.Tests/Tapewright.Library.Tests.csproj" />
   </Folder>

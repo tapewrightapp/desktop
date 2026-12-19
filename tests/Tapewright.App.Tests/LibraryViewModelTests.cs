@@ -1,0 +1,119 @@
+using Avalonia;
+using Tapewright.App.Library;
+using Tapewright.Library;
+
+namespace Tapewright.App.Tests;
+
+public sealed class LibraryViewModelTests : IDisposable
+{
+    private readonly string _folder = Directory.CreateTempSubdirectory("tapewright-tests-").FullName;
+    private LibraryViewModel _screen;
+
+    public LibraryViewModelTests() => _screen = Open();
+
+    public void Dispose()
+    {
+        _screen.Dispose();
+        Directory.Delete(_folder, recursive: true);
+    }
+
+    [Fact]
+    public void A_scanned_barcode_is_remembered_for_next_time()
+    {
+        Scan("012345678905");
+        Assert.Contains("012345678905", _screen.Notice);
+
+        Add("Aladdin 1992");
+        Assert.Null(_screen.Notice);
+        Add("Mulan 1998");
+        Scan("012345678905");
+
+        Assert.Equal("Aladdin", _screen.Selected?.Title);
+        Assert.Null(_screen.Notice);
+    }
+
+    [Fact]
+    public void Each_list_shows_the_right_tapes()
+    {
+        Add("Wanted");
+        _screen.Selected!.Owned = false;
+        Add("Waiting");
+        Add("Recorded");
+        _screen.ToggleRecordedCommand.Execute(null);
+        Add("Checked");
+        _screen.ToggleVerifiedCommand.Execute(null);
+
+        Assert.Equal(["Waiting"], Titles(TapeFilter.ToRecord));
+        Assert.Equal(["Recorded"], Titles(TapeFilter.ToVerify));
+        Assert.Equal(["Checked"], Titles(TapeFilter.Verified));
+        Assert.Equal(["Wanted"], Titles(TapeFilter.WishList));
+        Assert.StartsWith("1 of 3 verified", _screen.Progress);
+    }
+
+    [Fact]
+    public void Details_are_saved_at_once()
+    {
+        Add("Aladdin 1992");
+        _screen.Selected!.Shelf = " Box 3 ";
+        _screen.Selected.Released = "1993";
+
+        Reopen();
+
+        Assert.Equal("Box 3", _screen.Selected?.Shelf);
+        Assert.Equal("1993", _screen.Selected?.Released);
+    }
+
+    [Fact]
+    public void Removing_needs_a_second_press()
+    {
+        Add("Aladdin 1992");
+
+        _screen.RemoveCommand.Execute(null);
+        Assert.Single(_screen.Tapes);
+        _screen.RemoveCommand.Execute(null);
+        Assert.Empty(_screen.Tapes);
+    }
+
+    [Fact]
+    public void Own_pictures_become_covers_and_bad_files_are_refused()
+    {
+        AppBuilder.Configure<Application>().UsePlatformDetect().SetupWithoutStarting();
+        Add("Aladdin 1992");
+        Assert.ThrowsAny<Exception>(() => _screen.SetCover(new MemoryStream([1, 2, 3])));
+        Assert.Null(_screen.Selected!.Picture);
+
+        using (FileStream logo = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "logo.png")))
+        {
+            _screen.SetCover(logo);
+        }
+
+        Reopen();
+        Assert.Equal(900, _screen.Selected!.Picture!.PixelSize.Height);
+    }
+
+    private LibraryViewModel Open() => new(Path.Combine(_folder, "library.db"), "no film list");
+
+    private void Reopen()
+    {
+        _screen.Dispose();
+        _screen = Open();
+    }
+
+    private void Add(string title)
+    {
+        _screen.Query = title;
+        _screen.AddTypedCommand.Execute(null);
+    }
+
+    private void Scan(string barcode)
+    {
+        _screen.Query = barcode;
+        _screen.SubmitCommand.Execute(null);
+    }
+
+    private List<string> Titles(TapeFilter filter)
+    {
+        _screen.Filter = filter;
+        return [.. _screen.Tapes.Select(t => t.Title)];
+    }
+}

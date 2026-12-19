@@ -24,6 +24,8 @@ This records how the project limits risk. It is not legal advice.
 - **IMDb's data files.** They are for
   [personal and non-commercial use](https://developer.imdb.com/non-commercial-datasets/), so they
   cannot be passed on in an MIT-licensed project. Using an IMDb ID as a plain reference is fine.
+- **Harvard Library's catalogue.** It is CC0 and lists some VHS releases, but mostly art films and
+  archives. It had no Jurassic Park or Aladdin on VHS, and the records sampled had no barcodes.
 - **Wikipedia's poster images.** They are [not free to reuse](https://en.wikipedia.org/wiki/Template:Non-free_poster).
 
 ## Copying commercial tapes
@@ -51,5 +53,7 @@ tools mainly designed to get around copy protection.
 ## Costs
 
 - Wikidata marks only about 1,500 films as released on VHS, so the list covers films and television
-  up to 2006 instead. Anything missing can be typed in.
+  up to 2006 instead, when studios stopped releasing on VHS. Later films would mostly add remakes
+  that share a title with the tape. Anything missing can be typed in.
+- No open list of VHS barcodes was found, so Tapewright learns each barcode the first time it is scanned.
 - The list is 20 MB and is attached to releases rather than kept in the repository.

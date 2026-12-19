@@ -10,6 +10,7 @@ public sealed partial class TapeItem(Tape tape) : ObservableObject
 {
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsRecorded), nameof(IsVerified), nameof(RecordedOn), nameof(VerifiedOn), nameof(Summary))]
+    [NotifyPropertyChangedFor(nameof(Owned), nameof(Released), nameof(Barcode), nameof(Shelf), nameof(State), nameof(NeedsVerifying))]
     public partial Tape Tape { get; set; } = tape;
 
     /// <summary>Gets or sets the user's own picture of the box, if there is one.</summary>
@@ -34,7 +35,51 @@ public sealed partial class TapeItem(Tape tape) : ObservableObject
 
     public string VerifiedOn => On(Tape.Verified);
 
-    public string Summary => $"{Title}, {(IsVerified ? "verified" : IsRecorded ? "recorded, not verified" : "not recorded")}";
+    public string Summary => $"{Title}, {State}";
+
+    /// <summary>Gets the tape's progress in a word or two.</summary>
+    public string State =>
+        IsVerified ? "Verified" : IsRecorded ? "Recorded, not verified" : Owned ? "To record" : "On your wish list";
+
+    public bool NeedsVerifying => IsRecorded && !IsVerified;
+
+    public bool Owned
+    {
+        get => Tape.Owned;
+        set => Edit(Tape with { Owned = value });
+    }
+
+    public string Released
+    {
+        get => Tape.Released?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+        set => Edit(Tape with { Released = int.TryParse(value, out int year) && year is > 1950 and < 2100 ? year : null });
+    }
+
+    public string Barcode
+    {
+        get => Tape.Barcode ?? string.Empty;
+        set => Edit(Tape with { Barcode = Written(value) });
+    }
+
+    public string Shelf
+    {
+        get => Tape.Shelf ?? string.Empty;
+        set => Edit(Tape with { Shelf = Written(value) });
+    }
+
+    /// <summary>Raised after the user changes something that should be saved.</summary>
+    internal event Action<TapeItem>? Edited;
+
+    private static string? Written(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private void Edit(Tape changed)
+    {
+        if (changed != Tape)
+        {
+            Tape = changed;
+            Edited?.Invoke(this);
+        }
+    }
 
     private static string On(DateTimeOffset? time) =>
         time?.ToLocalTime().ToString("d", CultureInfo.CurrentCulture) ?? string.Empty;

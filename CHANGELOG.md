@@ -15,7 +15,9 @@ Based on [Keep a Changelog](https://keepachangelog.com), using [Semantic Version
 - Record screen with live picture, sound meters, timeline and diagnostics, following a separate
   recorder. It records simulated tapes for now.
 - Optional listening while recording. It plays a copy, so it cannot disturb the recording.
-- Library of the tapes you own, showing which are recorded and verified, with a daily backup.
+- Library of the tapes you own or want, showing which are recorded and verified, with a daily backup.
+- Several copies of one film, each with its own release year, barcode and shelf.
+- Barcode scanning that remembers each tape, and export to a spreadsheet.
 - Film search with 194,000 titles that works offline, and file names that Plex matches exactly.
 - Covers drawn by the app, or your own pictures.
 - Logo and app icon.

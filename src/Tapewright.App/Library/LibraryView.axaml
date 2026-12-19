@@ -2,7 +2,6 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:Tapewright.App.Controls"
              xmlns:l="using:Tapewright.App.Library"
-             xmlns:lib="using:Tapewright.Library"
              x:Class="Tapewright.App.Library.LibraryView"
              x:DataType="l:LibraryViewModel"
              x:Name="View">
@@ -33,21 +32,29 @@
   </UserControl.Styles>
 
   <Grid ColumnDefinitions="*,328" ColumnSpacing="32" Margin="24,4,32,22">
-    <Grid RowDefinitions="Auto,Auto,Auto,*">
-      <TextBox x:Name="Search" Text="{Binding Query}" PlaceholderText="Find a film to add, or a tape you own" FontSize="17" Height="52"
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*">
+      <TextBox x:Name="Search" Text="{Binding Query}" PlaceholderText="Find a film, or scan a barcode" FontSize="17" Height="52"
                Padding="18,0" VerticalContentAlignment="Center" CornerRadius="12" BorderThickness="1"
-               AutomationProperties.Name="Find a film or tape" />
+               AutomationProperties.Name="Find a film or tape">
+        <TextBox.KeyBindings>
+          <KeyBinding Gesture="Enter" Command="{Binding SubmitCommand}" />
+        </TextBox.KeyBindings>
+      </TextBox>
 
-      <Border Grid.Row="1" Background="#16181B" CornerRadius="12" Padding="6" Margin="0,8,0,0" IsVisible="{Binding CanAddTyped}">
+      <TextBlock Grid.Row="1" Text="{Binding Notice}" Foreground="{StaticResource Warn}" Margin="2,12,0,2" TextWrapping="Wrap"
+                 IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+      <Border Grid.Row="2" Background="#16181B" CornerRadius="12" Padding="6" Margin="0,8,0,0" IsVisible="{Binding CanAddTyped}">
         <StackPanel>
           <ItemsControl ItemsSource="{Binding Matches}">
             <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="lib:Film">
+              <DataTemplate x:DataType="l:FilmMatch">
                 <Button Classes="row" Command="{Binding #View.((l:LibraryViewModel)DataContext).AddFilmCommand}" CommandParameter="{Binding}">
                   <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="12">
-                    <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="Medium" />
-                    <TextBlock Grid.Column="1" Classes="soft" Text="{Binding Year}" FontSize="15" />
-                    <TextBlock Grid.Column="3" Classes="soft" Text="Add" />
+                    <TextBlock Text="{Binding Film.Title}" FontSize="15" FontWeight="Medium" />
+                    <TextBlock Grid.Column="1" Classes="soft" Text="{Binding Film.Year}" FontSize="15" />
+                    <TextBlock Grid.Column="2" Text="{Binding Have}" Foreground="{StaticResource Good}" FontSize="13" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="3" Classes="soft" Text="{Binding AddText}" />
                   </Grid>
                 </Button>
               </DataTemplate>
@@ -59,17 +66,18 @@
         </StackPanel>
       </Border>
 
-      <Grid Grid.Row="2" ColumnDefinitions="Auto,*" Margin="0,18,0,10">
+      <Grid Grid.Row="3" ColumnDefinitions="Auto,*" Margin="0,18,0,10">
         <StackPanel Orientation="Horizontal" Spacing="4">
           <RadioButton x:Name="All" Classes="nav" GroupName="filter" Content="All" IsChecked="True" IsCheckedChanged="OnFilter" />
           <RadioButton x:Name="ToRecord" Classes="nav" GroupName="filter" Content="To record" IsCheckedChanged="OnFilter" />
           <RadioButton x:Name="ToVerify" Classes="nav" GroupName="filter" Content="To verify" IsCheckedChanged="OnFilter" />
           <RadioButton x:Name="Verified" Classes="nav" GroupName="filter" Content="Verified" IsCheckedChanged="OnFilter" />
+          <RadioButton x:Name="WishList" Classes="nav" GroupName="filter" Content="Wish list" IsCheckedChanged="OnFilter" />
         </StackPanel>
         <TextBlock Grid.Column="1" Classes="soft" Text="{Binding Progress}" HorizontalAlignment="Right" VerticalAlignment="Center" />
       </Grid>
 
-      <ListBox Grid.Row="3" ItemsSource="{Binding Tapes}" SelectedItem="{Binding Selected}" Background="Transparent" Margin="-8,0,0,0"
+      <ListBox Grid.Row="4" ItemsSource="{Binding Tapes}" SelectedItem="{Binding Selected}" Background="Transparent" Margin="-8,0,0,0"
                ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Your tapes">
         <ListBox.ItemsPanel>
           <ItemsPanelTemplate>
@@ -87,27 +95,23 @@
                 </Border>
               </Panel>
               <TextBlock Text="{Binding Title}" FontWeight="Medium" TextTrimming="CharacterEllipsis" />
-              <Panel Margin="0,-5,0,0">
-                <TextBlock Text="Verified" FontSize="13" Foreground="{StaticResource Good}" IsVisible="{Binding IsVerified}" />
-                <Panel IsVisible="{Binding !IsVerified}">
-                  <TextBlock Text="Recorded, not verified" FontSize="13" Foreground="{StaticResource Warn}" IsVisible="{Binding IsRecorded}" />
-                  <TextBlock Classes="soft" Text="To record" FontSize="13" IsVisible="{Binding !IsRecorded}" />
-                </Panel>
-              </Panel>
+              <TextBlock Classes="soft" Classes.attention="{Binding NeedsVerifying}" Classes.good="{Binding IsVerified}"
+                         Text="{Binding State}" FontSize="13" Margin="0,-5,0,0" />
             </StackPanel>
           </DataTemplate>
         </ListBox.ItemTemplate>
       </ListBox>
-      <TextBlock Grid.Row="3" Classes="soft" Text="{Binding EmptyText}" FontSize="16" IsVisible="{Binding IsEmpty}"
+      <TextBlock Grid.Row="4" Classes="soft" Text="{Binding EmptyText}" FontSize="16" IsVisible="{Binding IsEmpty}"
                  HorizontalAlignment="Center" VerticalAlignment="Center" />
     </Grid>
 
     <Grid Grid.Column="1" RowDefinitions="*,Auto">
       <ScrollViewer IsVisible="{Binding HasSelected}">
         <StackPanel x:Name="Details" DataContext="{Binding Selected}" x:DataType="l:TapeItem">
-          <c:Cover Title="{Binding Title}" Year="{Binding Year}" Picture="{Binding Picture}" Width="220" Height="330" HorizontalAlignment="Left" />
+          <c:Cover Title="{Binding Title}" Year="{Binding Year}" Picture="{Binding Picture}" Width="160" Height="240" HorizontalAlignment="Left" />
           <TextBlock Text="{Binding Title}" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,18,0,0" />
           <TextBlock Classes="soft" Text="{Binding Details}" Margin="0,4,0,14" />
+          <CheckBox Content="I own this tape" IsChecked="{Binding Owned}" />
           <Grid ColumnDefinitions="*,Auto">
             <CheckBox Content="Recorded" IsChecked="{Binding IsRecorded, Mode=OneWay}"
                       Command="{Binding #View.((l:LibraryViewModel)DataContext).ToggleRecordedCommand}" />
@@ -119,6 +123,14 @@
                       Command="{Binding #View.((l:LibraryViewModel)DataContext).ToggleVerifiedCommand}" />
             <TextBlock Grid.Column="1" Classes="soft" Text="{Binding VerifiedOn}" VerticalAlignment="Center" />
           </Grid>
+          <Grid ColumnDefinitions="112,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="6" Margin="0,12,0,0">
+            <TextBlock Classes="soft" Text="Stored in" VerticalAlignment="Center" />
+            <TextBox Grid.Column="1" Text="{Binding Shelf, UpdateSourceTrigger=LostFocus}" PlaceholderText="Shelf or box" AutomationProperties.Name="Shelf or box" />
+            <TextBlock Grid.Row="1" Classes="soft" Text="Tape released" VerticalAlignment="Center" />
+            <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Released, UpdateSourceTrigger=LostFocus}" PlaceholderText="Year on the box" AutomationProperties.Name="Year on the box" />
+            <TextBlock Grid.Row="2" Classes="soft" Text="Barcode" VerticalAlignment="Center" />
+            <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding Barcode, UpdateSourceTrigger=LostFocus}" PlaceholderText="Type or scan" AutomationProperties.Name="Barcode" />
+          </Grid>
           <TextBlock Classes="soft" Text="File name for Plex" FontSize="13" Margin="0,14,0,4" />
           <SelectableTextBlock Text="{Binding Tape.PlexName}" Foreground="{StaticResource Text}" FontSize="13" TextWrapping="Wrap" />
           <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,18,0,0">
@@ -126,10 +138,13 @@
             <Button Content="{Binding #View.((l:LibraryViewModel)DataContext).RemoveText}"
                     Command="{Binding #View.((l:LibraryViewModel)DataContext).RemoveCommand}" />
           </StackPanel>
-          <TextBlock x:Name="PictureProblem" Classes="attention" FontSize="13" TextWrapping="Wrap" Margin="0,8,0,0" />
+          <TextBlock x:Name="FileProblem" Classes="attention" FontSize="13" TextWrapping="Wrap" Margin="0,8,0,0" />
         </StackPanel>
       </ScrollViewer>
-      <TextBlock Grid.Row="1" Classes="soft" Text="Film facts from Wikidata (CC0)" FontSize="12" Margin="0,12,0,0" />
+      <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,12,0,0">
+        <TextBlock Classes="soft" Text="Film facts from Wikidata (CC0)" FontSize="12" VerticalAlignment="Center" />
+        <Button Grid.Column="1" Content="Export list" Click="OnExport" />
+      </Grid>
     </Grid>
   </Grid>
 </UserControl>

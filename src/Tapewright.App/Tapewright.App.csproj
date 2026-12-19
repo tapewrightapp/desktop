@@ -22,6 +22,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Tapewright.App.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <AvaloniaResource Include="../../assets/tapewright.ico" Link="Assets/tapewright.ico" />
   </ItemGroup>
 

@@ -38,6 +38,10 @@
       <Setter Property="Foreground" Value="{StaticResource Warn}" />
     </Style>
 
+    <Style Selector="TextBlock.good">
+      <Setter Property="Foreground" Value="{StaticResource Good}" />
+    </Style>
+
     <Style Selector="Button.primary">
       <Setter Property="Background" Value="{StaticResource Text}" />
       <Setter Property="Foreground" Value="#111214" />

@@ -28,6 +28,31 @@ public sealed class TapeLibrary : IDisposable
             image BLOB NOT NULL
         ) STRICT;
         """,
+
+        // Allows several copies of one film, and tapes the user only wants.
+        """
+        CREATE TABLE new_tape (
+            id INTEGER PRIMARY KEY,
+            title TEXT NOT NULL,
+            year INTEGER,
+            minutes INTEGER,
+            wikidata INTEGER,
+            imdb TEXT,
+            tmdb INTEGER,
+            owned INTEGER NOT NULL DEFAULT 1 CHECK (owned IN (0, 1)),
+            released INTEGER,
+            barcode TEXT,
+            shelf TEXT,
+            added_utc TEXT NOT NULL,
+            recorded_utc TEXT,
+            verified_utc TEXT CHECK (verified_utc IS NULL OR recorded_utc IS NOT NULL)
+        ) STRICT;
+        INSERT INTO new_tape (id, title, year, minutes, wikidata, imdb, tmdb, added_utc, recorded_utc, verified_utc)
+            SELECT id, title, year, minutes, wikidata, imdb, tmdb, added_utc, recorded_utc, verified_utc FROM tape;
+        DROP TABLE tape;
+        ALTER TABLE new_tape RENAME TO tape;
+        CREATE INDEX tape_barcode ON tape (barcode);
+        """,
     ];
 
     private readonly SqliteConnection _db;
@@ -61,7 +86,10 @@ public sealed class TapeLibrary : IDisposable
     public IReadOnlyList<Tape> All()
     {
         using SqliteCommand command = Command(
-            "SELECT id, title, year, minutes, imdb, recorded_utc, verified_utc FROM tape");
+            """
+            SELECT id, title, year, minutes, imdb, wikidata, owned, released, barcode, shelf, recorded_utc, verified_utc
+            FROM tape
+            """);
         var tapes = new List<Tape>();
         using SqliteDataReader row = command.ExecuteReader();
         while (row.Read())
@@ -72,39 +100,54 @@ public sealed class TapeLibrary : IDisposable
                 row.IsDBNull(2) ? null : row.GetInt32(2),
                 row.IsDBNull(3) ? null : row.GetInt32(3),
                 row.IsDBNull(4) ? null : row.GetString(4),
-                Time(row, 5),
-                Time(row, 6)));
+                row.IsDBNull(5) ? null : row.GetInt64(5),
+                row.GetBoolean(6),
+                row.IsDBNull(7) ? null : row.GetInt32(7),
+                row.IsDBNull(8) ? null : row.GetString(8),
+                row.IsDBNull(9) ? null : row.GetString(9),
+                Time(row, 10),
+                Time(row, 11)));
         }
 
-        return [.. tapes.OrderBy(t => SortTitle(t.Title), StringComparer.CurrentCultureIgnoreCase).ThenBy(t => t.Year)];
+        return [.. tapes.OrderBy(t => SortTitle(t.Title), StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(t => t.Year).ThenBy(t => t.Id)];
     }
 
-    /// <summary>Adds a film and returns its number. A film already in the library is not added twice.</summary>
-    public long Add(Film film)
+    /// <summary>Adds a copy of a film and returns the tape's number.</summary>
+    public long Add(Film film, string? barcode = null)
     {
         ArgumentNullException.ThrowIfNull(film);
 
-        Run(
+        using SqliteCommand command = Command(
             """
-            INSERT INTO tape (title, year, minutes, wikidata, imdb, tmdb, added_utc)
-            VALUES ($title, $year, $minutes, $wikidata, $imdb, $tmdb, $now)
-            ON CONFLICT (wikidata) DO NOTHING
+            INSERT INTO tape (title, year, minutes, wikidata, imdb, tmdb, barcode, added_utc)
+            VALUES ($title, $year, $minutes, $wikidata, $imdb, $tmdb, $barcode, $now) RETURNING id
             """,
             ("$title", film.Title), ("$year", film.Year), ("$minutes", film.Minutes), ("$wikidata", film.Id),
-            ("$imdb", film.Imdb), ("$tmdb", film.Tmdb), ("$now", Now()));
-        using SqliteCommand command = Command("SELECT id FROM tape WHERE wikidata = $id", ("$id", film.Id));
+            ("$imdb", film.Imdb), ("$tmdb", film.Tmdb), ("$barcode", barcode), ("$now", Now()));
         return (long)command.ExecuteScalar()!;
     }
 
     /// <summary>Adds something the catalogue does not have, and returns its number.</summary>
-    public long Add(string title, int? year)
+    public long Add(string title, int? year, string? barcode = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(title);
 
         using SqliteCommand command = Command(
-            "INSERT INTO tape (title, year, added_utc) VALUES ($title, $year, $now) RETURNING id",
-            ("$title", title.Trim()), ("$year", year), ("$now", Now()));
+            "INSERT INTO tape (title, year, barcode, added_utc) VALUES ($title, $year, $barcode, $now) RETURNING id",
+            ("$title", title.Trim()), ("$year", year), ("$barcode", barcode), ("$now", Now()));
         return (long)command.ExecuteScalar()!;
+    }
+
+    /// <summary>Saves what the user wrote about a tape: whether they own it, its release, barcode and shelf.</summary>
+    public void SaveDetails(Tape tape)
+    {
+        ArgumentNullException.ThrowIfNull(tape);
+
+        Run(
+            "UPDATE tape SET owned = $owned, released = $released, barcode = $barcode, shelf = $shelf WHERE id = $id",
+            ("$id", tape.Id), ("$owned", tape.Owned ? 1 : 0), ("$released", tape.Released),
+            ("$barcode", tape.Barcode), ("$shelf", tape.Shelf));
     }
 
     /// <summary>Marks a tape as recorded or not. A tape that is not recorded cannot be verified.</summary>
@@ -164,6 +207,8 @@ public sealed class TapeLibrary : IDisposable
             throw new InvalidDataException("This library was made by a newer version of Tapewright.");
         }
 
+        // Rebuilding a table would otherwise delete the covers that belong to it.
+        Run("PRAGMA foreign_keys = OFF");
         for (long step = version; step < Steps.Length; step++)
         {
             using SqliteTransaction change = _db.BeginTransaction();
@@ -171,6 +216,8 @@ public sealed class TapeLibrary : IDisposable
             Run(string.Create(CultureInfo.InvariantCulture, $"PRAGMA user_version = {step + 1}"));
             change.Commit();
         }
+
+        Run("PRAGMA foreign_keys = ON");
     }
 
     private void BackUp(string path)

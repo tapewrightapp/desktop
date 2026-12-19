@@ -16,7 +16,7 @@ The order may change. Nothing here is a promise.
 - Recover the original 24 film frames a second for viewing copies of movies, the main kind of tape
   available for testing.
 - Choose a tape from the library before recording. A finished recording marks it as recorded and
-  keeps its measurements, ready to be verified.
+  keeps its measurements and checks as evidence for "Verified".
 
 ## Later
 
@@ -24,7 +24,9 @@ The order may change. Nothing here is a promise.
 - Find tape speckle and repeated lines, using FFmpeg's `signalstats` filter.
 - Find clicks, silence and left/right imbalance in the sound.
 - Look at the two fields of a frame separately.
-- Copy masters to network storage and verify the copy. Never delete the original automatically.
+- Copy masters to network storage, verify the copy, and show in the library which tapes are backed up.
+  Never delete the original automatically.
+- Find recordings already on disk and suggest which tape each belongs to.
 - Combine several recordings of one tape: align first, then repair only damaged areas.
 
 ## Testing

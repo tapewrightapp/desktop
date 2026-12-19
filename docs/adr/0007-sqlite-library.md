@@ -20,9 +20,18 @@ Keep the user's tapes in one [SQLite](https://sqlite.org) file, through Microsof
 - **DuckDB** is built for analysing large tables, not for many small changes.
 - **Entity Framework** adds a large layer over what is currently two tables.
 
+## What "Verified" will mean
+
+For now the user ticks it. Once the app records real tapes, it will need evidence: the card delivered
+everything, the whole master plays, the file is unchanged, and the user approved any flagged moments.
+Each check will be kept with its date and app version, and a later failure will remove the mark.
+
 ## Details
 
 - The film list is a separate read-only file, so it can be replaced without touching the library.
+- Each row is one physical tape. Two copies of a film are two rows, each with its own release year,
+  barcode, shelf and progress.
+- There is no separate table of releases, because there is no shared list of releases to fill it.
 - "Verified" always implies "recorded". The database enforces it.
 - The library is copied to `library.db.backup` when the app opens, at most once a day.
 - Numbered steps upgrade older libraries. An older app refuses a newer library instead of harming it.

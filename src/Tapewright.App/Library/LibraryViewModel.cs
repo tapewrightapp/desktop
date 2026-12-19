@@ -14,6 +14,15 @@ public enum TapeFilter
     ToRecord,
     ToVerify,
     Verified,
+    WishList,
+}
+
+/// <summary>A film the user could add, and how many copies they already have.</summary>
+public sealed record FilmMatch(Film Film, int Copies)
+{
+    public string Have => Copies switch { 0 => string.Empty, 1 => "You have this", _ => $"You have {Copies}" };
+
+    public string AddText => Copies == 0 ? "Add" : "Add another copy";
 }
 
 /// <summary>The user's tapes, and the films they can add.</summary>
@@ -45,6 +54,11 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(HasSelected))]
     public partial TapeItem? Selected { get; set; }
 
+    /// <summary>Gets or sets a scanned barcode that is waiting for its film.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Notice))]
+    public partial string? NewBarcode { get; set; }
+
     /// <summary>Gets or sets a value indicating whether Remove has been pressed once.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(RemoveText))]
@@ -52,7 +66,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
 
     public ObservableCollection<TapeItem> Tapes { get; } = [];
 
-    public ObservableCollection<Film> Matches { get; } = [];
+    public ObservableCollection<FilmMatch> Matches { get; } = [];
 
     public bool HasSelected => Selected is not null;
 
@@ -62,19 +76,21 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
 
     public string AddTypedText => $"Add “{Query.Trim()}” as typed";
 
+    public string? Notice => NewBarcode is null
+        ? null
+        : $"New barcode {NewBarcode}. Find its film, and Tapewright will know this tape next time.";
+
     public string RemoveText => IsRemoving ? "Press again to remove" : "Remove from library";
 
-    public int Verified => _all.Count(t => t.IsVerified);
+    private IEnumerable<TapeItem> Owned => _all.Where(t => t.Owned);
 
-    public int Recorded => _all.Count(t => t.IsRecorded);
+    public string Progress => Owned.Any()
+        ? string.Create(
+            CultureInfo.CurrentCulture,
+            $"{Owned.Count(t => t.IsVerified)} of {Owned.Count()} verified, {Owned.Count(t => t.NeedsVerifying)} to verify, {Owned.Count(t => !t.IsRecorded)} to record")
+        : "Search for a film to add your first tape.";
 
-    public int Total => _all.Count;
-
-    public string Progress => Total == 0
-        ? "Search for a film to add your first tape."
-        : string.Create(CultureInfo.CurrentCulture, $"{Verified} of {Total} verified, {Recorded - Verified} to verify, {Total - Recorded} to record");
-
-    public string EmptyText => Total == 0 ? "Your tapes will appear here" : "No tapes match";
+    public string EmptyText => _all.Count == 0 ? "Your tapes will appear here" : "No tapes match";
 
     public bool IsEmpty => Tapes.Count == 0;
 
@@ -100,8 +116,30 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         item.Picture = Picture(bytes.ToArray());
     }
 
+    internal void Export(TextWriter output) => TapeList.WriteCsv(_library.All(), output);
+
+    /// <summary>Handles Enter. Barcode scanners type the number and then press it.</summary>
     [RelayCommand]
-    private void AddFilm(Film film) => Added(_library.Add(film));
+    private void Submit()
+    {
+        string typed = Query.Trim();
+        if (typed.Length is < 8 or > 14 || !typed.All(char.IsAsciiDigit))
+        {
+            return;
+        }
+
+        Query = string.Empty;
+        TapeItem? known = _all.FirstOrDefault(t => t.Tape.Barcode == typed);
+        NewBarcode = known is null ? typed : null;
+        if (known is not null)
+        {
+            Filter = TapeFilter.All;
+            Selected = known;
+        }
+    }
+
+    [RelayCommand]
+    private void AddFilm(FilmMatch match) => Added(_library.Add(match.Film, NewBarcode));
 
     [RelayCommand]
     private void AddTyped()
@@ -109,7 +147,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         if (CanAddTyped)
         {
             (string title, int? year) = FilmCatalogue.SplitYear(Query);
-            Added(_library.Add(title, year));
+            Added(_library.Add(title, year, NewBarcode));
         }
     }
 
@@ -160,7 +198,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         {
             foreach (Film film in _catalogue.Search(value, MostMatches))
             {
-                Matches.Add(film);
+                Matches.Add(new FilmMatch(film, _all.Count(t => t.Owned && t.Tape.FilmId == film.Id)));
             }
         }
 
@@ -176,22 +214,28 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
 
     private static Bitmap Picture(byte[] image) => new(new MemoryStream(image));
 
-    private TapeItem Load(Tape tape) =>
-        new(tape) { Picture = _library.Cover(tape.Id) is { } image ? Picture(image) : null };
+    private TapeItem Load(Tape tape)
+    {
+        var item = new TapeItem(tape) { Picture = _library.Cover(tape.Id) is { } image ? Picture(image) : null };
+        item.Edited += changed =>
+        {
+            _library.SaveDetails(changed.Tape);
+            Refresh();
+            Selected = changed;
+        };
+        return item;
+    }
 
     private void Added(long id)
     {
+        IReadOnlyList<Tape> sorted = _library.All();
+        int index = sorted.Select(t => t.Id).ToList().IndexOf(id);
+        _all.Insert(index, Load(sorted[index]));
+        NewBarcode = null;
         Query = string.Empty;
         Filter = TapeFilter.All;
-        if (_all.All(t => t.Tape.Id != id))
-        {
-            IReadOnlyList<Tape> sorted = _library.All();
-            int index = sorted.Select(t => t.Id).ToList().IndexOf(id);
-            _all.Insert(index, Load(sorted[index]));
-            Refresh();
-        }
-
-        Selected = _all.First(t => t.Tape.Id == id);
+        Refresh();
+        Selected = _all[index];
     }
 
     private void Reload(TapeItem item)
@@ -216,7 +260,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
             Selected = selected;
         }
 
-        foreach (string name in new[] { nameof(Progress), nameof(Verified), nameof(Recorded), nameof(Total), nameof(IsEmpty), nameof(EmptyText) })
+        foreach (string name in new[] { nameof(Progress), nameof(IsEmpty), nameof(EmptyText) })
         {
             OnPropertyChanged(name);
         }
@@ -224,9 +268,10 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
 
     private bool Shows(TapeItem item) => Filter switch
     {
-        TapeFilter.ToRecord => !item.IsRecorded,
-        TapeFilter.ToVerify => item.IsRecorded && !item.IsVerified,
+        TapeFilter.ToRecord => item.Owned && !item.IsRecorded,
+        TapeFilter.ToVerify => item.NeedsVerifying,
         TapeFilter.Verified => item.IsVerified,
+        TapeFilter.WishList => !item.Owned,
         _ => true,
     };
 }
