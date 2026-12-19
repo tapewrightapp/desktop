@@ -80,7 +80,7 @@ public sealed class TapeLibraryTests : IDisposable
         using var text = new StringWriter();
         TapeList.WriteCsv([new Tape(1, "The \"Best\" of, 1", 1990, Shelf: "A")], text);
 
-        Assert.Equal("\"The \"\"Best\"\" of, 1\",\"1990\",\"\",\"Yes\",\"\",\"\",\"A\",\"\",\"\"", text.ToString().Split("\r\n")[1]);
+        Assert.Equal("\"The \"\"Best\"\" of, 1\",\"1990\",\"\",\"\",\"Yes\",\"\",\"\",\"A\",\"\",\"\"", text.ToString().Split("\r\n")[1]);
     }
 
     [Fact]

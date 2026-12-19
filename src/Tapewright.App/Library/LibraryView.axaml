@@ -42,11 +42,8 @@
         </TextBox.KeyBindings>
       </TextBox>
 
-      <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="2,12,0,2" IsVisible="{Binding HasNewBarcode}">
-        <TextBlock Text="{Binding Notice}" Foreground="{StaticResource Warn}" TextWrapping="Wrap" VerticalAlignment="Center" />
-        <Button Grid.Column="1" Content="Look it up online" Command="{Binding LookUpCommand}" IsVisible="{Binding CanLookUp}"
-                ToolTip.Tip="Sends only this barcode, to UPCitemdb first and then to MusicBrainz and the BnF if needed." />
-      </Grid>
+      <TextBlock Grid.Row="1" Text="{Binding Notice}" Foreground="{StaticResource Warn}" Margin="2,12,0,2" TextWrapping="Wrap"
+                 IsVisible="{Binding HasNewBarcode}" />
 
       <Border Grid.Row="2" Background="#16181B" CornerRadius="12" Padding="6" Margin="0,8,0,0" IsVisible="{Binding CanAddTyped}">
         <StackPanel>
@@ -66,31 +63,6 @@
           </ItemsControl>
           <Button Classes="row" Command="{Binding AddTypedCommand}">
             <TextBlock Classes="soft" Text="{Binding AddTypedText}" />
-          </Button>
-          <Button Classes="row" Command="{Binding FindReleasesCommand}" IsEnabled="{Binding !IsSearching}"
-                  ToolTip.Tip="Sends only the title, to UPCitemdb first and then to MusicBrainz if needed.">
-            <TextBlock Classes="soft" Text="Find VHS editions online" />
-          </Button>
-          <TextBlock Classes="soft" Text="{Binding ReleaseStatus}" FontSize="13" Margin="16,8" TextWrapping="Wrap"
-                     IsVisible="{Binding ReleaseStatus, Converter={x:Static ObjectConverters.IsNotNull}}" />
-          <ScrollViewer MaxHeight="240">
-            <ItemsControl ItemsSource="{Binding Releases}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="lib:Release">
-                  <Button Classes="row" Command="{Binding #View.((l:LibraryViewModel)DataContext).PickReleaseCommand}" CommandParameter="{Binding}"
-                          ToolTip.Tip="{Binding Details}">
-                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="12">
-                      <TextBlock Text="{Binding Details}" FontSize="14" TextTrimming="CharacterEllipsis" />
-                      <TextBlock Grid.Row="1" Classes="soft" Text="{Binding Facts}" FontSize="13" TextTrimming="CharacterEllipsis" />
-                      <TextBlock Grid.Column="1" Grid.RowSpan="2" Classes="soft" Text="{Binding From}" FontSize="13" VerticalAlignment="Center" />
-                    </Grid>
-                  </Button>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </ScrollViewer>
-          <Button Classes="row" Command="{Binding FindEverywhereCommand}" IsVisible="{Binding CanSearchEverywhere}">
-            <TextBlock Classes="soft" Text="Include tapes sold outside the US" />
           </Button>
         </StackPanel>
       </Border>
@@ -152,13 +124,33 @@
                       Command="{Binding #View.((l:LibraryViewModel)DataContext).ToggleVerifiedCommand}" />
             <TextBlock Grid.Column="1" Classes="soft" Text="{Binding VerifiedOn}" VerticalAlignment="Center" />
           </Grid>
-          <Grid ColumnDefinitions="112,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="6" Margin="0,12,0,0">
+          <StackPanel DataContext="{Binding #View.DataContext}" x:DataType="l:LibraryViewModel" Margin="0,12,0,0"
+                      IsVisible="{Binding EditionStatus, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <TextBlock Classes="soft" Text="{Binding EditionStatus}" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,6" />
+            <ItemsControl ItemsSource="{Binding Editions}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="lib:Release">
+                  <Button Classes="row" Background="#16181B" Padding="12,9" Margin="0,0,0,6"
+                          Command="{Binding #View.((l:LibraryViewModel)DataContext).ChooseEditionCommand}" CommandParameter="{Binding}">
+                    <StackPanel Spacing="2">
+                      <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="Medium" TextWrapping="Wrap" />
+                      <TextBlock Classes="soft" Text="{Binding Facts}" FontSize="13" TextWrapping="Wrap" />
+                      <TextBlock Classes="soft" Text="{Binding Barcode}" FontSize="13" />
+                    </StackPanel>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+          <Grid ColumnDefinitions="112,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="6" Margin="0,12,0,0">
             <TextBlock Classes="soft" Text="Stored in" VerticalAlignment="Center" />
             <TextBox Grid.Column="1" Text="{Binding Shelf, UpdateSourceTrigger=LostFocus}" PlaceholderText="Shelf or box" AutomationProperties.Name="Shelf or box" />
             <TextBlock Grid.Row="1" Classes="soft" Text="Tape released" VerticalAlignment="Center" />
             <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Released, UpdateSourceTrigger=LostFocus}" PlaceholderText="Year on the box" AutomationProperties.Name="Year on the box" />
             <TextBlock Grid.Row="2" Classes="soft" Text="Barcode" VerticalAlignment="Center" />
             <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding Barcode, UpdateSourceTrigger=LostFocus}" PlaceholderText="Type or scan" AutomationProperties.Name="Barcode" />
+            <TextBlock Grid.Row="3" Classes="soft" Text="Edition" VerticalAlignment="Center" />
+            <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding Edition, UpdateSourceTrigger=LostFocus}" PlaceholderText="If it has a name" AutomationProperties.Name="Edition" />
           </Grid>
           <TextBlock Classes="soft" Text="File name for Plex" FontSize="13" Margin="0,14,0,4" />
           <SelectableTextBlock Text="{Binding Tape.PlexName}" Foreground="{StaticResource Text}" FontSize="13" TextWrapping="Wrap" />
@@ -178,7 +170,7 @@
         </StackPanel>
       </ScrollViewer>
       <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,12,0,0">
-        <TextBlock Classes="soft" Text="Film facts from Wikidata (CC0)" FontSize="12" VerticalAlignment="Center" />
+        <TextBlock Classes="soft" Text="Films: Wikidata&#10;Barcodes: UPCitemdb, MusicBrainz" FontSize="12" VerticalAlignment="Center" />
         <Button Grid.Column="1" Content="Export list" Click="OnExport" />
       </Grid>
     </Grid>

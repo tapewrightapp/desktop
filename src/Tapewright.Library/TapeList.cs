@@ -10,11 +10,11 @@ public static class TapeList
         ArgumentNullException.ThrowIfNull(tapes);
         ArgumentNullException.ThrowIfNull(output);
 
-        Row(output, "Title", "Year", "Tape released", "Owned", "Recorded", "Verified", "Shelf", "Barcode", "IMDb");
+        Row(output, "Title", "Year", "Edition", "Tape released", "Owned", "Recorded", "Verified", "Shelf", "Barcode", "IMDb");
         foreach (Tape t in tapes)
         {
             Row(
-                output, t.Title, Number(t.Year), Number(t.Released), t.Owned ? "Yes" : "No",
+                output, t.Title, Number(t.Year), t.Edition, Number(t.Released), t.Owned ? "Yes" : "No",
                 Day(t.Recorded), Day(t.Verified), t.Shelf, t.Barcode, t.Imdb);
         }
     }

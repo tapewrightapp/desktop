@@ -1,36 +1,25 @@
+using System.Globalization;
+
 namespace Tapewright.Library;
 
-/// <summary>One edition of a film on VHS, as one or more online sources describe it.</summary>
-/// <param name="Title">The film's title, without what shops add to it.</param>
+/// <summary>One edition of a film on VHS.</summary>
+/// <param name="Title">The film's title.</param>
+/// <param name="Edition">What the edition is called, such as "Platinum Edition", if it has a name.</param>
 /// <param name="Year">The year this edition came out, if known.</param>
-/// <param name="Barcode">Its barcode, if known.</param>
-/// <param name="Label">The company that released it, if known.</param>
-/// <param name="Country">The country it was sold in, if known.</param>
-/// <param name="Details">How the source itself describes it.</param>
-/// <param name="Sources">Who knows about it.</param>
-public sealed record Release(
-    string Title,
-    int? Year,
-    string? Barcode,
-    string? Label,
-    string? Country,
-    string Details,
-    IReadOnlyList<string> Sources)
+/// <param name="Barcode">Its barcode.</param>
+/// <param name="Studio">The company that released it.</param>
+public sealed record Release(string Title, string? Edition, int? Year, string Barcode, string? Studio)
 {
-    public string Facts => string.Join(
-        "  ·  ",
-        new[] { Year?.ToString(System.Globalization.CultureInfo.InvariantCulture), Label, Country, Barcode }.Where(f => !string.IsNullOrEmpty(f)));
+    public string Name => Edition ?? "Standard or unnamed edition";
 
-    public string From => string.Join(", ", Sources);
+    public string Facts => string.Join(
+        "  ·  ", new[] { Studio, Year?.ToString(CultureInfo.InvariantCulture) }.Where(f => !string.IsNullOrEmpty(f)));
 }
 
-/// <summary>An online service that knows VHS releases. Asked only when the user wants it.</summary>
+/// <summary>An online service that knows the barcodes of VHS releases.</summary>
 public interface IReleaseSource
 {
     string Name { get; }
-
-    /// <summary>Gets a value indicating whether it mostly lists tapes from outside the US.</summary>
-    bool International { get; }
 
     Task<IReadOnlyList<Release>> FindTitleAsync(string title, CancellationToken cancel);
 

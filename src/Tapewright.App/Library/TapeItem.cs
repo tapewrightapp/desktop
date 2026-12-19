@@ -10,7 +10,7 @@ public sealed partial class TapeItem(Tape tape) : ObservableObject
 {
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsRecorded), nameof(IsVerified), nameof(RecordedOn), nameof(VerifiedOn), nameof(Summary))]
-    [NotifyPropertyChangedFor(nameof(Owned), nameof(Released), nameof(Barcode), nameof(Shelf), nameof(State), nameof(NeedsVerifying))]
+    [NotifyPropertyChangedFor(nameof(Owned), nameof(Released), nameof(Barcode), nameof(Edition), nameof(Shelf), nameof(State), nameof(NeedsVerifying))]
     public partial Tape Tape { get; set; } = tape;
 
     /// <summary>Gets or sets the user's own picture of the box, if there is one.</summary>
@@ -61,6 +61,12 @@ public sealed partial class TapeItem(Tape tape) : ObservableObject
         set => Edit(Tape with { Barcode = Written(value) });
     }
 
+    public string Edition
+    {
+        get => Tape.Edition ?? string.Empty;
+        set => Edit(Tape with { Edition = Written(value) });
+    }
+
     public string Shelf
     {
         get => Tape.Shelf ?? string.Empty;
@@ -69,6 +75,14 @@ public sealed partial class TapeItem(Tape tape) : ObservableObject
 
     /// <summary>Raised after the user changes something that should be saved.</summary>
     internal event Action<TapeItem>? Edited;
+
+    /// <summary>Makes this tape the given edition, keeping a year the user already wrote.</summary>
+    internal void Use(Release release) => Edit(Tape with
+    {
+        Barcode = release.Barcode,
+        Edition = release.Edition,
+        Released = Tape.Released ?? (release.Year == Tape.Year ? null : release.Year),
+    });
 
     private static string? Written(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 

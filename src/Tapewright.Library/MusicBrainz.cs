@@ -13,8 +13,6 @@ public sealed class MusicBrainz(HttpClient http, TimeSpan? pause = null) : IRele
 
     public string Name => "MusicBrainz";
 
-    public bool International => false;
-
     public Task<IReadOnlyList<Release>> FindTitleAsync(string title, CancellationToken cancel) =>
         AskAsync($"release:\"{title.Replace("\\", string.Empty, StringComparison.Ordinal).Replace("\"", string.Empty, StringComparison.Ordinal)}\"", cancel);
 
@@ -40,20 +38,17 @@ public sealed class MusicBrainz(HttpClient http, TimeSpan? pause = null) : IRele
             answer.EnsureSuccessStatusCode();
             await using Stream body = await answer.Content.ReadAsStreamAsync(cancel);
             using JsonDocument json = await JsonDocument.ParseAsync(body, cancellationToken: cancel);
-            return json.RootElement.TryGetProperty("releases", out JsonElement list) ? [.. list.EnumerateArray().Select(Read)] : [];
+            return json.RootElement.TryGetProperty("releases", out JsonElement list) ? [.. list.EnumerateArray().Select(Read).OfType<Release>()] : [];
         }
     }
 
-    private Release Read(JsonElement item)
+    private static Release? Read(JsonElement item)
     {
         string title = Text(item, "title") ?? string.Empty;
-        string artist = item.TryGetProperty("artist-credit", out JsonElement artists)
-            ? string.Join(", ", artists.EnumerateArray().Select(a => Text(a, "name")))
-            : string.Empty;
         string? label = item.TryGetProperty("label-info", out JsonElement labels)
             ? labels.EnumerateArray().Select(l => l.TryGetProperty("label", out JsonElement who) && who.ValueKind == JsonValueKind.Object ? Text(who, "name") : null).FirstOrDefault(l => l is not null)
             : null;
         int? year = Text(item, "date") is { Length: >= 4 } date && int.TryParse(date.AsSpan(0, 4), NumberStyles.None, CultureInfo.InvariantCulture, out int y) ? y : null;
-        return new Release(title, year, Text(item, "barcode"), label, Text(item, "country"), $"{title}, {artist}".TrimEnd(',', ' '), [Name]);
+        return Text(item, "barcode") is { } barcode ? new Release(title, null, year, barcode, label) : null;
     }
 }

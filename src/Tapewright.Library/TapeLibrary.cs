@@ -53,6 +53,8 @@ public sealed class TapeLibrary : IDisposable
         ALTER TABLE new_tape RENAME TO tape;
         CREATE INDEX tape_barcode ON tape (barcode);
         """,
+
+        "ALTER TABLE tape ADD COLUMN edition TEXT;",
     ];
 
     private readonly SqliteConnection _db;
@@ -87,7 +89,7 @@ public sealed class TapeLibrary : IDisposable
     {
         using SqliteCommand command = Command(
             """
-            SELECT id, title, year, minutes, imdb, wikidata, owned, released, barcode, shelf, recorded_utc, verified_utc
+            SELECT id, title, year, minutes, imdb, wikidata, owned, released, barcode, edition, shelf, recorded_utc, verified_utc
             FROM tape
             """);
         var tapes = new List<Tape>();
@@ -105,8 +107,9 @@ public sealed class TapeLibrary : IDisposable
                 row.IsDBNull(7) ? null : row.GetInt32(7),
                 row.IsDBNull(8) ? null : row.GetString(8),
                 row.IsDBNull(9) ? null : row.GetString(9),
-                Time(row, 10),
-                Time(row, 11)));
+                row.IsDBNull(10) ? null : row.GetString(10),
+                Time(row, 11),
+                Time(row, 12)));
         }
 
         return [.. tapes.OrderBy(t => SortTitle(t.Title), StringComparer.CurrentCultureIgnoreCase)
@@ -139,15 +142,15 @@ public sealed class TapeLibrary : IDisposable
         return (long)command.ExecuteScalar()!;
     }
 
-    /// <summary>Saves what the user wrote about a tape: whether they own it, its release, barcode and shelf.</summary>
+    /// <summary>Saves what the user wrote about a tape: whether they own it, its edition, barcode and shelf.</summary>
     public void SaveDetails(Tape tape)
     {
         ArgumentNullException.ThrowIfNull(tape);
 
         Run(
-            "UPDATE tape SET owned = $owned, released = $released, barcode = $barcode, shelf = $shelf WHERE id = $id",
+            "UPDATE tape SET owned = $owned, released = $released, barcode = $barcode, edition = $edition, shelf = $shelf WHERE id = $id",
             ("$id", tape.Id), ("$owned", tape.Owned ? 1 : 0), ("$released", tape.Released),
-            ("$barcode", tape.Barcode), ("$shelf", tape.Shelf));
+            ("$barcode", tape.Barcode), ("$edition", tape.Edition), ("$shelf", tape.Shelf));
     }
 
     /// <summary>Marks a tape as recorded or not. A tape that is not recorded cannot be verified.</summary>

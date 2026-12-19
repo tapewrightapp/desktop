@@ -5,21 +5,35 @@ using System.Text.RegularExpressions;
 
 namespace Tapewright.Library;
 
-/// <summary>UPCitemdb's free service: products and barcodes from US shops.</summary>
-/// <remarks>Each connection gets 100 requests a day, 40 of them searches, and 6 a minute.</remarks>
+/// <summary>UPCitemdb's free service, which knows the barcodes of products sold in the US.</summary>
+/// <remarks>
+/// Its names come from shops and sellers, so they are never shown. A tape counts only if a studio
+/// issued its barcode. Each connection gets 100 requests a day, 40 of them searches, and 6 a minute.
+/// </remarks>
 public sealed partial class UpcItemDb(HttpClient http) : IReleaseSource
 {
+    private static readonly (string Words, string Name)[] Editions =
+    [
+        ("Masterpiece", "Masterpiece Collection"),
+        ("Platinum", "Platinum Edition"),
+        ("Black Diamond", "Black Diamond Classics"),
+        ("Gold Classic", "Gold Classic Collection"),
+        ("Special Edition", "Special Edition"),
+        ("Limited Edition", "Limited Edition"),
+        ("Collector", "Collector's Edition"),
+        ("Director", "Director's Cut"),
+        ("Widescreen", "Widescreen"),
+    ];
+
     private const string Service = "https://api.upcitemdb.com/prod/trial/";
 
     public string Name => "UPCitemdb";
-
-    public bool International => false;
 
     public async Task<IReadOnlyList<Release>> FindTitleAsync(string title, CancellationToken cancel)
     {
         string search = $"{Service}search?type=product&match_mode=1&s={Uri.EscapeDataString(title + " vhs")}";
         (List<Release> tapes, int next) = await AskAsync(search, true, cancel);
-        if (tapes.Count < ReleaseSearch.Enough && next > 0)
+        if (tapes.Count == 0 && next > 0)
         {
             // A page has only five products, and some are shirts and posters.
             tapes.AddRange((await AskAsync($"{search}&offset={next}", true, cancel)).Tapes);
@@ -38,6 +52,39 @@ public sealed partial class UpcItemDb(HttpClient http) : IReleaseSource
         clean = clean.Split(',')[0];
         clean = Extras().Replace(clean, " ");
         return Spaces().Replace(clean, " ").Trim(' ', '-', ':', '.', '/');
+    }
+
+    /// <summary>Returns the name of the edition, if a listing mentions a known one.</summary>
+    internal static string? EditionName(string listing)
+    {
+        string[] names = [.. Editions.Where(e => listing.Contains(e.Words, StringComparison.OrdinalIgnoreCase)).Select(e => e.Name)];
+        return Anniversary().Match(listing) is { Success: true } years
+            ? string.Join(", ", names.Append($"{years.Groups[1].Value.ToLowerInvariant()} Anniversary Edition"))
+            : names.Length > 0 ? string.Join(", ", names) : null;
+    }
+
+    private static Release? Read(JsonElement item, bool tapesOnly)
+    {
+        string listing = Text(item, "title") ?? string.Empty;
+        string barcode = Text(item, "upc") ?? Text(item, "ean") ?? string.Empty;
+        string title = CleanTitle(listing);
+        string? studio = Studios.Issuer(barcode);
+        if (title.Length == 0 || barcode.Length == 0)
+        {
+            return null;
+        }
+
+        // A listing with another catalogue number than the one inside its barcode is a seller's mistake.
+        bool mistaken = CatalogueNumber().Match(listing) is { Success: true } number
+            && !barcode.Contains(number.Groups[1].Value, StringComparison.Ordinal);
+        bool isUsTape = listing.Contains("vhs", StringComparison.OrdinalIgnoreCase) && !NotUsTape().IsMatch(listing);
+        if (tapesOnly && (studio is null || mistaken || !isUsTape))
+        {
+            return null;
+        }
+
+        int? year = Year().Match(listing) is { Success: true } y ? int.Parse(y.Groups[1].ValueSpan, CultureInfo.InvariantCulture) : null;
+        return new Release(title, EditionName(listing), year, barcode, studio);
     }
 
     private static string? Text(JsonElement item, string name) =>
@@ -60,14 +107,9 @@ public sealed partial class UpcItemDb(HttpClient http) : IReleaseSource
         {
             foreach (JsonElement item in items.EnumerateArray())
             {
-                string full = Text(item, "title") ?? string.Empty;
-                string category = Text(item, "category") ?? "Media";
-                bool isTape = category.StartsWith("Media", StringComparison.Ordinal)
-                    && (full + category).Contains("vhs", StringComparison.OrdinalIgnoreCase);
-                if (CleanTitle(full) is { Length: > 0 } clean && (isTape || !tapesOnly))
+                if (Read(item, tapesOnly) is { } tape)
                 {
-                    int? year = Year().Match(full) is { Success: true } y ? int.Parse(y.Groups[1].ValueSpan, CultureInfo.InvariantCulture) : null;
-                    tapes.Add(new Release(clean, year, Text(item, "upc") ?? Text(item, "ean"), Text(item, "brand"), null, full, [Name]));
+                    tapes.Add(tape);
                 }
             }
         }
@@ -79,7 +121,16 @@ public sealed partial class UpcItemDb(HttpClient http) : IReleaseSource
     [GeneratedRegex(@"\([^)]*\)?|\[[^\]]*\]?")]
     private static partial Regex Brackets();
 
-    [GeneratedRegex(@"[\[(]((?:19|20)\d\d)[\])]")]
+    [GeneratedRegex(@"\b(\d{2}th) Anniversary", RegexOptions.IgnoreCase)]
+    private static partial Regex Anniversary();
+
+    [GeneratedRegex(@"#\s?(\d{4,6})\b")]
+    private static partial Regex CatalogueNumber();
+
+    [GeneratedRegex(@"\b(pal|secam|uk|israeli?|hebrew|spanish|french|german|italian|japan(ese)?|korean?|laserdisc|dvd|blu-?ray|screener|promo(tional)?|trade copy|not for resale|rental)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex NotUsTape();
+
+    [GeneratedRegex(@"\b(?:VHS|\[|\()\s*,?\s*((?:19[789]|200)\d)\b", RegexOptions.IgnoreCase)]
     private static partial Regex Year();
 
     [GeneratedRegex(

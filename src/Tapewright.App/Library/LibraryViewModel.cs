@@ -30,22 +30,24 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
 {
     private const int MostMatches = 6;
 
+    private static readonly TimeSpan Pause = TimeSpan.FromSeconds(0.6);
+
     private readonly TapeLibrary _library;
     private readonly FilmCatalogue? _catalogue;
     private readonly List<TapeItem> _all;
     private readonly ReleaseSearch _online;
-    private string? _scanned;
-    private string? _picked;
-    private string _searched = string.Empty;
+    private readonly bool _ready;
+    private Release? _identified;
 
-    public LibraryViewModel(string libraryPath, string cataloguePath, ReleaseSearch online)
+    public LibraryViewModel(string libraryPath, string cataloguePath, params IReadOnlyList<IReleaseSource> sources)
     {
-        _online = online;
         _library = new TapeLibrary(libraryPath);
         _catalogue = File.Exists(cataloguePath) ? new FilmCatalogue(cataloguePath) : null;
+        _online = new ReleaseSearch(sources, _catalogue);
         _all = [.. _library.All().Select(Load)];
         Refresh();
         Selected = Tapes.FirstOrDefault();
+        _ready = true;
     }
 
     /// <summary>Gets or sets what is typed. It finds tapes already owned and films to add.</summary>
@@ -61,7 +63,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
 
     /// <summary>Gets or sets a scanned barcode that is waiting for its film.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Notice), nameof(HasNewBarcode), nameof(CanLookUp))]
+    [NotifyPropertyChangedFor(nameof(Notice), nameof(HasNewBarcode))]
     public partial string? NewBarcode { get; set; }
 
     /// <summary>Gets or sets a value indicating whether Remove has been pressed once.</summary>
@@ -73,17 +75,11 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
 
     public ObservableCollection<FilmMatch> Matches { get; } = [];
 
-    /// <summary>Gets the VHS editions found online.</summary>
-    public ObservableCollection<Release> Releases { get; } = [];
+    /// <summary>Gets the VHS editions the selected tape could be.</summary>
+    public ObservableCollection<Release> Editions { get; } = [];
 
     [ObservableProperty]
-    public partial string? ReleaseStatus { get; set; }
-
-    [ObservableProperty]
-    public partial bool IsSearching { get; set; }
-
-    [ObservableProperty]
-    public partial bool CanSearchEverywhere { get; set; }
+    public partial string? EditionStatus { get; set; }
 
     public bool HasSelected => Selected is not null;
 
@@ -100,13 +96,9 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
 
     public bool HasNewBarcode => NewBarcode is not null;
 
-    public bool CanLookUp => _scanned is not null;
-
     public string? Notice => NewBarcode is null
         ? null
-        : LookupProblem ?? (_scanned is null
-            ? $"Barcode {NewBarcode} will be saved with the film you choose. Check that your tape has the same one."
-            : $"New barcode {NewBarcode}. Find its film, and Tapewright will know this tape next time.");
+        : LookupProblem ?? $"New barcode {NewBarcode}. Choose its film, and Tapewright will know this tape next time.";
 
     public string RemoveText => IsRemoving ? "Press again to remove" : "Remove from library";
 
@@ -159,97 +151,84 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         Query = string.Empty;
         TapeItem? known = _all.FirstOrDefault(t => t.Tape.Barcode == typed);
         LookupProblem = null;
-        _scanned = known is null ? typed : null;
-        NewBarcode = _scanned;
+        _identified = null;
+        NewBarcode = known is null ? typed : null;
         if (known is not null)
         {
             Filter = TapeFilter.All;
             Selected = known;
         }
+        else
+        {
+            _ = IdentifyAsync(typed);
+        }
     }
 
-    /// <summary>Asks online which film the scanned barcode belongs to, and searches for it.</summary>
+    /// <summary>Uses the edition the user recognised as theirs.</summary>
     [RelayCommand]
-    private async Task LookUpAsync()
+    private void ChooseEdition(Release release)
     {
-        if (_scanned is not { } barcode)
-        {
-            return;
-        }
+        ClearEditions();
+        Selected?.Use(release);
+    }
 
-        LookupProblem = null;
+    /// <summary>Asks which film a new barcode belongs to, and searches for it.</summary>
+    internal async Task IdentifyAsync(string barcode)
+    {
         ReleaseResults results = await _online.FindBarcodeAsync(barcode);
-        if (_scanned != barcode)
+        if (NewBarcode != barcode || Query.Length > 0)
         {
-            return; // Another tape was scanned in the meantime.
+            return; // The user has moved on.
         }
 
         if (results.Releases.Count > 0)
         {
-            Query = results.Releases[0].Title;
+            _identified = results.Releases[0];
+            Query = _identified.Title;
         }
         else
         {
-            LookupProblem = results.Problems.Count > 0
-                ? string.Join(" ", results.Problems) + " Type the film's title instead."
-                : $"No source knows {barcode}. Type the film's title instead.";
+            LookupProblem = string.Join(" ", [.. results.Problems, $"Type the film's title, and Tapewright will know {barcode} next time."]);
         }
     }
 
-    [RelayCommand]
-    private Task FindReleasesAsync() => FindAsync(false);
-
-    [RelayCommand]
-    private Task FindEverywhereAsync() => FindAsync(true);
-
-    /// <summary>Uses an edition found online: its barcode, and its title to find the film.</summary>
-    [RelayCommand]
-    private void PickRelease(Release release)
+    /// <summary>Lists the VHS editions of a tape that has no barcode yet.</summary>
+    internal async Task ShowEditionsAsync(TapeItem item, TimeSpan wait)
     {
-        // Sellers add words like "Vintage", and tapes sold abroad are listed as "Le roi lion (The Lion King)".
-        string title = _catalogue?.Search(release.Title, 1).Count > 0 ? release.Title : _searched;
-        _picked = title;
-        NewBarcode = _scanned ?? release.Barcode;
-        ClearReleases();
-        Query = title;
-    }
-
-    private async Task FindAsync(bool international)
-    {
-        string typed = Query;
-        string title = FilmCatalogue.SplitYear(typed).Title;
-        if (title.Length == 0)
+        ClearEditions();
+        if (item.Barcode.Length > 0)
         {
             return;
         }
 
-        ClearReleases();
-        IsSearching = true;
-        ReleaseStatus = "Searching…";
-        ReleaseResults results = await _online.FindTitleAsync(title, international);
-        if (Query != typed)
+        // Browsing through the tapes should not use up the sources' daily limits.
+        await Task.Delay(wait);
+        if (Selected != item)
         {
-            return; // Typing something else has already cleared the list.
+            return;
         }
 
-        IsSearching = false;
-        _searched = title;
+        EditionStatus = "Finding the VHS editions…";
+        ReleaseResults results = await _online.FindTitleAsync(item.Title);
+        if (Selected != item || item.Barcode.Length > 0)
+        {
+            return;
+        }
+
         foreach (Release release in results.Releases)
         {
-            Releases.Add(release);
+            Editions.Add(release);
         }
 
-        string count = results.Releases.Count switch { 0 => "No VHS editions found", 1 => "1 VHS edition", int n => $"{n} VHS editions" };
-        ReleaseStatus = string.Join(" ", [$"{count}. Asked {string.Join(", ", results.Asked)}.", .. results.Problems]);
-        CanSearchEverywhere = !international;
+        EditionStatus = results.Releases.Count > 0
+            ? "Which one is yours? Match the barcode on the box."
+            : string.Join(" ", [.. results.Problems, "No edition found. Type or scan the barcode on the box."]);
     }
 
-    private void ClearReleases()
+    private void ClearEditions()
     {
-        Releases.Clear();
-        ReleaseStatus = null;
-        IsSearching = false;
-        CanSearchEverywhere = false;
+        Editions.Clear();
+        EditionStatus = null;
     }
 
     [RelayCommand]
@@ -307,12 +286,6 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
 
     partial void OnQueryChanged(string value)
     {
-        ClearReleases();
-        if (_scanned is null && value != _picked)
-        {
-            NewBarcode = null; // It belonged to the edition picked for another film.
-        }
-
         Matches.Clear();
         if (value.Trim().Length > 1 && _catalogue is not null)
         {
@@ -330,7 +303,18 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
 
     partial void OnFilterChanged(TapeFilter value) => Refresh();
 
-    partial void OnSelectedChanged(TapeItem? value) => IsRemoving = false;
+    partial void OnSelectedChanged(TapeItem? value)
+    {
+        IsRemoving = false;
+        if (value is null)
+        {
+            ClearEditions();
+        }
+        else if (_ready)
+        {
+            _ = ShowEditionsAsync(value, Pause);
+        }
+    }
 
     private static Bitmap Picture(byte[] image) => new(new MemoryStream(image));
 
@@ -351,12 +335,17 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         IReadOnlyList<Tape> sorted = _library.All();
         int index = sorted.Select(t => t.Id).ToList().IndexOf(id);
         _all.Insert(index, Load(sorted[index]));
-        _scanned = null;
+        Release? scanned = NewBarcode is null ? null : _identified;
+        _identified = null;
         NewBarcode = null;
         Query = string.Empty;
         Filter = TapeFilter.All;
         Refresh();
         Selected = _all[index];
+        if (scanned is not null)
+        {
+            Selected.Use(scanned);
+        }
     }
 
     private void Reload(TapeItem item)

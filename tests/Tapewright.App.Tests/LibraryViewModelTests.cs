@@ -33,37 +33,29 @@ public sealed class LibraryViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task A_lookup_without_internet_explains_itself_and_keeps_the_barcode()
+    public async Task An_unknown_barcode_explains_itself_and_is_kept()
     {
         Scan("012345678905");
-        await _screen.LookUpCommand.ExecuteAsync(null);
+        await _screen.IdentifyAsync("012345678905");
 
-        Assert.Contains("could not be reached", _screen.Notice);
+        Assert.Contains("Shop could not be reached", _screen.Notice);
         Assert.Equal("012345678905", _screen.NewBarcode);
     }
 
     [Fact]
-    public async Task A_picked_edition_gives_its_barcode_to_that_film_only()
+    public async Task Choosing_an_edition_fills_in_the_tape()
     {
-        _screen.Query = "Toy Story 1995";
-        await _screen.FindReleasesCommand.ExecuteAsync(null);
-        _screen.PickReleaseCommand.Execute(Assert.Single(_screen.Releases));
-        Assert.Equal(("Toy Story", "786936670332"), (_screen.Query, _screen.NewBarcode));
-        Assert.Empty(_screen.Releases);
+        Add("Toy Story 1995");
+        TapeItem tape = _screen.Selected!;
+        await _screen.ShowEditionsAsync(tape, TimeSpan.Zero);
+        _screen.ChooseEditionCommand.Execute(Assert.Single(_screen.Editions));
+        Assert.Empty(_screen.Editions);
 
-        _screen.Query = "Aladdin";
-        Assert.Null(_screen.NewBarcode);
-    }
-
-    [Fact]
-    public async Task A_scanned_barcode_wins_over_the_picked_edition()
-    {
-        Scan("012345678905");
-        _screen.Query = "toy";
-        await _screen.FindReleasesCommand.ExecuteAsync(null);
-        _screen.PickReleaseCommand.Execute(_screen.Releases[0]);
-
-        Assert.Equal("012345678905", _screen.NewBarcode);
+        Reopen();
+        tape = _screen.Selected!;
+        Assert.Equal(("786936670332", "Special Edition", "2000"), (tape.Barcode, tape.Edition, tape.Released));
+        await _screen.ShowEditionsAsync(tape, TimeSpan.Zero);
+        Assert.Null(_screen.EditionStatus); // Nothing to ask once the barcode is known.
     }
 
     [Fact]
@@ -125,7 +117,7 @@ public sealed class LibraryViewModelTests : IDisposable
         Assert.Equal(900, _screen.Selected!.Picture!.PixelSize.Height);
     }
 
-    private LibraryViewModel Open() => new(Path.Combine(_folder, "library.db"), "no film list", new ReleaseSearch([new Shop()]));
+    private LibraryViewModel Open() => new(Path.Combine(_folder, "library.db"), "no film list", new Shop());
 
     private void Reopen()
     {
@@ -149,10 +141,8 @@ public sealed class LibraryViewModelTests : IDisposable
     {
         public string Name => "Shop";
 
-        public bool International => false;
-
         public Task<IReadOnlyList<Release>> FindTitleAsync(string title, CancellationToken cancel) =>
-            Task.FromResult<IReadOnlyList<Release>>([new("Vintage Toy Story", 1996, "786936670332", "Disney", null, "Toy Story [VHS]", [Name])]);
+            Task.FromResult<IReadOnlyList<Release>>([new("Toy Story", "Special Edition", 2000, "786936670332", "Disney")]);
 
         public Task<IReadOnlyList<Release>> FindBarcodeAsync(string barcode, CancellationToken cancel) =>
             throw new HttpRequestException("No internet");

@@ -21,7 +21,8 @@ public sealed class App : Application
                 Option(desktop.Args, "--library") ?? Path.Combine(
                     Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Tapewright", "library.db"),
                 Path.Combine(AppContext.BaseDirectory, "movies.db"),
-                new ReleaseSearch([new UpcItemDb(http), new MusicBrainz(http), new FrenchLibrary(http)]));
+                new UpcItemDb(http),
+                new MusicBrainz(http));
             desktop.MainWindow = new MainWindow(library)
             {
                 DataContext = new RecordingViewModel(Option(desktop.Args, "--live") ?? LiveFeed.DefaultName),

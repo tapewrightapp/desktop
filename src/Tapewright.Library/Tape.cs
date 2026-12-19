@@ -10,6 +10,7 @@ namespace Tapewright.Library;
 /// <param name="Owned">False for a tape on the wish list.</param>
 /// <param name="Released">The year this tape was released, which is often later than the film.</param>
 /// <param name="Barcode">The number under the barcode on its box.</param>
+/// <param name="Edition">What this edition is called, such as "Platinum Edition".</param>
 /// <param name="Shelf">Where the tape is kept.</param>
 /// <param name="Recorded">When it was recorded, or null.</param>
 /// <param name="Verified">When the recording was confirmed to be good, or null.</param>
@@ -23,6 +24,7 @@ public sealed record Tape(
     bool Owned = true,
     int? Released = null,
     string? Barcode = null,
+    string? Edition = null,
     string? Shelf = null,
     DateTimeOffset? Recorded = null,
     DateTimeOffset? Verified = null)

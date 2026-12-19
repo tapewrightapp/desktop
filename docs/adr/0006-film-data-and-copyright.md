@@ -28,29 +28,37 @@ This records how the project limits risk. It is not legal advice.
   archives. It had no Jurassic Park or Aladdin on VHS, and the records sampled had no barcodes.
 - **Wikipedia's poster images.** They are [not free to reuse](https://en.wikipedia.org/wiki/Template:Non-free_poster).
 
-## Lists of VHS releases
+## VHS editions and barcodes
 
-No complete list of VHS releases exists, so Tapewright asks several sources and merges their answers.
-It copies no catalogue: it asks only when the user presses a button, sends only a title or barcode, and
-remembers answers only until it closes. The library stores the film and barcode the user chose. Only
-services with a public API that needs no key, account or private permission are asked, in this order.
-It stops at three editions with a barcode, or at the first answer for a barcode.
+GS1 runs the official barcode registry. It can tell who owns a barcode, but not which barcodes a film has,
+and its free service is for people, 30 lookups a day. No open, official list of VHS releases exists.
 
-| Order | Source | Why | Measured on 2026-12-19 |
-|---|---|---|---|
-| 1 | [UPCitemdb](https://www.upcitemdb.com/wp/docs/main/development/api-rate-limits/) | US shop listings with barcodes | 0.3 to 1.3 s; found The Lion King, Toy Story and Home Alone |
-| 2 | [MusicBrainz](https://musicbrainz.org/doc/MusicBrainz_API) | Concerts and music videos, with label and year | About 1 s, sometimes busy; no Hollywood films |
-| 3, on request | [BnF](https://www.bnf.fr/fr/service-sru-catalogue-general-de-la-bnf) | Tapes sold in France, under the Licence Ouverte | 1.6 to 2.6 s; 12 records for Toy Story |
+So Tapewright uses the one part of a barcode that is official: its first digits, which GS1 gives to one
+company. When a tape without a barcode is added or selected, it sends the title to these sources, in this
+order, and stops when one knows the film:
 
-UPCitemdb's free plan allows 100 requests a day for each connection, 40 of them searches, and 6 a minute.
-Its [general terms](https://www.upcitemdb.com/terms) mention registration and do not cover storage, which
-is why its answers are not kept. Recheck them before the first public release.
+1. [UPCitemdb](https://www.upcitemdb.com/wp/docs/main/development/api-rate-limits/), about 1 second.
+2. [MusicBrainz](https://musicbrainz.org/doc/MusicBrainz_API), about 1 second, for concerts and music videos.
+
+UPCitemdb's names come from shops and sellers. They are never shown, and a barcode is kept only if:
+
+- its check digit is right and a known studio issued it (`Studios.cs`);
+- the listing names this film, and not a sequel or another film in the list;
+- the listing is for a US tape, and any catalogue number in it agrees with the barcode.
+
+The studio comes from the barcode. The edition's name and year still come from listings, so the user
+confirms the edition against the box. Until then nothing is saved, and answers are remembered only until
+the app closes.
+
+UPCitemdb's documentation allows 40 searches a day for each connection, but on 2026-12-19 the service
+itself reported 20. Its [general terms](https://www.upcitemdb.com/terms) mention registration and do not
+cover storage. Recheck them before the first public release.
 
 **Opened in the browser only:** [ctlgs](https://ctlgs.org/about/), VHSCollector, Video Collector and eBay.
 None offers a public API without a key. The `robots.txt` of ctlgs keeps automated tools out of its search
 and API. That is not a law, but an app sent to many people should respect it.
 
-**Tested and not used:** the Library of Congress (cannot filter for tapes, and returned none), Harvard and
+**Tested and not used:** the French national library (good, but for tapes sold in France), the Library of Congress (cannot filter for tapes, and returned none), Harvard and
 Open Library (nothing found), the German and Swedish national libraries (almost nothing), K10plus (four
 results for Toy Story, but no licence confirmed), Finna (refused access) and the Internet Archive (mostly
 copies of the tapes themselves).

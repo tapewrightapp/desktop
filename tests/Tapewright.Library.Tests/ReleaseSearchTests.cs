@@ -16,65 +16,79 @@ public class ReleaseSearchTests
     public void Finds_the_film_title_in_a_shop_title(string shop, string film) =>
         Assert.Equal(film, UpcItemDb.CleanTitle(shop));
 
-    [Fact]
-    public async Task Stops_asking_once_there_is_enough()
-    {
-        var first = new Source("A", Tape("1", "A"), Tape("2", "A"), Tape("3", "A"));
-        var second = new Source("B", Tape("4", "B"));
-        ReleaseResults results = await new ReleaseSearch([first, second]).FindTitleAsync("Toy Story");
+    [Theory]
+    [InlineData("765362977031", "Walt Disney Home Video")]
+    [InlineData("0786936217612", "Buena Vista Home Entertainment")]
+    [InlineData("12257239034", "Walt Disney Home Video")]
+    [InlineData("086162186646", "20th Century Fox Home Entertainment")]
+    [InlineData("765362977032", null)] // A typing error.
+    [InlineData("747960426104", null)] // A seller's own number.
+    [InlineData("5017182297727", null)]
+    public void Knows_which_studio_issued_a_barcode(string barcode, string? studio) =>
+        Assert.Equal(studio, Studios.Issuer(barcode));
 
-        Assert.Equal(["A"], results.Asked);
-        Assert.Equal(0, second.Times);
+    [Theory]
+    [InlineData("A Walt Disney Masterpiece-The Lion King VHS Tape", "Masterpiece Collection")]
+    [InlineData("Walt Disney The Lion King The Special Edition VHS Platinum EDITION/NEW", "Platinum Edition, Special Edition")]
+    [InlineData("The Jungle Book, Fully Restored, 30th Anniversary (VHS Ta", "30th Anniversary Edition")]
+    [InlineData("Home Alone Vhs", null)]
+    public void Names_the_edition(string listing, string? edition) =>
+        Assert.Equal(edition, UpcItemDb.EditionName(listing));
+
+    [Fact]
+    public async Task Keeps_only_us_tapes_with_a_barcode_from_a_studio()
+    {
+        var web = new Web((HttpStatusCode.OK, """
+            {"items":[
+            {"title":"A Walt Disney Masterpiece-The Lion King VHS Tape","upc":"765362977031"},
+            {"title":"Men s Lion King Retro VHS Tape Cover Graphic Tee","upc":"192715663875"},
+            {"title":"The Lion King MASTERPIECE COLLECTION VHS #2977","upc":"786936238433"},
+            {"title":"Titanic Hebrew Cover Israeli Vhs","upc":"097361549163"},
+            {"title":"The Lion King [DVD]","upc":"786936217612"},
+            {"title":"Titanic (VHS, 1998, 2-Tape Set)","upc":"097363348122"}]}
+            """));
+        IReadOnlyList<Release> tapes = await new UpcItemDb(new HttpClient(web)).FindTitleAsync("any", default);
+
+        Assert.Equal(
+            [new("The Lion King", "Masterpiece Collection", null, "765362977031", "Walt Disney Home Video"), new("Titanic", null, 1998, "097363348122", "Paramount Home Video")],
+            tapes);
     }
 
-    [Fact]
-    public async Task Merges_the_same_barcode_and_remembers_the_answer()
-    {
-        var first = new Source("A", Tape("0786936", "A"), Tape(null, "A"));
-        var second = new Source("B", Tape("786936", "B") with { Year = 1996, Label = "Disney" });
-        var search = new ReleaseSearch([first, second]);
-        ReleaseResults results = await search.FindTitleAsync("toy story");
-        await search.FindTitleAsync("Toy  Story ");
+    [Theory]
+    [InlineData("Ghostbusters 2", "Ghostbusters", true)]
+    [InlineData("The Real Ghostbusters - Vol. 6 Revenge Of Murray", "Ghostbusters", true)]
+    [InlineData("Ghostbusters II", "Ghostbusters II", false)]
+    [InlineData("Toy Story 2", "Toy Story 2", false)]
+    [InlineData("Apollo 13", "Apollo 13", false)]
+    [InlineData("GHOSTBUSTERS 1996 Gold Case", "Ghostbusters", false)]
+    public void Tells_sequels_apart(string found, string wanted, bool sequel) =>
+        Assert.Equal(sequel, ReleaseSearch.IsSequel(found, wanted));
 
-        Assert.Equal(2, results.Releases.Count);
-        Assert.Equal((1996, "Disney", "A, B"), (results.Releases[0].Year!.Value, results.Releases[0].Label!, results.Releases[0].From));
-        Assert.Equal(1, first.Times);
+    [Fact]
+    public async Task Stops_when_a_source_knows_the_film_and_remembers_it()
+    {
+        var first = new Source("A", Tape("2"), Tape("1") with { Edition = "Special Edition" }, Tape("01"), Tape("3") with { Title = "Titanic" });
+        var second = new Source("B", Tape("4"));
+        var search = new ReleaseSearch([first, second]);
+        ReleaseResults results = await search.FindTitleAsync("Toy Story");
+        await search.FindTitleAsync("toy  story ");
+
+        Assert.Equal(["1", "2"], results.Releases.Select(r => r.Barcode));
+        Assert.Equal((1, 0), (first.Times, second.Times));
     }
 
     [Fact]
     public async Task Goes_on_when_a_source_fails_and_asks_it_again_next_time()
     {
         var broken = new Source("A") { Problem = new HttpRequestException("no", null, HttpStatusCode.TooManyRequests) };
-        var search = new ReleaseSearch([broken, new Source("B", Tape("1", "B"))]);
+        var search = new ReleaseSearch([broken, new Source("B", Tape("1"))]);
         ReleaseResults results = await search.FindTitleAsync("Toy Story");
         await search.FindTitleAsync("Toy Story");
 
         Assert.Single(results.Releases);
         Assert.Contains("A has reached its limit", Assert.Single(results.Problems));
         Assert.Equal(2, broken.Times);
-    }
-
-    [Fact]
-    public async Task Asks_abroad_only_when_wanted_and_drops_other_films()
-    {
-        var abroad = new Source("BnF", Tape("1", "BnF"), Tape("2", "BnF") with { Title = "Titanic" }) { International = true };
-        var search = new ReleaseSearch([abroad]);
-
-        Assert.Empty((await search.FindTitleAsync("Toy Story")).Asked);
-        Assert.Single((await search.FindTitleAsync("Toy Story", true)).Releases);
         await Assert.ThrowsAsync<ArgumentException>(() => search.FindBarcodeAsync("our wedding"));
-    }
-
-    [Fact]
-    public async Task Shops_find_tapes_but_not_shirts_and_look_at_a_second_page()
-    {
-        var web = new Web(
-            (HttpStatusCode.OK, """{"items":[{"title":"Lion King VHS Tee","upc":"1","category":"Apparel"},{"title":"The Lion King [VHS] [1995]","upc":"765362977031","category":"Media > DVDs","brand":"Disney"}],"offset":5}"""),
-            (HttpStatusCode.OK, """{"items":[],"offset":0}"""));
-        Release tape = Assert.Single(await new UpcItemDb(new HttpClient(web)).FindTitleAsync("lion king", default));
-
-        Assert.Equal(("The Lion King", 1995, "765362977031", "Disney"), (tape.Title, tape.Year!.Value, tape.Barcode!, tape.Label!));
-        Assert.EndsWith("s=lion%20king%20vhs&offset=5", web.Asked[1], StringComparison.Ordinal);
     }
 
     [Fact]
@@ -82,32 +96,18 @@ public class ReleaseSearchTests
     {
         var web = new Web(
             (HttpStatusCode.ServiceUnavailable, "{}"),
-            (HttpStatusCode.OK, """{"releases":[{"title":"Live","date":"1994-11-15","country":"US","barcode":"720642454138","artist-credit":[{"name":"A Band"}],"label-info":[{"label":null},{"label":{"name":"Geffen"}}]}]}"""));
-        Release tape = Assert.Single(await new MusicBrainz(new HttpClient(web), TimeSpan.Zero).FindTitleAsync("Live", default));
+            (HttpStatusCode.OK, """{"releases":[{"title":"No barcode"},{"title":"Live","date":"1994-11-15","barcode":"720642454138","label-info":[{"label":null},{"label":{"name":"Geffen"}}]}]}"""));
 
-        Assert.Equal((1994, "Geffen", "US", "Live, A Band"), (tape.Year!.Value, tape.Label!, tape.Country!, tape.Details));
+        Assert.Equal(
+            new Release("Live", null, 1994, "720642454138", "Geffen"),
+            Assert.Single(await new MusicBrainz(new HttpClient(web), TimeSpan.Zero).FindTitleAsync("Live", default)));
     }
 
-    [Fact]
-    public async Task French_tapes_keep_the_title_that_was_asked_for()
-    {
-        const string Xml = """
-            <r xmlns:dc="http://purl.org/dc/elements/1.1/"><dc xmlns="http://www.openarchives.org/OAI/2.0/oai_dc/">
-            <dc:title>Le roi lion / Roger Allers, réal.</dc:title><dc:date>1995</dc:date>
-            <dc:description>Code à barres commercial : EAN 3459370076103</dc:description><dc:format>1 cass. vidéo ; VHS</dc:format></dc></r>
-            """;
-        Release tape = Assert.Single(await new FrenchLibrary(new HttpClient(new Web((HttpStatusCode.OK, Xml)))).FindTitleAsync("The Lion King", default));
-
-        Assert.Equal(("Le roi lion (The Lion King)", 1995, "3459370076103"), (tape.Title, tape.Year!.Value, tape.Barcode!));
-    }
-
-    private static Release Tape(string? barcode, string source) => new("Toy Story", null, barcode, null, null, "Toy Story [VHS]", [source]);
+    private static Release Tape(string barcode) => new("Toy Story", null, null, barcode, null);
 
     private sealed class Source(string name, params Release[] tapes) : IReleaseSource
     {
         public string Name => name;
-
-        public bool International { get; init; }
 
         public Exception? Problem { get; init; }
 
