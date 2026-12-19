@@ -29,16 +29,6 @@ public static class FfmpegCaptureArguments
         ];
     }
 
-    /// <summary>A generated tape: a moving test picture, then a VCR's blue screen.</summary>
-    public static IReadOnlyList<string> SimulatedInput(int pictureSeconds) =>
-    [
-        "-re", "-f", "lavfi", "-i",
-        $"testsrc2=size=720x480:rate=30000/1001:duration={pictureSeconds},format=yuyv422[picture];" +
-        "color=0x00007A:size=720x480:rate=30000/1001,format=yuyv422[blue];" +
-        "[picture][blue]concat=n=2:v=1:a=0[out0];" +
-        "sine=frequency=440:sample_rate=48000,aformat=channel_layouts=stereo[out1]",
-    ];
-
     /// <summary>
     /// Records <paramref name="input"/> to <paramref name="outputPath"/>, logs every frame's timing
     /// to <paramref name="timingLogPath"/>, and sends small monitoring pictures to standard output.
@@ -73,6 +63,7 @@ public static class FfmpegCaptureArguments
             "-map", "0:v", "-map", "0:a",
             .. KeepCardTiming,
             "-filter:v", "scale=16:16", "-c:a", "pcm_s16le",
+            "-flush_packets", "1", // Without this, lines arrive a minute late.
             "-f", "framecrc", timingLogPath,
 
             // 3. Small pictures for the signal monitor.

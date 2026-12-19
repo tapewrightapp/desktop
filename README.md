@@ -52,6 +52,8 @@ Needs FFmpeg 5.1 or later. This records a simulated tape, so no VCR is needed:
 dotnet run --project src/Tapewright.Recorder -- --output test.mkv --simulate-seconds 10 --stop-after-blank-seconds 5
 ```
 
+Add `--simulate-faults MissingFrames,RepeatedFrames,SoundGap,SoundDrift` to see it catch problems.
+
 ## Hardware
 
 Tuned first for the [I-O DATA GV-USB2](docs/cards/gv-usb2.md) with NTSC tapes. Support for other

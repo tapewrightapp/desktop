@@ -14,8 +14,12 @@ The order may change. Nothing here is a promise.
 - Show and save every measurement listed in [diagnostics](diagnostics.md).
 - A short list of places worth checking, so nobody has to rewatch a whole tape.
 
+- Recover the original 24 film frames a second for viewing copies of movies, the main kind of tape
+  available for testing.
+
 ## Later
 
+- Smooth 59.94 viewing copies of camcorder tapes. Needs someone with such tapes to test it.
 - Find tape speckle and repeated lines, using FFmpeg's `signalstats` filter.
 - Find clicks, silence and left/right imbalance in the sound.
 - Look at the two fields of a frame separately.
@@ -24,5 +28,5 @@ The order may change. Nothing here is a promise.
 
 ## Testing
 
-- Extend the simulated tape with faults: missing and repeated frames, sound drift, a disconnected
-  card, a full disk and a sudden exit.
+- Done: simulated missing and repeated frames, sound gaps and sound drift.
+- Next: a disconnected card, a full disk and a sudden exit.
