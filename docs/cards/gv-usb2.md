@@ -58,14 +58,17 @@ Tapewright calls it one sound on both sides below -40 dB. Other VCRs and cards m
 The same VCR's 3D DNR was compared too, on 45 seconds of film. With it off, still parts changed about 45% more from one
 picture to the next, and fine detail measured about 5% higher, grain included.
 
+## Closed captions
+
+Not possible with this driver, as far as we found. It offers a VBI output with lines 10 to 21 of NTSC, as 1440 samples a line
+at 27 MHz. Captions are on line 21, which the 480 picture lines do not include. On 2026-12-20, with a captioned tape playing,
+that output connected and ran but delivered nothing: alone, beside the picture, and beside a recording. It stayed that way with
+`CustomAnalogVideoVbiLinesEnableProperty` at 1 and `CustomAnalogVideoVbiLinesProperty` at 0 and at 12, in the driver's registry
+key. The picture did not change either. The driver writes its own values back when the card is unplugged, so a change only lasts
+if it is made while the card is unplugged.
+
 ## To test
 
-- How to get closed captions. The driver offers a VBI output with lines 10 to 21 of NTSC, as 1440 samples a line at 27 MHz.
-  Captions are on line 21, which the 480 picture lines do not include. On 2026-12-20, with a captioned tape playing, the
-  output connected and ran but delivered nothing: alone, beside the picture, and beside a recording. Setting
-  `CustomAnalogVideoVbiLinesEnableProperty` to 1 in the driver's registry key changed neither that nor the picture. The
-  driver writes its own values back when the card is unplugged, so a change only lasts if it is made while unplugged.
-  `CustomAnalogVideoVbiLinesProperty` is 0 and has not been tried with another value.
 - Whether lowering contrast keeps highlights that the default clips. Clipping in the card cannot be
   repaired later, so this matters more than any software setting.
 - Whether sharpness 16 adds outlines, and whether 0 is truly neutral.
