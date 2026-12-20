@@ -9,14 +9,18 @@ public sealed class ConversionsViewModelTests : IDisposable
 {
     private readonly string _home = Directory.CreateTempSubdirectory("tapewright-tests-").FullName;
     private readonly LibraryViewModel _library;
+    private readonly SettingsViewModel _settings;
     private ConversionsViewModel _screen;
 
     public ConversionsViewModelTests()
     {
         _library = new LibraryViewModel(Path.Combine(_home, "library.db"), Path.Combine(_home, "none.db")) { Query = "The Lion King 1994" };
         _library.AddTypedCommand.Execute(null);
-        _screen = new ConversionsViewModel(_home, _library) { Folder = Path.Combine(_home, "tapes") };
+        _settings = new SettingsViewModel(SettingsPath) { Folder = Path.Combine(_home, "tapes") };
+        _screen = new ConversionsViewModel(_home, _settings, _library);
     }
+
+    private string SettingsPath => Path.Combine(_home, "settings.json");
 
     private Tape Tape => Assert.Single(_library.Recordable);
 
@@ -67,7 +71,7 @@ public sealed class ConversionsViewModelTests : IDisposable
         Assert.Equal("0:06:08   2 frames lost", Assert.Single(_library.Selected!.Report!.Moments));
 
         _library.ToggleRecordedCommand.Execute(null);
-        _screen = new ConversionsViewModel(_home, _library);
+        _screen = new ConversionsViewModel(_home, _settings, _library);
         Assert.Null(Tape.Recorded); // The user's own change is respected.
     }
 
@@ -88,14 +92,26 @@ public sealed class ConversionsViewModelTests : IDisposable
     }
 
     [Fact]
-    public void At_least_one_copy_is_always_made_and_choices_are_kept()
+    public void One_switch_turns_every_extra_off_and_remembers_the_choices()
     {
-        _screen.WholeTape = false;
-        Assert.True(_screen.MovieOnly);
-        _screen.ShowDetails = true;
+        Assert.Equal((true, Extras.All), (_settings.Current.MakesFiles, _settings.Current.Extras)); // Everything starts on.
+        _settings.CleanUp = false;
+        _settings.JustRecord = true;
+        Assert.False(_settings.Current.MakesFiles);
 
-        _screen = new ConversionsViewModel(_home, _library);
-        Assert.Equal((false, true, true), (_screen.WholeTape, _screen.MovieOnly, _screen.ShowDetails));
+        var later = new SettingsViewModel(SettingsPath) { JustRecord = false };
+        Assert.Equal((true, Extras.All & ~Extras.CleanUp), (later.Current.MakesFiles, later.Current.Extras));
+        later.ResetCommand.Execute(null);
+        Assert.Equal(new AppSettings { Folder = _settings.Folder }, later.Current);
+    }
+
+    [Fact]
+    public void Nothing_to_make_is_said_instead_of_started()
+    {
+        _settings.Master = _settings.WholeTape = _settings.MovieOnly = false;
+        _screen.Convert(Recorded("Film"));
+        Assert.Contains("nothing to make", _screen.Problem, StringComparison.Ordinal);
+        Assert.Empty(_screen.Jobs);
     }
 
     [Fact]

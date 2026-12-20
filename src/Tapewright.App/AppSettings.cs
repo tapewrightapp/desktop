@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Tapewright.Core.Conversion;
 
 namespace Tapewright.App;
 
@@ -15,6 +16,35 @@ public sealed record AppSettings
     public string Folder { get; set; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Tapewright");
 
+    /// <summary>Gets a value indicating whether to only record, with every extra off. The choices below are kept.</summary>
+    public bool JustRecord { get; set; }
+
+    /// <summary>Gets a value indicating whether recording stops by itself when the tape ends.</summary>
+    public bool StopAtEnd { get; set; } = true;
+
+    /// <summary>Gets a value indicating whether to look up editions and barcodes online.</summary>
+    public bool LookUpOnline { get; set; } = true;
+
+    /// <summary>Gets a value indicating whether to look for tapes sold outside the US without being asked.</summary>
+    public bool SearchAbroad { get; set; }
+
+    public bool Master { get; set; } = true;
+
+    public bool TrimEnds { get; set; } = true;
+
+    public bool CheckTiming { get; set; } = true;
+
+    public bool CleanUp { get; set; } = true;
+
+    public bool Crop { get; set; } = true;
+
+    public bool Film { get; set; } = true;
+
+    public bool Upscale { get; set; } = true;
+
+    /// <summary>Gets a value indicating whether to cut the upscaled copy to fill a widescreen TV. It loses picture, so it starts off.</summary>
+    public bool FillWidescreen { get; set; }
+
     /// <summary>Gets a value indicating whether to make a copy of the whole tape, previews included.</summary>
     public bool WholeTape { get; set; } = true;
 
@@ -26,6 +56,16 @@ public sealed record AppSettings
 
     /// <summary>Gets a value indicating whether to show technical details of conversions.</summary>
     public bool ShowDetails { get; set; }
+
+    /// <summary>Gets a value indicating whether a recording is followed by a conversion.</summary>
+    [JsonIgnore]
+    public bool MakesFiles => !JustRecord && (Master || WholeTape || MovieOnly);
+
+    /// <summary>Gets the extras that are on.</summary>
+    [JsonIgnore]
+    public Extras Extras =>
+        (Master ? Extras.Master : 0) | (TrimEnds ? Extras.TrimEnds : 0) | (CheckTiming ? Extras.CheckTiming : 0) | (CleanUp ? Extras.CleanUp : 0)
+        | (Crop ? Extras.Crop : 0) | (Film ? Extras.Film : 0) | (Upscale ? Extras.Upscale : 0) | (FillWidescreen ? Extras.FillWidescreen : 0);
 
     public static AppSettings Load(string path)
     {

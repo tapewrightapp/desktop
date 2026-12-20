@@ -25,6 +25,7 @@ public sealed partial class MainWindow : Window
         Library.DataContext = library;
         Conversions.DataContext = conversions;
         Setup.DataContext = setup;
+        Settings.DataContext = conversions.Settings;
         ChooseFfmpeg.Click += async (_, _) =>
         {
             IReadOnlyList<IStorageFile> files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions

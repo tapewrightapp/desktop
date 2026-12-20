@@ -52,7 +52,7 @@ public sealed partial class UpcItemDb(HttpClient http, TimeProvider? clock = nul
     /// <summary>Removes what shops add to a title, such as "[VHS]" and "Clamshell".</summary>
     public static string CleanTitle(string title)
     {
-        string clean = Brackets().Replace(title, " ");
+        string clean = CatalogueNumber().Replace(Brackets().Replace(title, " "), " ");
         clean = clean.Split(',')[0];
         clean = Extras().Replace(clean, " ");
         return Spaces().Replace(clean, " ").Trim(' ', '-', ':', '.', '/');
@@ -79,8 +79,8 @@ public sealed partial class UpcItemDb(HttpClient http, TimeProvider? clock = nul
         }
 
         // A listing with another catalogue number than the one inside its barcode is a seller's mistake.
-        bool mistaken = CatalogueNumber().Match(listing) is { Success: true } number
-            && !barcode.Contains(number.Groups[1].Value, StringComparison.Ordinal);
+        Match number = CatalogueNumber().Match(listing);
+        bool mistaken = number.Success && !barcode.Contains(number.Groups[1].Value, StringComparison.Ordinal);
         bool isUsTape = listing.Contains("vhs", StringComparison.OrdinalIgnoreCase) && !NotUsTape().IsMatch(listing);
         if (tapesOnly && (mistaken || !isUsTape || !Studios.IsValid(barcode) || !Studios.IsAmerican(barcode) || Merchandise().IsMatch(listing)))
         {
@@ -88,7 +88,7 @@ public sealed partial class UpcItemDb(HttpClient http, TimeProvider? clock = nul
         }
 
         int? year = Year().Match(listing) is { Success: true } y ? int.Parse(y.Groups[1].ValueSpan, CultureInfo.InvariantCulture) : null;
-        return new Release(title, EditionName(listing), year, barcode, studio);
+        return new Release(title, EditionName(listing), year, barcode, studio) { NumberAgrees = number.Success && !mistaken };
     }
 
     private static string? Text(JsonElement item, string name) =>

@@ -10,8 +10,11 @@ internal static class RecorderLauncher
     public static FfmpegSetup Ffmpeg { get; } = new(Path.Combine(AppSettings.Home, "ffmpeg"));
 
     /// <summary>Starts recording from the capture card.</summary>
-    public static Process StartRecording(string liveName, string output) =>
-        Start(["--output", output, "--live", liveName]);
+    /// <param name="liveName">Where the app listens.</param>
+    /// <param name="output">The new recording.</param>
+    /// <param name="stopAtEnd">Whether to stop when the tape ends. A full disk or a silent card always stops it.</param>
+    public static Process StartRecording(string liveName, string output, bool stopAtEnd) =>
+        Start(["--output", output, "--live", liveName, .. stopAtEnd ? (string[])[] : ["--stop-after-blank-seconds", "0", "--max-minutes", "0"]]);
 
     /// <summary>Starts the recorder program with these arguments. Throws if that is not possible.</summary>
     public static Process Start(IEnumerable<string> arguments)

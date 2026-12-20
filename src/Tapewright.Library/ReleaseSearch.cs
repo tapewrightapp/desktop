@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Net;
 using System.Text;
@@ -14,8 +15,8 @@ public sealed record ReleaseResults(IReadOnlyList<Release> Releases, IReadOnlyLi
 /// Finds the VHS editions of a film by asking every source, and finds the film for a barcode by asking them
 /// in turn until one knows it.
 /// </summary>
-/// <remarks>Answers are remembered only until the app closes.</remarks>
-public sealed class ReleaseSearch(IReadOnlyList<IReleaseSource> sources, FilmCatalogue? films = null)
+/// <remarks>Answers are kept in the store only if the source's licence allows it, and otherwise until the app closes.</remarks>
+public sealed class ReleaseSearch(IReadOnlyList<IReleaseSource> sources, FilmCatalogue? films = null, IAnswerStore? store = null)
 {
     private const int MostRivals = 30;
 
@@ -24,18 +25,21 @@ public sealed class ReleaseSearch(IReadOnlyList<IReleaseSource> sources, FilmCat
     /// <summary>Finds the editions of a film.</summary>
     /// <param name="title">The film.</param>
     /// <param name="abroad">Whether to look for tapes sold outside the US as well.</param>
+    /// <param name="year">The year the film came out, if known. No tape of it can be older.</param>
     /// <param name="cancel">Stops looking.</param>
-    public Task<ReleaseResults> FindTitleAsync(string title, bool abroad = false, CancellationToken cancel = default)
+    public Task<ReleaseResults> FindTitleAsync(string title, bool abroad = false, int? year = null, CancellationToken cancel = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(title);
 
         // "The Lost World: Jurassic Park" has every word of "Jurassic Park", but is another film.
         string[] rivals = [.. (films?.Search(title, MostRivals) ?? []).Select(f => f.Title).Where(t => Matches(t, title) && !Matches(title, t))];
         return FindAsync(
-            Simple(title),
+            $"{Simple(title)}|{year}",
             abroad,
-            async source => [.. (await source.FindTitleAsync(title.Trim(), cancel))
-                .Where(r => Matches(r.Title, title) && !IsSequel(r.Title, title) && !rivals.Any(rival => Matches(r.Title, rival)))],
+            source => source.FindTitleAsync(title.Trim(), cancel),
+            found => [.. found
+                .Where(r => Matches(r.Title, title) && !IsSequel(r.Title, title) && !rivals.Any(rival => Matches(r.Title, rival)))
+                .Select(r => r with { TitleAgrees = WithoutThe(r.Title) == WithoutThe(title), IsTooEarly = r.Year < year })],
             stopAtFirst: false,
             cancel);
     }
@@ -49,7 +53,7 @@ public sealed class ReleaseSearch(IReadOnlyList<IReleaseSource> sources, FilmCat
             throw new ArgumentException("A barcode has 8 to 14 digits.", nameof(barcode));
         }
 
-        return FindAsync(barcode, !Studios.IsAmerican(barcode), source => source.FindBarcodeAsync(barcode, cancel), stopAtFirst: true, cancel);
+        return FindAsync(barcode, !Studios.IsAmerican(barcode), source => source.FindBarcodeAsync(barcode, cancel), found => found, stopAtFirst: true, cancel);
     }
 
     /// <summary>Checks that a found title has every word that was asked for.</summary>
@@ -68,6 +72,8 @@ public sealed class ReleaseSearch(IReadOnlyList<IReleaseSource> sources, FilmCat
         return (next > 0 && next < words.Length && words[next] is "2" or "3" or "4" or "5" or "6" or "7" or "8" or "9" or "ii" or "iii" or "iv" or "v" or "vi")
             || (words.Any(w => w is "vol" or "volume") && !asked.Any(w => w is "vol" or "volume"));
     }
+
+    private static string WithoutThe(string title) => Simple(title) is var simple && simple.StartsWith("the ", StringComparison.Ordinal) ? simple[4..] : Simple(title);
 
     private static string Simple(string text)
     {
@@ -90,13 +96,15 @@ public sealed class ReleaseSearch(IReadOnlyList<IReleaseSource> sources, FilmCat
     /// <summary>Lists each barcode once, with everything known about it, and the best supported first.</summary>
     internal static IReadOnlyList<Release> Merge(IEnumerable<Release> found) =>
     [
-        .. found.GroupBy(r => r.Barcode.Length > 0 ? r.Barcode.TrimStart('0') : $"{r.Edition}|{r.Year}|{r.Studio}")
+        .. found.GroupBy(Key)
             .Select(same => same.OrderByDescending(r => r.Evidence).First() with
             {
                 Edition = same.Select(r => r.Edition).FirstOrDefault(e => e is not null),
                 Year = same.Select(r => r.Year).FirstOrDefault(y => y is not null),
                 Studio = same.Select(r => r.Studio).FirstOrDefault(s => s is not null),
                 Mentions = same.Sum(r => r.Mentions),
+                NumberAgrees = same.Any(r => r.NumberAgrees),
+                TitleAgrees = same.Any(r => r.TitleAgrees),
             })
             .OrderBy(r => r.Country is not null).ThenByDescending(r => r.Evidence).ThenBy(r => r.Year),
     ];
@@ -110,40 +118,79 @@ public sealed class ReleaseSearch(IReadOnlyList<IReleaseSource> sources, FilmCat
         _ => $"{source} could not be reached.",
     };
 
+    private static string Key(Release release) =>
+        release.Barcode.Length > 0 ? release.Barcode.TrimStart('0') : $"{release.Edition}|{release.Year}|{release.Studio}";
+
     private async Task<ReleaseResults> FindAsync(
-        string key, bool abroad, Func<IReleaseSource, Task<IReadOnlyList<Release>>> ask, bool stopAtFirst, CancellationToken cancel)
+        string key,
+        bool abroad,
+        Func<IReleaseSource, Task<IReadOnlyList<Release>>> ask,
+        Func<IReadOnlyList<Release>, IReadOnlyList<Release>> choose,
+        bool stopAtFirst,
+        CancellationToken cancel)
     {
         if (_remembered.TryGetValue((key, abroad), out ReleaseResults? before))
         {
             return before;
         }
 
-        var found = new List<Release>();
-        var problems = new List<string>();
-        foreach (IReleaseSource source in sources.Where(s => abroad || !s.IsAbroad))
+        IReleaseSource[] asked = [.. sources.Where(s => abroad || !s.IsAbroad)];
+        var answers = new List<Answer>();
+        if (stopAtFirst)
         {
-            try
+            foreach (IReleaseSource source in asked)
             {
-                found.AddRange(await ask(source));
+                answers.Add(await AskAsync(source));
+                if (answers[^1].Releases.Count > 0)
+                {
+                    break;
+                }
             }
-            catch (Exception problem) when (!cancel.IsCancellationRequested
-                && problem is HttpRequestException or OperationCanceledException or JsonException or LimitReachedException or System.Xml.XmlException)
-            {
-                problems.Add(Explain(source.Name, problem));
-            }
+        }
+        else
+        {
+            answers.AddRange(await Task.WhenAll(asked.Select(AskAsync))); // All at once, so the slowest sets the time.
+        }
 
-            if (stopAtFirst && found.Count > 0)
+        foreach (Answer answer in answers.Where(a => !a.WasKept))
+        {
+            var others = answers.Where(a => a != answer).SelectMany(a => a.Releases).Select(Key).ToHashSet();
+            string[] own = [.. answer.Releases.Select(Key).Distinct()];
+            store?.NoteUse(answer.Source.Name, (int)answer.Time.TotalMilliseconds, own.Length, own.Count(k => !others.Contains(k)), answer.Problem is not null);
+            if (answer.Problem is null && answer.Source.MayBeKept)
             {
-                break;
+                store?.KeepAnswer(answer.Source.Name, key, answer.Releases);
             }
         }
 
-        var results = new ReleaseResults(Merge(found), problems);
-        if (problems.Count == 0)
+        var results = new ReleaseResults(Merge(answers.SelectMany(a => a.Releases)), [.. answers.Select(a => a.Problem).OfType<string>()]);
+        if (results.Problems.Count == 0)
         {
             _remembered[(key, abroad)] = results;
         }
 
         return results;
+
+        async Task<Answer> AskAsync(IReleaseSource source)
+        {
+            if (source.MayBeKept && store?.Answer(source.Name, key) is { } kept)
+            {
+                return new Answer(source, kept, null, TimeSpan.Zero, true);
+            }
+
+            long start = Stopwatch.GetTimestamp();
+            try
+            {
+                IReadOnlyList<Release> found = choose(await ask(source));
+                return new Answer(source, found, null, Stopwatch.GetElapsedTime(start), false);
+            }
+            catch (Exception problem) when (!cancel.IsCancellationRequested
+                && problem is HttpRequestException or OperationCanceledException or JsonException or LimitReachedException or System.Xml.XmlException)
+            {
+                return new Answer(source, [], Explain(source.Name, problem), Stopwatch.GetElapsedTime(start), false);
+            }
+        }
     }
+
+    private sealed record Answer(IReleaseSource Source, IReadOnlyList<Release> Releases, string? Problem, TimeSpan Time, bool WasKept);
 }

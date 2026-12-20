@@ -87,6 +87,45 @@ public class ReleaseSearchTests
     }
 
     [Fact]
+    public async Task Other_evidence_makes_up_for_an_unknown_company()
+    {
+        var web = new Web((HttpStatusCode.OK, """
+            {"items":[
+            {"title":"Small Film VHS #26104","upc":"747960426104"},
+            {"title":"Small Film (VHS, 1985)","upc":"012257239034"},
+            {"title":"Small Film Special Edition (VHS, 1996)","upc":"717951000002"}]}
+            """));
+        ReleaseResults results = await new ReleaseSearch([new UpcItemDb(new HttpClient(web))]).FindTitleAsync("The Small Film", year: 1990);
+
+        Release small = results.Releases.Single(r => r.Barcode == "747960426104");
+        Assert.Equal((false, null), (small.IsLikely, small.Studio)); // One short of enough.
+        Assert.True((small with { Mentions = 2 }).IsLikely);
+        Assert.False(results.Releases.Single(r => r.Barcode == "012257239034").IsLikely); // Older than the film.
+    }
+
+    [Fact]
+    public async Task Keeps_answers_and_facts_about_sources_only_where_allowed()
+    {
+        string path = Path.Combine(Directory.CreateTempSubdirectory("tapewright-tests-").FullName, "library.db");
+        var free = new Source("Free", Tape("1") with { Country = "France" }, Tape("2")) { MayBeKept = true };
+        var shop = new Source("Shop", Tape("2"));
+        using (var library = new TapeLibrary(path))
+        {
+            for (int visit = 0; visit < 2; visit++)
+            {
+                ReleaseResults results = await new ReleaseSearch([free, shop], store: library).FindTitleAsync("Toy Story");
+                Assert.Equal(["2", "1"], results.Releases.Select(r => r.Barcode));
+                Assert.Equal("France", results.Releases[1].Country);
+            }
+
+            Assert.Equal((1, 2), (free.Times, shop.Times));
+            Assert.Equal([("Free", 1, 2, 1), ("Shop", 2, 2, 0)], library.Sources().Select(s => (s.Source, s.Asked, s.Found, s.OnlyHere)));
+        }
+
+        Directory.Delete(Path.GetDirectoryName(path)!, recursive: true);
+    }
+
+    [Fact]
     public async Task Stops_at_the_first_source_that_knows_a_barcode()
     {
         var first = new Source("A", Tape("765362977031"));
@@ -164,6 +203,8 @@ public class ReleaseSearchTests
         public string Name => name;
 
         public bool IsAbroad { get; init; }
+
+        public bool MayBeKept { get; init; }
 
         public Exception? Problem { get; init; }
 

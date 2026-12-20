@@ -1,0 +1,148 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+namespace Tapewright.App;
+
+/// <summary>Every choice the user can make. Each is saved at once.</summary>
+public sealed partial class SettingsViewModel(string path) : ObservableObject
+{
+    /// <summary>Gets all choices.</summary>
+    public AppSettings Current { get; private set; } = AppSettings.Load(path);
+
+    [ObservableProperty]
+    public partial string? Problem { get; set; }
+
+    public string Folder
+    {
+        get => Current.Folder;
+        set => Change(Current with { Folder = value });
+    }
+
+    /// <summary>Gets or sets a value indicating whether every extra is off at once.</summary>
+    public bool JustRecord
+    {
+        get => Current.JustRecord;
+        set => Change(Current with { JustRecord = value });
+    }
+
+    public bool HasExtras => !Current.JustRecord;
+
+    public bool HasCopies => HasExtras && (Current.WholeTape || Current.MovieOnly);
+
+    public bool CanFill => HasCopies && Current.Upscale;
+
+    public bool StopAtEnd
+    {
+        get => Current.StopAtEnd;
+        set => Change(Current with { StopAtEnd = value });
+    }
+
+    public bool LookUpOnline
+    {
+        get => Current.LookUpOnline;
+        set => Change(Current with { LookUpOnline = value });
+    }
+
+    public bool SearchAbroad
+    {
+        get => Current.SearchAbroad;
+        set => Change(Current with { SearchAbroad = value });
+    }
+
+    public bool Master
+    {
+        get => Current.Master;
+        set => Change(Current with { Master = value });
+    }
+
+    public bool TrimEnds
+    {
+        get => Current.TrimEnds;
+        set => Change(Current with { TrimEnds = value });
+    }
+
+    public bool CheckTiming
+    {
+        get => Current.CheckTiming;
+        set => Change(Current with { CheckTiming = value });
+    }
+
+    public bool CleanUp
+    {
+        get => Current.CleanUp;
+        set => Change(Current with { CleanUp = value });
+    }
+
+    public bool Crop
+    {
+        get => Current.Crop;
+        set => Change(Current with { Crop = value });
+    }
+
+    public bool Film
+    {
+        get => Current.Film;
+        set => Change(Current with { Film = value });
+    }
+
+    public bool Upscale
+    {
+        get => Current.Upscale;
+        set => Change(Current with { Upscale = value });
+    }
+
+    public bool FillWidescreen
+    {
+        get => Current.FillWidescreen;
+        set => Change(Current with { FillWidescreen = value });
+    }
+
+    public bool WholeTape
+    {
+        get => Current.WholeTape;
+        set => Change(Current with { WholeTape = value });
+    }
+
+    public bool MovieOnly
+    {
+        get => Current.MovieOnly;
+        set => Change(Current with { MovieOnly = value });
+    }
+
+    public bool UseNvidia
+    {
+        get => Current.UseNvidia;
+        set => Change(Current with { UseNvidia = value });
+    }
+
+    public bool ShowDetails
+    {
+        get => Current.ShowDetails;
+        set => Change(Current with { ShowDetails = value });
+    }
+
+    /// <summary>Puts every choice back to how it started, except the folder.</summary>
+    [RelayCommand]
+    private void Reset() => Change(new AppSettings { Folder = Current.Folder });
+
+    private void Change(AppSettings settings)
+    {
+        if (settings == Current)
+        {
+            return;
+        }
+
+        Current = settings;
+        Problem = null;
+        try
+        {
+            settings.Save(path);
+        }
+        catch (Exception problem) when (problem is IOException or UnauthorizedAccessException)
+        {
+            Problem = $"Your choice could not be saved. {problem.Message}";
+        }
+
+        OnPropertyChanged(string.Empty);
+    }
+}

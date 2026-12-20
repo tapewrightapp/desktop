@@ -13,6 +13,7 @@ TimeSpan? movieStart = null;
 int? movieMinutes = null;
 long? tapeId = null;
 var copies = ViewingCopies.WholeTape;
+var extras = Extras.All;
 bool useNvidia = true;
 var faults = TapeFaults.None;
 int flatSeconds = 180, maxMinutes = 300, simulateSeconds = 0;
@@ -38,6 +39,7 @@ try
             case "--convert": recording = Path.GetFullPath(value); break;
             case "--check": master = Path.GetFullPath(value); break;
             case "--copies": copies = Enum.Parse<ViewingCopies>(value, ignoreCase: true); break;
+            case "--extras": extras = Enum.Parse<Extras>(value, ignoreCase: true); break;
             case "--movie-minutes": movieMinutes = int.Parse(value, CultureInfo.InvariantCulture); break;
             case "--movie-from": movieStart = TimeSpan.Parse(value, CultureInfo.InvariantCulture); break;
             case "--nvidia": useNvidia = bool.Parse(value); break;
@@ -57,7 +59,7 @@ catch (Exception problem) when (problem is FormatException or ArgumentException)
         "[--max-minutes 300] [--live name] [--simulate-seconds 10] " +
         "[--simulate-faults MissingFrames,RepeatedFrames,SoundGap,SoundDrift]\n" +
         "   or: tapewright-recorder --convert tape.mkv --output \"folder/The Movie (1994)\" [--copies WholeTape,MovieOnly] " +
-        "[--movie-minutes 88] [--movie-from 00:11:00] [--nvidia false] [--status file.json] [--ffmpeg path]\n" +
+        "[--movie-minutes 88] [--movie-from 00:11:00] [--extras All|None|Master,TrimEnds,CheckTiming,CleanUp,Crop,Film,Upscale] [--nvidia false] [--status file.json] [--ffmpeg path]\n" +
         "   or: tapewright-recorder --check master.mkv [--status file.json] [--ffmpeg path]");
     return 2;
 }
@@ -73,6 +75,7 @@ if (recording is not null)
         new ConversionRequest(recording, Path.GetDirectoryName(output)!, Path.GetFileName(output)!)
         {
             Copies = copies,
+            Extras = extras,
             MovieMinutes = movieMinutes,
             MovieStart = movieStart,
             UseNvidia = useNvidia,
@@ -156,7 +159,7 @@ Console.CancelKeyPress += (_, e) =>
     Stop("stopped by you");
 };
 
-var tape = new EndOfTapeDetector(TimeSpan.FromSeconds(flatSeconds));
+var tape = new EndOfTapeDetector(flatSeconds > 0 ? TimeSpan.FromSeconds(flatSeconds) : TimeSpan.MaxValue);
 var timing = new TimingMonitor();
 using var log = new LogFollower(timingLog);
 
@@ -197,7 +200,7 @@ for (int n = 0; pictures.ReadAtLeast(picture, picture.Length, throwOnEndOfStream
     {
         Stop("end of tape");
     }
-    else if (time.TotalMinutes >= maxMinutes)
+    else if (maxMinutes > 0 && time.TotalMinutes >= maxMinutes)
     {
         Stop("time limit reached");
     }
@@ -277,7 +280,7 @@ async Task<int> RunAsync(Func<TapeConverter, CancellationToken, Task> work)
     try
     {
         using var awake = new SleepBlocker();
-        var converter = new TapeConverter(ffmpeg, line => Console.WriteLine($"{DateTime.Now:HH:mm:ss}  {line}"));
+        var converter = new TapeConverter(ffmpeg, line => Console.WriteLine($"{DateTime.Now:HH:mm:ss}  {line}"), Upscaler.IsIncluded ? (w, h) => new Upscaler(w, h) : null);
         await work(converter, cancel.Token);
         return 0;
     }

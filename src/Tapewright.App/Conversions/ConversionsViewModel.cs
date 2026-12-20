@@ -16,20 +16,27 @@ public sealed record RecordingItem(string Path, string Title, string Facts);
 public sealed partial class ConversionsViewModel : ObservableObject
 {
     // Measured on real tapes: 26 GB for the recording, 22 GB for the master and 1 GB for each copy.
-    private const double BytesPerHour = 50e9;
+    private const double RecordingBytesPerHour = 26e9, MasterBytesPerHour = 22e9, CopyBytesPerHour = 1e9;
 
     private readonly string _folder;
-    private readonly string _settingsPath;
     private readonly LibraryViewModel _library;
-    private AppSettings _settings;
 
     /// <param name="home">Where the app keeps its own files.</param>
+    /// <param name="settings">The user's choices.</param>
     /// <param name="library">The tapes, which get marked as recorded once their files are finished.</param>
-    public ConversionsViewModel(string home, LibraryViewModel library)
+    public ConversionsViewModel(string home, SettingsViewModel settings, LibraryViewModel library)
     {
         _folder = Directory.CreateDirectory(Path.Combine(home, "conversions")).FullName;
-        _settingsPath = Path.Combine(home, "settings.json");
-        _settings = AppSettings.Load(_settingsPath);
+        Settings = settings;
+        string folder = Folder;
+        settings.PropertyChanged += (_, _) =>
+        {
+            if (folder != Folder)
+            {
+                folder = Folder;
+                FindRecordings();
+            }
+        };
         _library = library;
         Update();
         FindRecordings();
@@ -52,39 +59,10 @@ public sealed partial class ConversionsViewModel : ObservableObject
     [ObservableProperty]
     public partial string? Problem { get; set; }
 
-    public string Folder
-    {
-        get => _settings.Folder;
-        set
-        {
-            Change(_settings with { Folder = value });
-            FindRecordings();
-        }
-    }
+    /// <summary>Gets the user's choices.</summary>
+    public SettingsViewModel Settings { get; }
 
-    public bool WholeTape
-    {
-        get => _settings.WholeTape;
-        set => Change(_settings with { WholeTape = value });
-    }
-
-    public bool MovieOnly
-    {
-        get => _settings.MovieOnly;
-        set => Change(_settings with { MovieOnly = value });
-    }
-
-    public bool UseNvidia
-    {
-        get => _settings.UseNvidia;
-        set => Change(_settings with { UseNvidia = value });
-    }
-
-    public bool ShowDetails
-    {
-        get => _settings.ShowDetails;
-        set => Change(_settings with { ShowDetails = value });
-    }
+    public string Folder => Settings.Folder;
 
     /// <summary>Reads what every converter has written. Call twice a second.</summary>
     public void Update()
@@ -123,12 +101,19 @@ public sealed partial class ConversionsViewModel : ObservableObject
     /// <param name="tape">The tape, if it is in the library.</param>
     public void Start(string recording, string name, Tape? tape)
     {
-        ViewingCopies copies = (WholeTape ? ViewingCopies.WholeTape : 0) | (MovieOnly ? ViewingCopies.MovieOnly : 0);
+        AppSettings choices = Settings.Current;
+        ViewingCopies copies = (choices.WholeTape ? ViewingCopies.WholeTape : 0) | (choices.MovieOnly ? ViewingCopies.MovieOnly : 0);
+        if (copies == ViewingCopies.None && !choices.Master)
+        {
+            Problem = "There is nothing to make. Turn on the master or a copy in Settings.";
+            return;
+        }
+
         string status = Path.Combine(_folder, $"{DateTime.Now:yyyyMMdd-HHmmss-fff}.json");
         var arguments = new List<string>
         {
             "--convert", recording, "--output", Path.Combine(Folder, name),
-            "--copies", copies.ToString(), "--nvidia", UseNvidia.ToString(), "--status", status,
+            "--copies", copies.ToString(), "--extras", choices.Extras.ToString(), "--nvidia", choices.UseNvidia.ToString(), "--status", status,
         };
         if (tape?.Minutes is { } minutes)
         {
@@ -235,8 +220,11 @@ public sealed partial class ConversionsViewModel : ObservableObject
     /// <param name="minutes">How long the movie is, if known.</param>
     public string? SpaceProblem(int? minutes)
     {
-        // Previews add up to a quarter of an hour. The recording, the master and the copies all need room.
-        double needed = ((minutes ?? 120) + 15) / 60.0 * BytesPerHour, free;
+        // Previews add up to a quarter of an hour. Everything that will be made needs room.
+        AppSettings choices = Settings.Current;
+        double perHour = RecordingBytesPerHour + (!choices.MakesFiles ? 0
+            : (choices.Master ? MasterBytesPerHour : 0) + (choices.WholeTape || choices.MovieOnly ? CopyBytesPerHour * (choices.Upscale ? 6 : 2) : 0));
+        double needed = ((minutes ?? 120) + 15) / 60.0 * perHour, free;
         try
         {
             free = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(Folder))!).AvailableFreeSpace;
@@ -247,7 +235,7 @@ public sealed partial class ConversionsViewModel : ObservableObject
         }
 
         return free > needed ? null
-            : $"This tape needs about {needed / 1e9:0} GB in {Folder}, and {free / 1e9:0} GB is free. Make room, or choose another folder under Conversions.";
+            : $"This tape needs about {needed / 1e9:0} GB in {Folder}, and {free / 1e9:0} GB is free. Make room, or choose another folder in Settings.";
     }
 
     /// <summary>Returns where a new recording goes.</summary>
@@ -305,25 +293,5 @@ public sealed partial class ConversionsViewModel : ObservableObject
             Jobs.Remove(job);
             Problem = $"The converter could not be started. {problem.Message}";
         }
-    }
-
-    private void Change(AppSettings settings)
-    {
-        if (!settings.WholeTape && !settings.MovieOnly)
-        {
-            settings = settings with { WholeTape = !_settings.WholeTape, MovieOnly = !_settings.MovieOnly }; // One is always on.
-        }
-
-        _settings = settings;
-        try
-        {
-            settings.Save(_settingsPath);
-        }
-        catch (Exception problem) when (problem is IOException or UnauthorizedAccessException)
-        {
-            Problem = $"Your choice could not be saved. {problem.Message}";
-        }
-
-        OnPropertyChanged(string.Empty);
     }
 }

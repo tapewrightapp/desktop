@@ -29,6 +29,19 @@ public sealed class Fingerprints
 
     public ReadOnlySpan<byte> this[int frame] => _pictures.AsSpan(frame * Size, Size);
 
+    /// <summary>Returns the same pictures with rows at the top and bottom made black, for copies that lack them.</summary>
+    public Fingerprints WithoutRows(int rows)
+    {
+        byte[] pictures = [.. _pictures];
+        for (int at = 0; at + Size <= pictures.Length; at += Size)
+        {
+            pictures.AsSpan(at, rows * Width).Clear();
+            pictures.AsSpan(at + Size - (rows * Width), rows * Width).Clear();
+        }
+
+        return new Fingerprints(pictures, Times);
+    }
+
     /// <summary>Returns the first frame shown at or after a time.</summary>
     public int IndexAt(double time)
     {

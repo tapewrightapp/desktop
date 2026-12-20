@@ -13,6 +13,8 @@ public sealed class MusicBrainz(HttpClient http, TimeSpan? pause = null) : IRele
 
     public string Name => "MusicBrainz";
 
+    public bool MayBeKept => true; // Public domain.
+
     public Task<IReadOnlyList<Release>> FindTitleAsync(string title, CancellationToken cancel) =>
         AskAsync($"release:\"{title.Replace("\\", string.Empty, StringComparison.Ordinal).Replace("\"", string.Empty, StringComparison.Ordinal)}\"", cancel);
 

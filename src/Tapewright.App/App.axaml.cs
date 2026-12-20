@@ -24,7 +24,10 @@ public sealed class App : Application
                 new UpcItemDb(http),
                 new MusicBrainz(http),
                 new FrenchLibrary(http));
-            var conversions = new ConversionsViewModel(Option(desktop.Args, "--home") ?? AppSettings.Home, library);
+            string home = Option(desktop.Args, "--home") ?? AppSettings.Home;
+            var settings = new SettingsViewModel(Path.Combine(home, "settings.json"));
+            library.Settings = settings;
+            var conversions = new ConversionsViewModel(home, settings, library);
             var download = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
             var setup = new SetupViewModel(Live.RecorderLauncher.Ffmpeg, download, FfmpegPackage.Tested);
             desktop.MainWindow = new MainWindow(library, conversions, setup)

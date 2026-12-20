@@ -10,4 +10,11 @@
     <ProjectReference Include="..\Tapewright.Core\Tapewright.Core.csproj" />
   </ItemGroup>
 
+  <!-- The upscaler, made by tools/get-upscaler.ps1. Without it, everything else still works. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.ML.OnnxRuntime.Managed" Version="1.24.4" />
+    <PackageReference Include="System.Numerics.Tensors" Version="9.0.8" />
+    <None Include="../../.local/upscaler/*.*" LinkBase="." CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

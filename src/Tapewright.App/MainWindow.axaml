@@ -40,6 +40,7 @@
         <RadioButton x:Name="RecordTab" Classes="nav" GroupName="nav" Content="Record" IsChecked="True" />
         <RadioButton x:Name="LibraryTab" Classes="nav" GroupName="nav" Content="Library" />
         <RadioButton x:Name="ConversionsTab" Classes="nav" GroupName="nav" Content="Conversions" />
+        <RadioButton x:Name="SettingsTab" Classes="nav" GroupName="nav" Content="Settings" />
       </StackPanel>
     </Grid>
 
@@ -59,6 +60,8 @@
     <l:LibraryView x:Name="Library" Grid.Row="1" IsVisible="{Binding #LibraryTab.IsChecked}" />
 
     <v:ConversionsView x:Name="Conversions" Grid.Row="1" IsVisible="{Binding #ConversionsTab.IsChecked}" />
+
+    <app:SettingsView x:Name="Settings" Grid.Row="1" IsVisible="{Binding #SettingsTab.IsChecked}" />
 
     <Grid Grid.Row="1" RowDefinitions="*,Auto" IsVisible="{Binding #RecordTab.IsChecked}">
       <Grid ColumnDefinitions="*,328" ColumnSpacing="32" Margin="24,4,32,22">
@@ -126,6 +129,11 @@
                   <TextBlock Classes="soft" Text="Listen while recording" VerticalAlignment="Center" />
                   <ToggleSwitch Grid.Column="1" IsChecked="{Binding IsListening}" OnContent="" OffContent=""
                                 AutomationProperties.Name="Listen while recording" MinWidth="0" Margin="0,-6,-12,-6" />
+                </Grid>
+                <Grid ColumnDefinitions="*,Auto" IsEnabled="{Binding CanChoose}" ToolTip.Tip="Turns every extra off: one lossless file, until you press Stop. Choose extras one by one in Settings.">
+                  <TextBlock Classes="soft" Text="Just record" VerticalAlignment="Center" />
+                  <ToggleSwitch Grid.Column="1" IsChecked="{Binding Settings.JustRecord}" OnContent="" OffContent=""
+                                AutomationProperties.Name="Just record" MinWidth="0" Margin="0,-6,-12,-6" />
                 </Grid>
                 <Grid ColumnDefinitions="*,Auto">
                   <TextBlock Classes="soft" Text="Show diagnostics" VerticalAlignment="Center" />

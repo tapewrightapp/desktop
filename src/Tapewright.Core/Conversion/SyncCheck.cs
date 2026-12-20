@@ -57,9 +57,11 @@ public static class SyncCheck
 
     private static double PictureOffset(Fingerprints tape, Fingerprints copy, int frame, double from)
     {
-        if (frame == 0 || frame == copy.Count - 1
-            || Fingerprints.Difference(copy[frame], copy[frame - 1]) < 1.5
-            || Fingerprints.Difference(copy[frame], copy[frame + 1]) < 1.5)
+        // At 59.94 frames a second, a film's frames are each shown two or three times in a row.
+        int near = copy.Count > 1 && copy.Times[1] - copy.Times[0] < 0.025 ? 3 : 1;
+        if (frame < near || frame >= copy.Count - near
+            || Fingerprints.Difference(copy[frame], copy[frame - near]) < 1.5
+            || Fingerprints.Difference(copy[frame], copy[frame + near]) < 1.5)
         {
             return double.NaN;
         }

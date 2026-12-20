@@ -23,22 +23,35 @@ public static class PlexVideo
     /// Rebuilds the original 24 film frames a second, crops, and calms tape noise without softening lines.
     /// </summary>
     /// <remarks>"decimate" gives every film frame one place too late, so this moves them back.</remarks>
-    public const string Film = Whole + ",decimate,setpts=PTS-1001/24000/TB," + Finish;
+    private const string Film = Whole + ",decimate,setpts=PTS-1001/24000/TB";
 
     /// <summary>
-    /// For when <see cref="Film"/> fails its check. Goes strictly by the clock, so it cannot drift, but
+    /// For when the usual way fails its check. Goes strictly by the clock, so it cannot drift, but
     /// movement can be a little less smooth.
     /// </summary>
-    public const string ByTheClock = Whole + ",fps=24000/1001," + Finish;
+    private const string ByTheClock = Whole + ",fps=24000/1001";
 
-    /// <summary>Film frames a second, as ffmpeg writes it.</summary>
-    public const string Rate = "24000/1001";
+    /// <summary>Shows each half of a frame in turn, for anything not made on film.</summary>
+    private const string Smooth = FillGaps + ",setfield=tff,bwdif=mode=send_field:parity=tff";
 
     private const string Whole = FillGaps + ",setfield=tff,fieldmatch=order=tff:combmatch=full,yadif=deint=interlaced";
-    private const string Finish = Crop + ",hqdn3d=2:3:4:6,setsar=10/11,format=yuv420p";
 
     // A whole frame every two seconds, so a copy can be cut without encoding it again.
     private static readonly string[] Cuttable = ["-g", "48"];
+
+    /// <summary>Returns the filters that make a copy's picture.</summary>
+    /// <param name="extras">What to do to it.</param>
+    /// <param name="byTheClock">For when the usual way fails its check.</param>
+    public static string Picture(Extras extras, bool byTheClock = false) => string.Join(',', new[]
+    {
+        !extras.HasFlag(Extras.Film) ? Smooth : byTheClock ? ByTheClock : Film,
+        extras.HasFlag(Extras.Crop) ? Crop : null,
+        extras.HasFlag(Extras.CleanUp) ? "hqdn3d=2:3:4:6" : null,
+        "setsar=10/11,format=yuv420p",
+    }.OfType<string>());
+
+    /// <summary>Returns frames a second, as ffmpeg writes it.</summary>
+    public static string Rate(Extras extras) => extras.HasFlag(Extras.Film) ? "24000/1001" : "60000/1001";
 
     /// <summary>Encodes on the processor. Looks very slightly better and works everywhere.</summary>
     public static IReadOnlyList<string> Processor(int? threads = null) =>

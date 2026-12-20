@@ -1,11 +1,12 @@
 using System.Globalization;
+using System.Text.Json;
 using Microsoft.Data.Sqlite;
 
 namespace Tapewright.Library;
 
 /// <summary>Remembers which tapes the user owns, has recorded and has verified.</summary>
 /// <remarks>Everything is in one file, with a copy of it made at most once a day.</remarks>
-public sealed class TapeLibrary : IDisposable
+public sealed class TapeLibrary : IAnswerStore, IDisposable
 {
     // Add steps to the end. Never change one that has been released.
     private static readonly string[] Steps =
@@ -66,7 +67,29 @@ public sealed class TapeLibrary : IDisposable
         ) STRICT;
         CREATE INDEX evidence_tape ON evidence (tape_id);
         """,
+
+        // Answers from sources whose licence allows keeping them, and how useful every source was.
+        """
+        CREATE TABLE answer (
+            source TEXT NOT NULL,
+            question TEXT NOT NULL,
+            saved_utc TEXT NOT NULL,
+            releases TEXT NOT NULL,
+            PRIMARY KEY (source, question)
+        ) STRICT;
+        CREATE TABLE source_use (
+            id INTEGER PRIMARY KEY,
+            source TEXT NOT NULL,
+            ms INTEGER NOT NULL,
+            found INTEGER NOT NULL,
+            only_here INTEGER NOT NULL,
+            failed INTEGER NOT NULL
+        ) STRICT;
+        """,
     ];
+
+    // Old tapes do not change, but catalogues still grow.
+    private static readonly TimeSpan Fresh = TimeSpan.FromDays(90);
 
     private readonly SqliteConnection _db;
     private readonly TimeProvider _clock;
@@ -204,6 +227,48 @@ public sealed class TapeLibrary : IDisposable
         return command.ExecuteScalar() as string;
     }
 
+    /// <inheritdoc />
+    public IReadOnlyList<Release>? Answer(string source, string question)
+    {
+        using SqliteCommand command = Command(
+            "SELECT releases FROM answer WHERE source = $source AND question = $question AND saved_utc > $oldest",
+            ("$source", source), ("$question", question), ("$oldest", Text(_clock.GetUtcNow() - Fresh)));
+        return command.ExecuteScalar() is string json ? JsonSerializer.Deserialize(json, ReleaseJson.Default.IReadOnlyListRelease) : null;
+    }
+
+    /// <inheritdoc />
+    public void KeepAnswer(string source, string question, IReadOnlyList<Release> releases) => Run(
+        "INSERT OR REPLACE INTO answer VALUES ($source, $question, $now, $releases)",
+        ("$source", source), ("$question", question), ("$now", Now()), ("$releases", JsonSerializer.Serialize(releases, ReleaseJson.Default.IReadOnlyListRelease)));
+
+    /// <inheritdoc />
+    public void NoteUse(string source, int ms, int found, int onlyHere, bool failed)
+    {
+        Run(
+            "INSERT INTO source_use (source, ms, found, only_here, failed) VALUES ($source, $ms, $found, $only, $failed)",
+            ("$source", source), ("$ms", ms), ("$found", found), ("$only", onlyHere), ("$failed", failed ? 1 : 0));
+        Run("DELETE FROM source_use WHERE id <= (SELECT max(id) FROM source_use) - 1000");
+    }
+
+    /// <summary>Returns how useful each source was in its last uses, the one with the most unique finds first.</summary>
+    public IReadOnlyList<SourceFacts> Sources()
+    {
+        using SqliteCommand command = Command("SELECT source, ms, found, only_here, failed FROM source_use");
+        var uses = new List<(string Source, int Ms, int Found, int OnlyHere, bool Failed)>();
+        using SqliteDataReader row = command.ExecuteReader();
+        while (row.Read())
+        {
+            uses.Add((row.GetString(0), row.GetInt32(1), row.GetInt32(2), row.GetInt32(3), row.GetBoolean(4)));
+        }
+
+        return [.. uses.GroupBy(u => u.Source).Select(g =>
+        {
+            int[] times = [.. g.Where(u => !u.Failed).Select(u => u.Ms).Order()];
+            int At(double part) => times.Length == 0 ? 0 : times[(int)((times.Length - 1) * part)];
+            return new SourceFacts(g.Key, g.Count(), g.Count(u => u.Failed), At(0.5), At(0.95), g.Sum(u => u.Found), g.Sum(u => u.OnlyHere));
+        }).OrderByDescending(f => f.OnlyHere)];
+    }
+
     public void Dispose() => _db.Dispose();
 
     private static string SortTitle(string title)
@@ -217,7 +282,9 @@ public sealed class TapeLibrary : IDisposable
         ? null
         : DateTimeOffset.Parse(row.GetString(column), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal);
 
-    private string Now() => _clock.GetUtcNow().ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
+    private static string Text(DateTimeOffset time) => time.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
+
+    private string Now() => Text(_clock.GetUtcNow());
 
     private long Version()
     {

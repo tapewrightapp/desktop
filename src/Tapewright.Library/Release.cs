@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json.Serialization;
 
 namespace Tapewright.Library;
 
@@ -19,21 +20,36 @@ public sealed record Release(string Title, string? Edition, int? Year, string Ba
     /// <summary>Gets how many separate listings or sources agree on this barcode and film.</summary>
     public int Mentions { get; init; } = 1;
 
-    /// <summary>
-    /// Gets how much speaks for this being a real edition. A known studio counts most. Agreement between
-    /// listings, and a name or year, add a little. An unknown company is not held against it.
-    /// </summary>
-    public int Evidence =>
-        (Studio is null ? 0 : 5) + Math.Min(Mentions - 1, 3) + (Edition is null ? 0 : 1) + (Year is null ? 0 : 1);
+    /// <summary>Gets a value indicating whether the listing's catalogue number is part of its barcode.</summary>
+    public bool NumberAgrees { get; init; }
 
+    /// <summary>Gets a value indicating whether the title is exactly the one asked for.</summary>
+    public bool TitleAgrees { get; init; }
+
+    /// <summary>Gets a value indicating whether it claims to be older than the film itself.</summary>
+    public bool IsTooEarly { get; init; }
+
+    /// <summary>
+    /// Gets how much speaks for this being a real edition. A known studio counts most. An unknown company is
+    /// not held against it, and other evidence can make up for it.
+    /// </summary>
+    [JsonIgnore]
+    public int Evidence =>
+        (Studio is null ? 0 : 5) + (NumberAgrees ? 3 : 0) + Math.Min(Mentions - 1, 3) + (TitleAgrees ? 1 : 0)
+        + (Edition is null ? 0 : 1) + (Year is null ? 0 : 1) - (IsTooEarly ? 6 : 0);
+
+    [JsonIgnore]
     public bool IsLikely => Evidence >= 5;
 
     /// <summary>Gets a word of caution for editions that little is known about.</summary>
+    [JsonIgnore]
     public string? Caution =>
         Barcode.Length == 0 ? "Barcode not known. Compare the box." : IsLikely ? null : "Possible match. Compare the barcode carefully.";
 
+    [JsonIgnore]
     public string Name => Edition ?? "Standard or unnamed edition";
 
+    [JsonIgnore]
     public string Facts => string.Join(
         "  ·  ", new[] { Studio ?? "Unknown distributor", Country, Year?.ToString(CultureInfo.InvariantCulture) }.Where(f => !string.IsNullOrEmpty(f)));
 }
@@ -45,6 +61,9 @@ public interface IReleaseSource
 
     /// <summary>Gets a value indicating whether it knows tapes sold outside the US, which are searched only if asked for.</summary>
     bool IsAbroad => false;
+
+    /// <summary>Gets a value indicating whether its licence lets answers be kept after the app closes.</summary>
+    bool MayBeKept => false;
 
     Task<IReadOnlyList<Release>> FindTitleAsync(string title, CancellationToken cancel);
 

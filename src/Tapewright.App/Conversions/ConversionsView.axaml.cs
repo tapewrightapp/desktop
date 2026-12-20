@@ -18,16 +18,6 @@ public sealed partial class ConversionsView : UserControl
         }
     }
 
-    private async void OnChooseFolder(object? sender, RoutedEventArgs e)
-    {
-        if (TopLevel.GetTopLevel(this) is { } window
-            && await window.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Where should tapes be saved?" }) is [{ } folder]
-            && folder.TryGetLocalPath() is { } path)
-        {
-            Model.Folder = path;
-        }
-    }
-
     private async void OnConvert(object? sender, RoutedEventArgs e)
     {
         if (TopLevel.GetTopLevel(this) is { } window

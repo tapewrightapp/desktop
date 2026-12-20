@@ -17,6 +17,8 @@ public sealed class Ffmpeg(string program, Action<string>? say = null)
     /// <summary>How often a command that freezes is tried.</summary>
     public const int MostTries = 3;
 
+    private const long MostMicroseconds = 7L * 24 * 60 * 60 * 1_000_000; // A week.
+
     private static readonly TimeSpan Frozen = TimeSpan.FromSeconds(30);
 
     /// <summary>
@@ -87,7 +89,8 @@ public sealed class Ffmpeg(string program, Action<string>? say = null)
             Task<string> problems = process.StandardError.ReadToEndAsync(cancel);
             while (await process.StandardOutput.ReadLineAsync(cancel) is { } line)
             {
-                if (line.StartsWith("out_time_us=", StringComparison.Ordinal) && long.TryParse(line.AsSpan(12), out long done))
+                // Until the first frame is out, ffmpeg can report a time far beyond any tape.
+                if (line.StartsWith("out_time_us=", StringComparison.Ordinal) && long.TryParse(line.AsSpan(12), out long done) && done < MostMicroseconds)
                 {
                     progress?.Invoke(TimeSpan.FromMicroseconds(Math.Max(0, done)));
                 }

@@ -21,6 +21,11 @@ public sealed partial class RecordingViewModel(string liveName, LibraryViewModel
 
     private readonly LiveReadings _readings = new();
 
+    /// <summary>Gets the user's choices.</summary>
+    public SettingsViewModel Settings => conversions.Settings;
+
+    private bool StopsByItself => Settings.Current is { JustRecord: false, StopAtEnd: true };
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Clock))]
     public partial TimeSpan Position { get; set; }
@@ -94,7 +99,8 @@ public sealed partial class RecordingViewModel(string liveName, LibraryViewModel
     public string ButtonText => IsBusy ? "One moment…" : IsRecording ? "Stop recording" : "Start recording";
 
     public string Hint => Message ?? (IsRecording
-        ? "You can walk away. Recording stops by itself when the tape ends, and your files will be ready soon after."
+        ? (StopsByItself ? "You can walk away. Recording stops by itself when the tape ends" : "Recording goes on until you press Stop")
+            + (Settings.Current.MakesFiles ? ", and your files will be ready soon after." : ".")
         : Choice?.IsSimulation == true ? "Records a simulated tape, then deletes it."
         : "Rewind the tape, press this, then press Play on the VCR.");
 
@@ -177,7 +183,7 @@ public sealed partial class RecordingViewModel(string liveName, LibraryViewModel
                 string name = conversions.FreeName(Choice?.Tape?.PlexName ?? $"Tape {DateTime.Now:yyyy-MM-dd HH.mm}");
                 string recording = conversions.RecordingPath(name);
                 Directory.CreateDirectory(Path.GetDirectoryName(recording)!);
-                using System.Diagnostics.Process recorder = RecorderLauncher.StartRecording(liveName, recording);
+                using System.Diagnostics.Process recorder = RecorderLauncher.StartRecording(liveName, recording, StopsByItself);
                 for (int i = 0; i < 40 && !File.Exists(recording) && !recorder.HasExited; i++)
                 {
                     await Task.Delay(250);
@@ -192,7 +198,10 @@ public sealed partial class RecordingViewModel(string liveName, LibraryViewModel
                     return;
                 }
 
-                conversions.Start(recording, name, Choice?.Tape);
+                if (Settings.Current.MakesFiles)
+                {
+                    conversions.Start(recording, name, Choice?.Tape);
+                }
             }
 
             await Task.Delay(TimeSpan.FromSeconds(15));

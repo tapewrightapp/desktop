@@ -80,7 +80,7 @@
                         <ProgressBar Value="{Binding Percent}" Classes.done="{Binding IsDone}" Classes.failed="{Binding IsFailed}"
                                      AutomationProperties.Name="{Binding Name}" />
                         <TextBlock Classes="soft" Text="{Binding Details}" FontSize="12" FontFeatures="tnum"
-                                   IsVisible="{Binding $parent[v:ConversionsView].((v:ConversionsViewModel)DataContext).ShowDetails}" />
+                                   IsVisible="{Binding $parent[v:ConversionsView].((v:ConversionsViewModel)DataContext).Settings.ShowDetails}" />
                       </StackPanel>
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
@@ -108,7 +108,7 @@
 
                 <SelectableTextBlock Text="{Binding Log}" FontFamily="Cascadia Mono, Consolas, monospace" FontSize="12" LineHeight="18"
                                      Foreground="{StaticResource TextSoft}" TextWrapping="Wrap"
-                                     IsVisible="{Binding $parent[v:ConversionsView].((v:ConversionsViewModel)DataContext).ShowDetails}" />
+                                     IsVisible="{Binding $parent[v:ConversionsView].((v:ConversionsViewModel)DataContext).Settings.ShowDetails}" />
               </StackPanel>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
@@ -135,35 +135,14 @@
     </Grid>
 
     <StackPanel Grid.Column="1" Spacing="14" Margin="0,4,0,0">
-      <TextBlock Text="For each tape, make" FontWeight="SemiBold" />
-      <Grid ColumnDefinitions="*,Auto">
-        <TextBlock Classes="soft" Text="Copy with the previews" VerticalAlignment="Center" />
-        <ToggleSwitch Grid.Column="1" IsChecked="{Binding WholeTape}" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6"
-                      AutomationProperties.Name="Copy with the previews" />
-      </Grid>
-      <Grid ColumnDefinitions="*,Auto">
-        <TextBlock Classes="soft" Text="Copy of only the movie" VerticalAlignment="Center" />
-        <ToggleSwitch Grid.Column="1" IsChecked="{Binding MovieOnly}" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6"
-                      AutomationProperties.Name="Copy of only the movie" />
-      </Grid>
-      <TextBlock Classes="soft" FontSize="13" LineHeight="19" TextWrapping="Wrap"
-                 Text="Blank ends are always left out. The movie is found from its running time in your library. The lossless master always keeps everything." />
-
-      <TextBlock Text="How" FontWeight="SemiBold" Margin="0,14,0,0" />
-      <Grid ColumnDefinitions="*,Auto">
-        <TextBlock Classes="soft" Text="Use an NVIDIA card" VerticalAlignment="Center" />
-        <ToggleSwitch Grid.Column="1" IsChecked="{Binding UseNvidia}" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6"
-                      AutomationProperties.Name="Use an NVIDIA card" ToolTip.Tip="Several times faster for recordings you already have. Not needed while a tape is recording." />
-      </Grid>
       <Grid ColumnDefinitions="*,Auto">
         <TextBlock Classes="soft" Text="Show technical details" VerticalAlignment="Center" />
-        <ToggleSwitch Grid.Column="1" IsChecked="{Binding ShowDetails}" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6"
+        <ToggleSwitch Grid.Column="1" IsChecked="{Binding Settings.ShowDetails}" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6"
                       AutomationProperties.Name="Show technical details" />
       </Grid>
-
       <TextBlock Text="Save to" FontWeight="SemiBold" Margin="0,14,0,0" />
-      <TextBlock Classes="soft" Text="{Binding Folder}" TextWrapping="Wrap" />
-      <Button Content="Change folder…" Click="OnChooseFolder" />
+      <TextBlock Classes="soft" Text="{Binding Settings.Folder}" TextWrapping="Wrap" />
+      <TextBlock Classes="soft" FontSize="13" LineHeight="19" TextWrapping="Wrap" Text="Choose the folder and what to make in Settings." />
 
       <Button Classes="primary" Content="Convert a recording…" Click="OnConvert" Margin="0,18,0,0" />
       <TextBlock Classes="attention" Text="{Binding Problem}" TextWrapping="Wrap" FontSize="13" />

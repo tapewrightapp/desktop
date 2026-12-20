@@ -41,11 +41,16 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     private readonly bool _ready;
     private Release? _identified;
 
+    /// <summary>Gets or sets the user's choices. Without them, everything is on.</summary>
+    internal SettingsViewModel? Settings { get; set; }
+
+    private bool IsOnline => Settings?.Current is not ({ JustRecord: true } or { LookUpOnline: false });
+
     public LibraryViewModel(string libraryPath, string cataloguePath, params IReadOnlyList<IReleaseSource> sources)
     {
         _library = new TapeLibrary(libraryPath);
         _catalogue = File.Exists(cataloguePath) ? new FilmCatalogue(cataloguePath) : null;
-        _online = new ReleaseSearch(sources, _catalogue);
+        _online = new ReleaseSearch(sources, _catalogue, _library);
         _all = [.. _library.All().Select(Load)];
         Refresh();
         Selected = Tapes.FirstOrDefault();
@@ -105,6 +110,13 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Notice))]
     public partial string? LookupProblem { get; set; }
+
+    /// <summary>Gets how useful each online source has been.</summary>
+    public string SourceText => _library.Sources() is { Count: > 0 } facts
+        ? string.Join('\n', facts.Select(f => string.Create(
+            CultureInfo.CurrentCulture,
+            $"{f.Source}: asked {f.Asked} times, {f.Found} editions, {f.OnlyHere} found nowhere else, usually {f.TypicalMs / 1000.0:0.0} s{(f.Failed > 0 ? $", no answer {f.Failed} times" : string.Empty)}")))
+        : "No online source has been asked yet.";
 
     public bool HasNewBarcode => NewBarcode is not null;
 
@@ -194,7 +206,10 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         }
         else
         {
-            _ = IdentifyAsync(typed);
+            if (IsOnline)
+            {
+                _ = IdentifyAsync(typed);
+            }
         }
     }
 
@@ -246,7 +261,8 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     internal async Task ShowEditionsAsync(TapeItem item, TimeSpan wait, bool abroad = false)
     {
         ClearEditions();
-        if (item.Barcode.Length > 0)
+        abroad |= Settings?.Current.SearchAbroad == true;
+        if (item.Barcode.Length > 0 || !IsOnline)
         {
             return;
         }
@@ -259,7 +275,8 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         }
 
         EditionStatus = "Finding the VHS editions…";
-        ReleaseResults results = await _online.FindTitleAsync(item.Title, abroad);
+        ReleaseResults results = await _online.FindTitleAsync(item.Title, abroad, item.Tape.Year);
+        OnPropertyChanged(nameof(SourceText));
         if (Selected != item || item.Barcode.Length > 0)
         {
             return;

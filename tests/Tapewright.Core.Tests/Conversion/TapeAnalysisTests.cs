@@ -75,6 +75,15 @@ public class TapeAnalysisTests
     }
 
     [Fact]
+    public void Every_extra_can_be_switched_off()
+    {
+        Assert.DoesNotContain("crop", PlexVideo.Picture(Extras.None), StringComparison.Ordinal);
+        Assert.DoesNotContain("hqdn3d", PlexVideo.Picture(Extras.All & ~Extras.CleanUp), StringComparison.Ordinal);
+        Assert.Equal("60000/1001", PlexVideo.Rate(Extras.None));
+        Assert.False(Extras.All.HasFlag(Extras.FillWidescreen)); // It loses part of the picture.
+    }
+
+    [Fact]
     public void No_start_is_guessed_when_no_gap_fits() =>
         Assert.Null(TapeContents.Find(Tape(), movieMinutes: 3)!.Movie);
 
