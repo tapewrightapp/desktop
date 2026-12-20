@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using Avalonia.Controls;
 using Avalonia.Threading;
+using Tapewright.App.Conversions;
 using Tapewright.App.Library;
 using Tapewright.App.Live;
 using Tapewright.Core;
@@ -17,10 +18,23 @@ public sealed partial class MainWindow : Window
     private double _left, _right, _loudest;
     private LivePicture? _latest;
 
-    public MainWindow(LibraryViewModel library)
+    public MainWindow(LibraryViewModel library, ConversionsViewModel conversions)
     {
         InitializeComponent();
         Library.DataContext = library;
+        Conversions.DataContext = conversions;
+        RecordTab.IsCheckedChanged += (_, _) =>
+        {
+            if (RecordTab.IsChecked == true)
+            {
+                Model.RefreshChoices();
+            }
+        };
+        var conversionTimer = new DispatcherTimer(TimeSpan.FromSeconds(0.5), DispatcherPriority.Background, (_, _) =>
+        {
+            conversions.Update();
+            ConversionsTab.Content = conversions.TabText;
+        });
         Opened += (_, _) =>
         {
             Model.Client.StatusReceived += s => Dispatcher.UIThread.Post(() => ShowStatus(s));
@@ -34,9 +48,12 @@ public sealed partial class MainWindow : Window
                 }
             };
             Model.Client.Start();
+            Model.RefreshChoices();
+            conversionTimer.Start();
         };
         Closed += async (_, _) =>
         {
+            conversionTimer.Stop();
             await Model.Client.DisposeAsync();
             _player.Dispose();
         };

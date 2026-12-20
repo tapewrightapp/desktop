@@ -1,0 +1,153 @@
+using System.Diagnostics;
+
+namespace Tapewright.Core.Conversion;
+
+/// <summary>Runs ffmpeg quietly in the background, always giving way to a recording.</summary>
+public sealed class Ffmpeg(string program, Action<string>? say = null)
+{
+    private const int Tries = 3;
+
+    private static readonly TimeSpan Frozen = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// The start of every command: says nothing but problems, and reports progress. It may replace files, so
+    /// commands must only write to a work folder.
+    /// </summary>
+    public static IReadOnlyList<string> Quiet { get; } =
+        ["-hide_banner", "-nostats", "-loglevel", "error", "-progress", "pipe:1", "-y"];
+
+    /// <summary>Runs one command, and starts it again if it freezes, which some versions of ffmpeg can do.</summary>
+    /// <param name="step">What it does, for error messages.</param>
+    /// <param name="arguments">The command, after <see cref="Quiet"/>.</param>
+    /// <param name="progress">Told how much of the tape is done.</param>
+    /// <param name="follow">A file to send to standard input while it is still being written.</param>
+    /// <param name="idle">Uses only what nothing else needs, for while a tape is recording.</param>
+    /// <param name="cancel">Stops the command.</param>
+    /// <exception cref="InvalidDataException">ffmpeg reported a problem.</exception>
+    public async Task RunAsync(
+        string step,
+        IEnumerable<string> arguments,
+        Action<TimeSpan>? progress = null,
+        string? follow = null,
+        bool idle = false,
+        CancellationToken cancel = default)
+    {
+        string[] command = [.. arguments];
+        for (int attempt = 1; !await TryAsync(step, command, progress, follow, idle, cancel); attempt++)
+        {
+            if (attempt == Tries)
+            {
+                throw new InvalidDataException($"{step} failed. ffmpeg stopped responding {Tries} times.");
+            }
+
+            say?.Invoke($"{step}: ffmpeg stopped responding, so it is being started again.");
+        }
+    }
+
+    // Returns false if ffmpeg froze.
+    private async Task<bool> TryAsync(
+        string step, string[] arguments, Action<TimeSpan>? progress, string? follow, bool idle, CancellationToken cancel)
+    {
+        using var process = new Process
+        {
+            StartInfo = new ProcessStartInfo(program, Quiet.Concat(arguments))
+            {
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            },
+        };
+        process.Start();
+        using var feeding = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        bool waiting = false, froze = false;
+        try
+        {
+            process.PriorityClass = idle ? ProcessPriorityClass.Idle : ProcessPriorityClass.BelowNormal;
+            Task feed = FeedAsync(process, follow, w => Volatile.Write(ref waiting, w), feeding.Token);
+            Task watch = WatchAsync();
+            Task<string> problems = process.StandardError.ReadToEndAsync(cancel);
+            while (await process.StandardOutput.ReadLineAsync(cancel) is { } line)
+            {
+                if (line.StartsWith("out_time_us=", StringComparison.Ordinal) && long.TryParse(line.AsSpan(12), out long done))
+                {
+                    progress?.Invoke(TimeSpan.FromMicroseconds(Math.Max(0, done)));
+                }
+            }
+
+            await process.WaitForExitAsync(cancel);
+            await feeding.CancelAsync();
+            await feed;
+            await watch;
+            if (froze)
+            {
+                return false;
+            }
+
+            string problem = (await problems).Trim();
+            if (process.ExitCode != 0 || problem.Length > 0)
+            {
+                throw new InvalidDataException($"{step} failed. {problem}");
+            }
+
+            return true;
+        }
+        finally
+        {
+            if (!process.HasExited)
+            {
+                process.Kill();
+                await process.WaitForExitAsync(CancellationToken.None);
+            }
+        }
+
+        // A working ffmpeg always uses some processor time. One that has locked up uses none at all.
+        async Task WatchAsync()
+        {
+            TimeSpan used = TimeSpan.Zero;
+            var still = Stopwatch.StartNew();
+            while (!feeding.IsCancellationRequested)
+            {
+                await Task.Delay(1000, feeding.Token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                try
+                {
+                    process.Refresh();
+                    TimeSpan now = process.TotalProcessorTime;
+                    if (now != used || Volatile.Read(ref waiting))
+                    {
+                        used = now;
+                        still.Restart();
+                    }
+                    else if (still.Elapsed > Frozen)
+                    {
+                        froze = true;
+                        process.Kill();
+                        return;
+                    }
+                }
+                catch (InvalidOperationException)
+                {
+                    return; // It has just finished.
+                }
+            }
+        }
+    }
+
+    private static async Task FeedAsync(Process process, string? follow, Action<bool> waiting, CancellationToken cancel)
+    {
+        try
+        {
+            if (follow is not null)
+            {
+                await GrowingFile.CopyToAsync(follow, process.StandardInput.BaseStream, waiting, cancel);
+            }
+
+            process.StandardInput.Close();
+        }
+        catch (Exception problem) when (problem is IOException or OperationCanceledException)
+        {
+            // ffmpeg ended first. Its exit code says whether that was a problem.
+        }
+    }
+}

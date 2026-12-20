@@ -138,6 +138,26 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
 
     internal void Export(TextWriter output) => TapeList.WriteCsv(_library.All(), output);
 
+    /// <summary>Gets the tapes the user owns, for choosing which one to record.</summary>
+    internal IReadOnlyList<Tape> Recordable => [.. Owned.Select(t => t.Tape)];
+
+    /// <summary>Marks a tape as recorded once its files are finished.</summary>
+    internal void MarkRecorded(long id)
+    {
+        if (_all.FirstOrDefault(t => t.Tape.Id == id) is { } item)
+        {
+            _library.SetRecorded(id, true);
+            item.Tape = _library.All().First(t => t.Id == id);
+            Refresh();
+        }
+    }
+
+    /// <summary>Finds the tape that a recording's file name belongs to.</summary>
+    internal Tape? FindFor(string fileName) =>
+        _all.Select(t => t.Tape).FirstOrDefault(t => fileName.StartsWith(t.PlexName, StringComparison.OrdinalIgnoreCase))
+        ?? _all.Select(t => t.Tape).OrderByDescending(t => t.Title.Length)
+            .FirstOrDefault(t => fileName.StartsWith(t.Title, StringComparison.OrdinalIgnoreCase));
+
     /// <summary>Handles Enter. Barcode scanners type the number and then press it.</summary>
     [RelayCommand]
     private void Submit()

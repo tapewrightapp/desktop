@@ -7,30 +7,33 @@ namespace Tapewright.App.Live;
 /// <summary>Starts the recorder as its own program, so a problem in the app cannot harm a tape.</summary>
 internal static class RecorderLauncher
 {
-    /// <summary>Starts recording a simulated tape to a temporary file. Throws if that is not possible.</summary>
-    public static Process StartSimulation(string liveName, int seconds, TapeFaults faults)
+    /// <summary>Starts recording from the capture card.</summary>
+    public static Process StartRecording(string liveName, string output) =>
+        Start(["--output", output, "--live", liveName]);
+
+    /// <summary>Starts the recorder program with these arguments. Throws if that is not possible.</summary>
+    public static Process Start(IEnumerable<string> arguments)
     {
-        string folder = Directory.CreateTempSubdirectory("tapewright-simulation-").FullName;
-        var start = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "tapewright-recorder.exe"))
+        var start = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "tapewright-recorder.exe"), [.. arguments, "--ffmpeg", FindFfmpeg()])
         {
             CreateNoWindow = true,
             UseShellExecute = false,
         };
-        string[] arguments =
+        return Process.Start(start) ?? throw new InvalidOperationException("The recorder did not start.");
+    }
+
+    /// <summary>Starts recording a simulated tape to a temporary file. Throws if that is not possible.</summary>
+    public static Process StartSimulation(string liveName, int seconds, TapeFaults faults)
+    {
+        string folder = Directory.CreateTempSubdirectory("tapewright-simulation-").FullName;
+        Process recorder = Start(
         [
             "--output", Path.Combine(folder, "simulated tape.mkv"),
-            "--ffmpeg", FindFfmpeg(),
             "--live", liveName,
             "--simulate-seconds", seconds.ToString(CultureInfo.InvariantCulture),
             "--simulate-faults", faults.ToString(),
             "--stop-after-blank-seconds", "10",
-        ];
-        foreach (string argument in arguments)
-        {
-            start.ArgumentList.Add(argument);
-        }
-
-        Process recorder = Process.Start(start) ?? throw new InvalidOperationException("The recorder did not start.");
+        ]);
         recorder.EnableRaisingEvents = true;
         recorder.Exited += (_, _) => DeleteSimulation(folder);
         return recorder;

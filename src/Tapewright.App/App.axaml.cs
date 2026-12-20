@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Tapewright.App.Conversions;
 using Tapewright.App.Library;
 using Tapewright.Core;
 using Tapewright.Library;
@@ -18,14 +19,14 @@ public sealed class App : Application
             var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
             http.DefaultRequestHeaders.UserAgent.ParseAdd("Tapewright/0.1");
             var library = new LibraryViewModel(
-                Option(desktop.Args, "--library") ?? Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Tapewright", "library.db"),
+                Option(desktop.Args, "--library") ?? Path.Combine(AppSettings.Home, "library.db"),
                 Path.Combine(AppContext.BaseDirectory, "movies.db"),
                 new UpcItemDb(http),
                 new MusicBrainz(http));
-            desktop.MainWindow = new MainWindow(library)
+            var conversions = new ConversionsViewModel(Option(desktop.Args, "--home") ?? AppSettings.Home, library);
+            desktop.MainWindow = new MainWindow(library, conversions)
             {
-                DataContext = new RecordingViewModel(Option(desktop.Args, "--live") ?? LiveFeed.DefaultName),
+                DataContext = new RecordingViewModel(Option(desktop.Args, "--live") ?? LiveFeed.DefaultName, library, conversions),
             };
             desktop.Exit += (_, _) => library.Dispose();
         }
@@ -33,7 +34,8 @@ public sealed class App : Application
         base.OnFrameworkInitializationCompleted();
     }
 
-    // "--live name" follows a different recorder and "--library path" uses a different library, for testing.
+    // "--live name" follows a different recorder and "--library path" uses a different library, and
+    // "--home folder" keeps settings and conversions elsewhere, for testing.
     private static string? Option(string[]? args, string name)
     {
         int at = Array.IndexOf(args ?? [], name);

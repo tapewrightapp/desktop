@@ -1,0 +1,100 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using Tapewright.Core.Conversion;
+
+namespace Tapewright.App.Conversions;
+
+/// <summary>The files being made for one tape.</summary>
+public sealed partial class JobItem(string path) : ObservableObject
+{
+    private static readonly TimeSpan Silence = TimeSpan.FromSeconds(20);
+
+    /// <summary>Gets the status file the converter writes.</summary>
+    public string Path { get; } = path;
+
+    public ObservableCollection<StepItem> Steps { get; } = [];
+
+    public ObservableCollection<string> Files { get; } = [];
+
+    [ObservableProperty]
+    public partial string Title { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets one line saying how it is going.</summary>
+    [ObservableProperty]
+    public partial string Summary { get; set; } = "Starting…";
+
+    [ObservableProperty]
+    public partial string Log { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanRetry), nameof(CanClear))]
+    public partial bool IsWorking { get; set; } = true;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanRetry))]
+    public partial bool HasProblem { get; set; }
+
+    [ObservableProperty]
+    public partial bool HasFiles { get; set; }
+
+    public bool CanRetry => HasProblem && !IsWorking && File.Exists(Path + ".args");
+
+    public bool CanClear => !IsWorking;
+
+    public DateTimeOffset Started { get; private set; } = DateTimeOffset.UtcNow;
+
+    public ConversionStatus? Status { get; private set; }
+
+    /// <summary>Gets how far everything is, from 0 to 100.</summary>
+    public double Percent => Steps.Count == 0 ? 0 : Steps.Average(s => s.Percent);
+
+    internal void Show(ConversionStatus status, DateTimeOffset now)
+    {
+        Status = status;
+        Title = status.Title.Split(" {")[0]; // Plex needs the rest, people do not.
+        Started = status.Started;
+        bool vanished = !status.Finished && status.Problem is null && now - status.Updated > Silence;
+        HasProblem = status.Problem is not null || vanished;
+        IsWorking = !status.Finished && !HasProblem;
+
+        for (int i = 0; i < status.Steps.Count; i++)
+        {
+            if (Steps.Count <= i)
+            {
+                Steps.Add(new StepItem(status.Steps[i].Name));
+            }
+
+            Steps[i].Show(status.Steps[i], status.Length, status.IsRecording);
+        }
+
+        foreach (string file in status.Files.Skip(Files.Count))
+        {
+            Files.Add(System.IO.Path.GetFileName(file));
+        }
+
+        HasFiles = Files.Count > 0;
+        Summary = vanished ? "Stopped unexpectedly. Your recording is safe, and you can try again."
+            : status.Problem ?? (status.Finished ? $"Finished in {Length(status.Updated - status.Started)}"
+            : status.IsRecording ? "Being made while the tape records"
+            : TimeLeft(status));
+        string log = string.Join('\n', status.Log);
+        if (log.Length != Log.Length)
+        {
+            Log = log;
+        }
+
+        OnPropertyChanged(nameof(Percent));
+    }
+
+    /// <summary>Writes a length of time the way people say it.</summary>
+    internal static string Length(TimeSpan time) => time.TotalSeconds < 90
+        ? $"{Math.Max(1, (int)time.TotalSeconds)} seconds"
+        : $"{Math.Round(time.TotalMinutes):0} minutes";
+
+    private static string TimeLeft(ConversionStatus status)
+    {
+        double[] left = [.. status.Steps.Where(s => s.State == StepState.Working && s.Speed > 0 && s.Elapsed.TotalSeconds > 5)
+            .Select(s => (status.Length - s.Done).TotalSeconds / s.Speed)];
+        return left.Length == 0 ? "Working…" : $"About {Length(TimeSpan.FromSeconds(Math.Max(1, left.Max())))} left";
+    }
+}

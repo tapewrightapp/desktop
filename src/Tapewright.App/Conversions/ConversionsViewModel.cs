@@ -1,0 +1,212 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Tapewright.App.Library;
+using Tapewright.App.Live;
+using Tapewright.Core.Conversion;
+using Tapewright.Library;
+
+namespace Tapewright.App.Conversions;
+
+/// <summary>Every conversion, running or finished. Each is its own program that keeps a status file.</summary>
+public sealed partial class ConversionsViewModel : ObservableObject
+{
+    private readonly string _folder;
+    private readonly string _settingsPath;
+    private readonly LibraryViewModel _library;
+    private AppSettings _settings;
+
+    /// <param name="home">Where the app keeps its own files.</param>
+    /// <param name="library">The tapes, which get marked as recorded once their files are finished.</param>
+    public ConversionsViewModel(string home, LibraryViewModel library)
+    {
+        _folder = Directory.CreateDirectory(Path.Combine(home, "conversions")).FullName;
+        _settingsPath = Path.Combine(home, "settings.json");
+        _settings = AppSettings.Load(_settingsPath);
+        _library = library;
+        Update();
+    }
+
+    public ObservableCollection<JobItem> Jobs { get; } = [];
+
+    public bool IsEmpty => Jobs.Count == 0;
+
+    /// <summary>Gets the name of the tab, with how far the work is.</summary>
+    public string TabText => Jobs.FirstOrDefault(j => j.IsWorking) is { } job
+        ? job.Status?.IsRecording == true ? "Conversions · live" : $"Conversions · {job.Percent:0}%"
+        : "Conversions";
+
+    [ObservableProperty]
+    public partial string? Problem { get; set; }
+
+    public string Folder
+    {
+        get => _settings.Folder;
+        set => Change(_settings with { Folder = value });
+    }
+
+    public bool WholeTape
+    {
+        get => _settings.WholeTape;
+        set => Change(_settings with { WholeTape = value });
+    }
+
+    public bool MovieOnly
+    {
+        get => _settings.MovieOnly;
+        set => Change(_settings with { MovieOnly = value });
+    }
+
+    public bool UseNvidia
+    {
+        get => _settings.UseNvidia;
+        set => Change(_settings with { UseNvidia = value });
+    }
+
+    public bool ShowDetails
+    {
+        get => _settings.ShowDetails;
+        set => Change(_settings with { ShowDetails = value });
+    }
+
+    /// <summary>Reads what every converter has written. Call twice a second.</summary>
+    public void Update()
+    {
+        foreach (string path in Directory.EnumerateFiles(_folder, "*.json").Where(p => Jobs.All(j => j.Path != p)).Order())
+        {
+            Jobs.Insert(0, new JobItem(path));
+        }
+
+        foreach (JobItem job in Jobs.Where(j => j.IsWorking).ToList())
+        {
+            if (ConversionStatus.Read(job.Path) is not { } status)
+            {
+                continue;
+            }
+
+            job.Show(status, DateTimeOffset.UtcNow);
+            string seen = job.Path + ".seen";
+            if (status.Finished && status.TapeId is { } tape && !File.Exists(seen))
+            {
+                File.WriteAllText(seen, string.Empty); // So undoing the mark by hand stays undone.
+                _library.MarkRecorded(tape);
+            }
+        }
+
+        OnPropertyChanged(nameof(IsEmpty));
+        OnPropertyChanged(nameof(TabText));
+    }
+
+    /// <summary>Starts making files from a recording, which may still be being made.</summary>
+    /// <param name="recording">The recording.</param>
+    /// <param name="name">What to call the files. See <see cref="FreeName"/>.</param>
+    /// <param name="tape">The tape, if it is in the library.</param>
+    public void Start(string recording, string name, Tape? tape)
+    {
+        ViewingCopies copies = (WholeTape ? ViewingCopies.WholeTape : 0) | (MovieOnly ? ViewingCopies.MovieOnly : 0);
+        string status = Path.Combine(_folder, $"{DateTime.Now:yyyyMMdd-HHmmss-fff}.json");
+        var arguments = new List<string>
+        {
+            "--convert", recording, "--output", Path.Combine(Folder, name),
+            "--copies", copies.ToString(), "--nvidia", UseNvidia.ToString(), "--status", status,
+        };
+        if (tape?.Minutes is { } minutes)
+        {
+            arguments.AddRange(["--movie-minutes", minutes.ToString(System.Globalization.CultureInfo.InvariantCulture)]);
+        }
+
+        if (tape?.Id is { } id)
+        {
+            arguments.AddRange(["--tape-id", id.ToString(System.Globalization.CultureInfo.InvariantCulture)]);
+        }
+
+        File.WriteAllLines(status + ".args", arguments);
+        Launch(new JobItem(status) { Title = name.Split(" {")[0] }, arguments);
+    }
+
+    /// <summary>Makes files from a recording that is already finished.</summary>
+    public void Convert(string recording)
+    {
+        string name = Path.GetFileNameWithoutExtension(recording);
+        Tape? tape = _library.FindFor(name);
+        Start(recording, FreeName(tape?.PlexName ?? name), tape);
+    }
+
+    /// <summary>Returns a name that no recording, master or copy has yet.</summary>
+    public string FreeName(string name)
+    {
+        string free = name;
+        for (int take = 2; File.Exists(RecordingPath(free)) || File.Exists(Path.Combine(Folder, ConversionRequest.MastersFolder, free + ".mkv"))
+            || Directory.Exists(Path.Combine(Folder, ConversionRequest.PlexFolder, free)); take++)
+        {
+            free = $"{name} - take {take}";
+        }
+
+        return free;
+    }
+
+    /// <summary>Returns where a new recording goes.</summary>
+    public string RecordingPath(string name) => Path.Combine(Folder, "Recordings", name + ".mkv");
+
+    [RelayCommand]
+    private static void Stop(JobItem job) => File.WriteAllText(job.Path + ".stop", string.Empty);
+
+    [RelayCommand]
+    private void Retry(JobItem job)
+    {
+        string[] arguments = File.ReadAllLines(job.Path + ".args");
+        Clear(job);
+        File.WriteAllLines(job.Path + ".args", arguments);
+        Launch(new JobItem(job.Path) { Title = job.Title }, arguments);
+    }
+
+    /// <summary>Takes a conversion off the list. The files it made stay.</summary>
+    [RelayCommand]
+    private void Clear(JobItem job)
+    {
+        foreach (string end in new[] { string.Empty, ".args", ".seen", ".stop" })
+        {
+            File.Delete(job.Path + end);
+        }
+
+        Jobs.Remove(job);
+        OnPropertyChanged(nameof(IsEmpty));
+    }
+
+    private void Launch(JobItem job, IEnumerable<string> arguments)
+    {
+        Problem = null;
+        Jobs.Insert(0, job);
+        OnPropertyChanged(nameof(IsEmpty));
+        try
+        {
+            RecorderLauncher.Start(arguments).Dispose();
+        }
+        catch (Exception problem) when (problem is Win32Exception or InvalidOperationException)
+        {
+            Jobs.Remove(job);
+            Problem = $"The converter could not be started. {problem.Message}";
+        }
+    }
+
+    private void Change(AppSettings settings)
+    {
+        if (!settings.WholeTape && !settings.MovieOnly)
+        {
+            settings = settings with { WholeTape = !_settings.WholeTape, MovieOnly = !_settings.MovieOnly }; // One is always on.
+        }
+
+        _settings = settings;
+        try
+        {
+            settings.Save(_settingsPath);
+        }
+        catch (Exception problem) when (problem is IOException or UnauthorizedAccessException)
+        {
+            Problem = $"Your choice could not be saved. {problem.Message}";
+        }
+
+        OnPropertyChanged(string.Empty);
+    }
+}

@@ -1,0 +1,136 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="using:Tapewright.App.Conversions"
+             x:Class="Tapewright.App.Conversions.ConversionsView"
+             x:DataType="v:ConversionsViewModel">
+  <UserControl.Styles>
+    <Style Selector="ProgressBar">
+      <Setter Property="Foreground" Value="{StaticResource Brand}" />
+      <Setter Property="Background" Value="#22252A" />
+      <Setter Property="Height" Value="4" />
+      <Setter Property="MinHeight" Value="4" />
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="CornerRadius" Value="2" />
+    </Style>
+    <Style Selector="ProgressBar.done">
+      <Setter Property="Foreground" Value="{StaticResource Good}" />
+    </Style>
+    <Style Selector="ProgressBar.failed">
+      <Setter Property="Foreground" Value="{StaticResource Warn}" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid ColumnDefinitions="*,328" ColumnSpacing="40" Margin="24,12,32,24">
+    <Grid RowDefinitions="Auto,*">
+      <StackPanel Spacing="4" Margin="0,0,0,20">
+        <TextBlock Text="Conversions" FontSize="24" FontWeight="SemiBold" />
+        <TextBlock Classes="soft" Text="Each recording becomes a lossless master and a copy to watch. They keep going if you close this window." TextWrapping="Wrap" />
+      </StackPanel>
+
+      <TextBlock Grid.Row="1" Classes="soft" IsVisible="{Binding IsEmpty}" VerticalAlignment="Center" HorizontalAlignment="Center"
+                 Text="Nothing yet. Record a tape, or convert a recording you already have." />
+
+      <ScrollViewer Grid.Row="1">
+        <ItemsControl ItemsSource="{Binding Jobs}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Spacing="32" Margin="0,0,16,0" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="v:JobItem">
+              <StackPanel Spacing="16">
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel Spacing="3">
+                    <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <TextBlock Classes="soft" Classes.attention="{Binding HasProblem}" Text="{Binding Summary}" TextWrapping="Wrap" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
+                    <Button Content="Show in folder" IsVisible="{Binding HasFiles}" Click="OnShowFolder" />
+                    <Button Content="Try again" IsVisible="{Binding CanRetry}"
+                            Command="{Binding $parent[v:ConversionsView].((v:ConversionsViewModel)DataContext).RetryCommand}" CommandParameter="{Binding}" />
+                    <Button Content="Stop" IsVisible="{Binding IsWorking}" ToolTip.Tip="Stops making files. The recording is kept."
+                            Command="{Binding $parent[v:ConversionsView].((v:ConversionsViewModel)DataContext).StopCommand}" CommandParameter="{Binding}" />
+                    <Button Content="Clear" IsVisible="{Binding CanClear}" ToolTip.Tip="Takes this off the list. The files stay."
+                            Command="{Binding $parent[v:ConversionsView].((v:ConversionsViewModel)DataContext).ClearCommand}" CommandParameter="{Binding}" />
+                  </StackPanel>
+                </Grid>
+
+                <ItemsControl ItemsSource="{Binding Steps}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <StackPanel Spacing="14" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="v:StepItem">
+                      <StackPanel Spacing="7">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="24">
+                          <TextBlock Classes.soft="{Binding IsWaiting}" Text="{Binding Name}" />
+                          <TextBlock Grid.Column="1" Classes="soft" Classes.good="{Binding IsDone}" Classes.attention="{Binding IsFailed}"
+                                     Text="{Binding Summary}" FontFeatures="tnum" TextAlignment="Right" TextTrimming="CharacterEllipsis"
+                                     ToolTip.Tip="{Binding Summary}" />
+                        </Grid>
+                        <ProgressBar Value="{Binding Percent}" Classes.done="{Binding IsDone}" Classes.failed="{Binding IsFailed}"
+                                     AutomationProperties.Name="{Binding Name}" />
+                        <TextBlock Classes="soft" Text="{Binding Details}" FontSize="12" FontFeatures="tnum"
+                                   IsVisible="{Binding $parent[v:ConversionsView].((v:ConversionsViewModel)DataContext).ShowDetails}" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <ItemsControl ItemsSource="{Binding Files}" IsVisible="{Binding HasFiles}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                      <TextBlock Classes="good" Text="{Binding StringFormat='✓ {0}'}" TextWrapping="Wrap" Margin="0,2" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <SelectableTextBlock Text="{Binding Log}" FontFamily="Cascadia Mono, Consolas, monospace" FontSize="12" LineHeight="18"
+                                     Foreground="{StaticResource TextSoft}" TextWrapping="Wrap"
+                                     IsVisible="{Binding $parent[v:ConversionsView].((v:ConversionsViewModel)DataContext).ShowDetails}" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </Grid>
+
+    <StackPanel Grid.Column="1" Spacing="14" Margin="0,4,0,0">
+      <TextBlock Text="For each tape, make" FontWeight="SemiBold" />
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Classes="soft" Text="Copy with the previews" VerticalAlignment="Center" />
+        <ToggleSwitch Grid.Column="1" IsChecked="{Binding WholeTape}" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6"
+                      AutomationProperties.Name="Copy with the previews" />
+      </Grid>
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Classes="soft" Text="Copy of only the movie" VerticalAlignment="Center" />
+        <ToggleSwitch Grid.Column="1" IsChecked="{Binding MovieOnly}" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6"
+                      AutomationProperties.Name="Copy of only the movie" />
+      </Grid>
+      <TextBlock Classes="soft" FontSize="13" LineHeight="19" TextWrapping="Wrap"
+                 Text="Blank ends are always left out. The movie is found from its running time in your library. The lossless master always keeps everything." />
+
+      <TextBlock Text="How" FontWeight="SemiBold" Margin="0,14,0,0" />
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Classes="soft" Text="Use an NVIDIA card" VerticalAlignment="Center" />
+        <ToggleSwitch Grid.Column="1" IsChecked="{Binding UseNvidia}" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6"
+                      AutomationProperties.Name="Use an NVIDIA card" ToolTip.Tip="Several times faster for recordings you already have. Not needed while a tape is recording." />
+      </Grid>
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Classes="soft" Text="Show technical details" VerticalAlignment="Center" />
+        <ToggleSwitch Grid.Column="1" IsChecked="{Binding ShowDetails}" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6"
+                      AutomationProperties.Name="Show technical details" />
+      </Grid>
+
+      <TextBlock Text="Save to" FontWeight="SemiBold" Margin="0,14,0,0" />
+      <TextBlock Classes="soft" Text="{Binding Folder}" TextWrapping="Wrap" />
+      <Button Content="Change folder…" Click="OnChooseFolder" />
+
+      <Button Classes="primary" Content="Convert a recording…" Click="OnConvert" Margin="0,18,0,0" />
+      <TextBlock Classes="attention" Text="{Binding Problem}" TextWrapping="Wrap" FontSize="13" />
+    </StackPanel>
+  </Grid>
+</UserControl>

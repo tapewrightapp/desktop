@@ -1,0 +1,106 @@
+namespace Tapewright.Core.Conversion;
+
+/// <summary>What is on a tape, worked out from its pictures alone.</summary>
+/// <param name="Start">Where the first real picture is.</param>
+/// <param name="End">Where the last one ends.</param>
+/// <param name="Movie">Where the movie probably starts, if previews come before it.</param>
+public sealed record TapeContents(TimeSpan Start, TimeSpan End, TimeSpan? Movie)
+{
+    // The VCR's "play" symbol covers less than this, so it does not count as the start of the tape.
+    private const double EnoughForStart = 0.05;
+
+    // The last credits can be a single line of text.
+    private const double EnoughForEnd = 0.005;
+
+    // Noise as the tape runs out lasts about a second.
+    private const double ShortestPicture = 1.5;
+
+    private const double ShortestGap = 0.4;
+
+    /// <summary>Finds the blank ends of a tape, and the gap before the movie if its length is known.</summary>
+    /// <returns>Null if there is no picture at all.</returns>
+    public static TapeContents? Find(Fingerprints tape, int? movieMinutes = null)
+    {
+        ArgumentNullException.ThrowIfNull(tape);
+
+        double[] detail = new double[tape.Count];
+        for (int i = 0; i < detail.Length; i++)
+        {
+            detail[i] = tape.Detail(i);
+        }
+
+        List<(double From, double To)> bold = Runs(tape.Times, i => detail[i] >= EnoughForStart);
+        List<(double From, double To)> any = Runs(tape.Times, i => detail[i] >= EnoughForEnd);
+        if (bold.Count == 0)
+        {
+            return null;
+        }
+
+        double start = Math.Max(tape.Times[0], bold[0].From - 0.5);
+        double end = Math.Min(tape.Times[^1], any[^1].To + 1);
+        return new TapeContents(
+            TimeSpan.FromSeconds(start),
+            TimeSpan.FromSeconds(end),
+            movieMinutes is { } minutes ? MovieStart(tape.Times, detail, start, end, minutes * 60) : null);
+    }
+
+    // Joins moments that are less than a quarter of a second apart, then drops those too short to matter.
+    private static List<(double From, double To)> Runs(double[] times, Func<int, bool> wanted)
+    {
+        var runs = new List<(double From, double To)>();
+        for (int i = 0; i < times.Length; i++)
+        {
+            if (!wanted(i))
+            {
+                continue;
+            }
+
+            if (runs.Count > 0 && times[i] - runs[^1].To < 0.25)
+            {
+                runs[^1] = (runs[^1].From, times[i]);
+            }
+            else
+            {
+                runs.Add((times[i], times[i]));
+            }
+        }
+
+        return [.. runs.Where(r => r.To - r.From >= ShortestPicture)];
+    }
+
+    // Counts back from the end by the film's length, then looks for the blank gap that fits best. Logos
+    // make a movie start a little earlier than that, but hardly ever later.
+    private static TimeSpan? MovieStart(double[] times, double[] detail, double start, double end, double length)
+    {
+        double expected = end - length;
+        if (expected - start < 20)
+        {
+            return null; // The movie is the whole tape.
+        }
+
+        (double Score, double At)? best = null;
+        double from = double.NaN;
+        for (int i = 0; i < times.Length; i++)
+        {
+            if (detail[i] < EnoughForEnd)
+            {
+                from = double.IsNaN(from) ? times[i] : from;
+                continue;
+            }
+
+            double gap = times[i] - from, late = times[i] - expected;
+            if (gap >= ShortestGap && times[i] > start + 5 && late is > -180 and < 30)
+            {
+                double score = Math.Min(gap, 5) - (late > 0 ? late / 5 : -late / 20);
+                if (best is null || score > best.Value.Score)
+                {
+                    best = (score, times[i] - Math.Min(0.5, gap / 2));
+                }
+            }
+
+            from = double.NaN;
+        }
+
+        return best is { } found ? TimeSpan.FromSeconds(found.At) : null;
+    }
+}

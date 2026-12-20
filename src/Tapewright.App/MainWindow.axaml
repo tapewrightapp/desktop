@@ -3,6 +3,7 @@
         xmlns:app="using:Tapewright.App"
         xmlns:c="using:Tapewright.App.Controls"
         xmlns:l="using:Tapewright.App.Library"
+        xmlns:v="using:Tapewright.App.Conversions"
         x:Class="Tapewright.App.MainWindow"
         x:DataType="app:RecordingViewModel"
         Title="Tapewright"
@@ -38,10 +39,13 @@
       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
         <RadioButton x:Name="RecordTab" Classes="nav" GroupName="nav" Content="Record" IsChecked="True" />
         <RadioButton x:Name="LibraryTab" Classes="nav" GroupName="nav" Content="Library" />
+        <RadioButton x:Name="ConversionsTab" Classes="nav" GroupName="nav" Content="Conversions" />
       </StackPanel>
     </Grid>
 
     <l:LibraryView x:Name="Library" Grid.Row="1" IsVisible="{Binding #LibraryTab.IsChecked}" />
+
+    <v:ConversionsView x:Name="Conversions" Grid.Row="1" IsVisible="{Binding #ConversionsTab.IsChecked}" />
 
     <Grid Grid.Row="1" RowDefinitions="*,Auto" IsVisible="{Binding #RecordTab.IsChecked}">
       <Grid ColumnDefinitions="*,328" ColumnSpacing="32" Margin="24,4,32,22">
@@ -49,8 +53,16 @@
 
         <Grid Grid.Column="1" RowDefinitions="Auto,Auto,*,Auto">
           <StackPanel Spacing="4">
-            <TextBlock Text="Simulated tape" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap" />
-            <TextBlock Classes="soft" Text="A test pattern with planted faults" />
+            <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Choice}" IsEnabled="{Binding CanChoose}"
+                      HorizontalAlignment="Stretch" FontSize="18" FontWeight="SemiBold" MinHeight="46"
+                      AutomationProperties.Name="Tape to record">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="app:TapeChoice">
+                  <TextBlock Text="{Binding Text}" FontSize="17" TextTrimming="CharacterEllipsis" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+            <TextBlock Classes="soft" Text="{Binding Subtitle}" Margin="0,4,0,0" />
           </StackPanel>
 
           <StackPanel Grid.Row="1" Margin="0,22,0,0">

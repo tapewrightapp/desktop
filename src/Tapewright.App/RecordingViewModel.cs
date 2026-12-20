@@ -2,13 +2,19 @@ using System.ComponentModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Tapewright.App.Conversions;
+using Tapewright.App.Library;
 using Tapewright.App.Live;
 using Tapewright.Core;
+using Tapewright.Library;
 
 namespace Tapewright.App;
 
+/// <summary>Something to record: a tape from the library, one that is not in it, or the built-in test.</summary>
+public sealed record TapeChoice(Tape? Tape, string Text, bool IsSimulation = false);
+
 /// <summary>What the Record screen shows, taken from a recorder running separately.</summary>
-public sealed partial class RecordingViewModel(string liveName) : ObservableObject
+public sealed partial class RecordingViewModel(string liveName, LibraryViewModel library, ConversionsViewModel conversions) : ObservableObject
 {
     // Measured on real tapes, for estimating how much more will fit.
     private const double BytesPerHour = 25.8e9;
@@ -21,6 +27,7 @@ public sealed partial class RecordingViewModel(string liveName) : ObservableObje
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ButtonText), nameof(Status), nameof(Hint))]
+    [NotifyPropertyChangedFor(nameof(CanChoose))]
     public partial bool IsRecording { get; set; }
 
     [ObservableProperty]
@@ -31,6 +38,27 @@ public sealed partial class RecordingViewModel(string liveName) : ObservableObje
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Hint))]
     public partial string? Message { get; set; }
+
+    /// <summary>Gets the tapes to choose from.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<TapeChoice> Choices { get; set; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Hint), nameof(Subtitle))]
+    [NotifyCanExecuteChangedFor(nameof(ToggleCommand))]
+    public partial TapeChoice? Choice { get; set; }
+
+    public bool CanChoose => !IsRecording;
+
+    public string Subtitle => Choice switch
+    {
+        null => "Add your tape in the Library to name the files",
+        { IsSimulation: true } => "A test pattern with planted faults",
+        { Tape: null } => "Named by date and time",
+        { Tape: { Recorded: not null } } => "Already recorded. This makes another take.",
+        { Tape: { Minutes: { } minutes } } => $"About {minutes} minutes",
+        _ => "Not recorded yet",
+    };
 
     /// <summary>Gets or sets a value indicating whether the tape's sound also plays.</summary>
     [ObservableProperty]
@@ -66,8 +94,9 @@ public sealed partial class RecordingViewModel(string liveName) : ObservableObje
     public string ButtonText => IsBusy ? "One moment…" : IsRecording ? "Stop recording" : "Start recording";
 
     public string Hint => Message ?? (IsRecording
-        ? "You can walk away. Recording stops by itself when the tape ends."
-        : "Records a simulated tape for now, then deletes it.");
+        ? "You can walk away. Recording stops by itself when the tape ends, and your files will be ready soon after."
+        : Choice?.IsSimulation == true ? "Records a simulated tape, then deletes it."
+        : "Rewind the tape, press this, then press Play on the VCR.");
 
     internal LiveClient Client { get; } = new(liveName);
 
@@ -91,6 +120,27 @@ public sealed partial class RecordingViewModel(string liveName) : ObservableObje
         _readings.Update(status, loudest, darkest, brightest, skipped);
     }
 
+    /// <summary>Lists the tapes again, keeping the choice. Tapes still to record come first.</summary>
+    internal void RefreshChoices()
+    {
+        if (IsRecording)
+        {
+            return;
+        }
+
+        long? chosen = Choice?.Tape?.Id;
+        bool simulation = Choice?.IsSimulation == true, first = Choices.Count == 0;
+        Choices =
+        [
+            .. library.Recordable.OrderBy(t => t.Recorded is not null).Select(t => new TapeChoice(t, t.Year is { } year ? $"{t.Title} ({year})" : t.Title)),
+            new(null, "A tape not in the library"),
+            new(null, "Simulated tape", true),
+        ];
+        Choice = Choices.FirstOrDefault(c => chosen is not null && c.Tape?.Id == chosen)
+            ?? Choices.FirstOrDefault(c => c.Tape is null && !first && chosen is null && c.IsSimulation == simulation)
+            ?? Choices[0];
+    }
+
     [RelayCommand]
     private void ToggleDiagnostics() => IsDiagnostics = !IsDiagnostics;
 
@@ -110,8 +160,34 @@ public sealed partial class RecordingViewModel(string liveName) : ObservableObje
 
             _readings.Clear();
             Message = null;
-            RecorderLauncher.StartSimulation(
-                liveName, 600, TapeFaults.MissingFrames | TapeFaults.RepeatedFrames | TapeFaults.SoundGap);
+            if (Choice?.IsSimulation == true)
+            {
+                RecorderLauncher.StartSimulation(
+                    liveName, 600, TapeFaults.MissingFrames | TapeFaults.RepeatedFrames | TapeFaults.SoundGap);
+            }
+            else
+            {
+                string name = conversions.FreeName(Choice?.Tape?.PlexName ?? $"Tape {DateTime.Now:yyyy-MM-dd HH.mm}");
+                string recording = conversions.RecordingPath(name);
+                Directory.CreateDirectory(Path.GetDirectoryName(recording)!);
+                using System.Diagnostics.Process recorder = RecorderLauncher.StartRecording(liveName, recording);
+                for (int i = 0; i < 40 && !File.Exists(recording) && !recorder.HasExited; i++)
+                {
+                    await Task.Delay(250);
+                }
+
+                if (!File.Exists(recording))
+                {
+                    IsBusy = false;
+                    Message = recorder.HasExited && recorder.ExitCode == 3
+                        ? "Another recording is already using the capture card."
+                        : "Nothing arrived from the capture card. Check that it is plugged in and that no other program is using it.";
+                    return;
+                }
+
+                conversions.Start(recording, name, Choice?.Tape);
+            }
+
             await Task.Delay(TimeSpan.FromSeconds(15));
             if (IsBusy && !IsRecording)
             {
@@ -119,7 +195,7 @@ public sealed partial class RecordingViewModel(string liveName) : ObservableObje
                 Message = "The recorder did not start. FFmpeg may be missing.";
             }
         }
-        catch (Exception problem) when (problem is Win32Exception or IOException or TimeoutException or InvalidOperationException)
+        catch (Exception problem) when (problem is Win32Exception or IOException or UnauthorizedAccessException or TimeoutException or InvalidOperationException)
         {
             IsBusy = false;
             Message = problem.Message;

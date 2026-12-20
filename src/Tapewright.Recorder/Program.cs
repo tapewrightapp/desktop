@@ -2,13 +2,17 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using Tapewright.Core;
+using Tapewright.Core.Conversion;
 using Tapewright.Recorder;
 
 const long StopBelowFreeBytes = 5L << 30;
 
-string? output = null, ffmpeg = "ffmpeg", liveName = null, recording = null, master = null;
-TimeSpan? length = null, from = null, to = null, movie = null;
-bool useNvidia = false;
+string? output = null, ffmpeg = "ffmpeg", liveName = null, recording = null, status = null;
+TimeSpan? movieStart = null;
+int? movieMinutes = null;
+long? tapeId = null;
+var copies = ViewingCopies.WholeTape;
+bool useNvidia = true;
 var faults = TapeFaults.None;
 int flatSeconds = 180, maxMinutes = 300, simulateSeconds = 0;
 
@@ -30,38 +34,34 @@ try
                     : throw new FormatException($"Unknown fault in {value}");
                 break;
             case "--live": liveName = value; break;
-            case "--master-of": recording = Path.GetFullPath(value); break;
-            case "--plex-of": master = Path.GetFullPath(value); break;
-            case "--from": from = TimeSpan.Parse(value, CultureInfo.InvariantCulture); break;
-            case "--to": to = TimeSpan.Parse(value, CultureInfo.InvariantCulture); break;
-            case "--movie-from": movie = TimeSpan.Parse(value, CultureInfo.InvariantCulture); break;
+            case "--convert": recording = Path.GetFullPath(value); break;
+            case "--copies": copies = Enum.Parse<ViewingCopies>(value, ignoreCase: true); break;
+            case "--movie-minutes": movieMinutes = int.Parse(value, CultureInfo.InvariantCulture); break;
+            case "--movie-from": movieStart = TimeSpan.Parse(value, CultureInfo.InvariantCulture); break;
             case "--nvidia": useNvidia = bool.Parse(value); break;
-            case "--length": length = TimeSpan.Parse(value, CultureInfo.InvariantCulture); break;
+            case "--tape-id": tapeId = long.Parse(value, CultureInfo.InvariantCulture); break;
+            case "--status": status = Path.GetFullPath(value); break;
             default: throw new FormatException($"Unknown option {args[i]}");
         }
     }
 
     _ = output ?? throw new FormatException("--output is required");
-    if (master is not null && !(from < to && (movie is null || (from < movie && movie < to))))
-    {
-        throw new FormatException("--plex-of needs --from and a later --to, with --movie-from between them if used");
-    }
 }
-catch (FormatException problem)
+catch (Exception problem) when (problem is FormatException or ArgumentException)
 {
     Console.Error.WriteLine(problem.Message);
     Console.Error.WriteLine(
         "Usage: tapewright-recorder --output tape.mkv [--ffmpeg path] [--stop-after-blank-seconds 180] " +
         "[--max-minutes 300] [--live name] [--simulate-seconds 10] " +
         "[--simulate-faults MissingFrames,RepeatedFrames,SoundGap,SoundDrift]\n" +
-        "   or: tapewright-recorder --master-of tape.mkv --output master.mkv [--length 01:30:00] [--ffmpeg path]\n" +
-        "   or: tapewright-recorder --plex-of master.mkv --output movie.mp4 --from 00:10:00 --to 01:40:00 [--movie-from 00:11:00] [--nvidia true] [--ffmpeg path]");
+        "   or: tapewright-recorder --convert tape.mkv --output \"folder/The Movie (1994)\" [--copies WholeTape,MovieOnly] " +
+        "[--movie-minutes 88] [--movie-from 00:11:00] [--nvidia false] [--status file.json] [--ffmpeg path]");
     return 2;
 }
 
-if (recording is not null || master is not null)
+if (recording is not null)
 {
-    return await ConvertAsync();
+    return await ConvertAsync(recording);
 }
 
 string timingLog = Path.ChangeExtension(output, ".frames.txt");
@@ -72,8 +72,8 @@ if (File.Exists(output) || File.Exists(timingLog))
 }
 
 // Two recorders sharing the card would spoil both recordings.
-using var card = new Mutex(false, @"Local\Tapewright.CaptureCard");
-if (simulateSeconds == 0 && !TakeCard(card))
+using IDisposable? card = simulateSeconds > 0 ? null : CaptureCard.Take();
+if (simulateSeconds == 0 && card is null)
 {
     Console.Error.WriteLine("Another Tapewright recording is using the capture card.");
     return 3;
@@ -230,48 +230,34 @@ foreach (SoundGap gap in report.SoundGaps)
 
 return recorder.ExitCode == 0 && report.Frames > 0 ? 0 : 1;
 
-static bool TakeCard(Mutex card)
+async Task<int> ConvertAsync(string tape)
 {
-    try
+    using var cancel = new CancellationTokenSource();
+    Console.CancelKeyPress += (_, e) =>
     {
-        return card.WaitOne(0);
-    }
-    catch (AbandonedMutexException)
-    {
-        return true; // The last recorder crashed, so the card is free.
-    }
-}
-
-async Task<int> ConvertAsync()
-{
-    var shown = Stopwatch.StartNew();
-    var total = Stopwatch.StartNew();
+        e.Cancel = true;
+        cancel.Cancel();
+    };
     try
     {
         using var awake = new SleepBlocker();
-        var maker = new MasterMaker(ffmpeg);
-        if (master is not null)
-        {
-            await maker.MakePlexCopyAsync(master, output, from!.Value, to!.Value, movie, useNvidia, Show);
-            Console.WriteLine($"Plex copy made in {total.Elapsed:hh\\:mm\\:ss}");
-            return 0;
-        }
-
-        Master made = await maker.MakeAsync(recording!, output, length, Show);
-        Console.WriteLine($"Master matches the recording exactly: {made.Frames} frames, {made.Bytes / 1e9:0.0} GB, made in {total.Elapsed:hh\\:mm\\:ss}");
+        var converter = new TapeConverter(ffmpeg, line => Console.WriteLine($"{DateTime.Now:HH:mm:ss}  {line}"));
+        await converter.ConvertAsync(
+            new ConversionRequest(tape, Path.GetDirectoryName(output)!, Path.GetFileName(output))
+            {
+                Copies = copies,
+                MovieMinutes = movieMinutes,
+                MovieStart = movieStart,
+                UseNvidia = useNvidia,
+                TapeId = tapeId,
+                StatusFile = status,
+            },
+            cancel.Token);
         return 0;
     }
-    catch (Exception problem) when (problem is IOException or InvalidDataException or Win32Exception)
+    catch (Exception problem) when (problem is IOException or InvalidDataException or Win32Exception or OperationCanceledException)
     {
         Console.Error.WriteLine(problem.Message);
         return 1;
-    }
-    void Show(string step, TimeSpan done)
-    {
-        if (shown.Elapsed.TotalSeconds >= 30)
-        {
-            shown.Restart();
-            Console.WriteLine($"{step}: {done:hh\\:mm\\:ss}");
-        }
     }
 }
