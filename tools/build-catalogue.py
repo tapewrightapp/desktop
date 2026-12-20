@@ -65,22 +65,36 @@ def spans(kind):
 def films_of(item, date, first, last, user_agent, answers):
     """Asks for the years before last. If that is too much for Wikidata, it asks for half of them at a time."""
     single = last - first <= 1
-    try:
-        return rows(QUERY % (item, date, first, last), user_agent, answers, 6 if single else 2)
-    except FAILURES:
-        if single:
-            raise
-        middle = (first + last) // 2
-        print(f"Splitting {first}-{last - 1}", flush=True)
-        return [row for part in ((first, middle), (middle, last)) for row in films_of(item, date, *part, user_agent, answers)]
+    middle = (first + last) // 2
+    whole = QUERY % (item, date, first, last)
+    # An earlier build that was cut short has split these years already.
+    if single or is_recent(whole, answers) or not is_recent(QUERY % (item, date, first, middle), answers):
+        try:
+            return rows(whole, user_agent, answers, 6 if single else 2)
+        except FAILURES:
+            if single:
+                raise
+    print(f"Splitting {first}-{last - 1}", flush=True)
+    return [row for part in ((first, middle), (middle, last)) for row in films_of(item, date, *part, user_agent, answers)]
+
+
+def kept_at(query, answers):
+    return answers / f"{hashlib.sha256(query.encode()).hexdigest()[:16]}.csv"
+
+
+def is_recent(query, answers):
+    if not answers:
+        return False
+    kept = kept_at(query, answers)
+    return kept.exists() and time.time() - kept.stat().st_mtime < RECENT
 
 
 def rows(query, user_agent, answers, attempts):
     if not answers:
         return read(ask(query, user_agent, attempts))
     answers.mkdir(parents=True, exist_ok=True)
-    kept = answers / f"{hashlib.sha256(query.encode()).hexdigest()[:16]}.csv"
-    if kept.exists() and time.time() - kept.stat().st_mtime < RECENT:
+    kept = kept_at(query, answers)
+    if is_recent(query, answers):
         return read(kept.read_text("utf-8"))
     try:
         text = ask(query, user_agent, attempts)
