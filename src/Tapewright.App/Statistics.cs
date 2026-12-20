@@ -67,7 +67,7 @@ public sealed partial class Statistics : IDisposable
 
     private string CrashFile => Path.Combine(_folder, "crash.txt");
 
-    private bool IsOn => IsAvailable && _settings.Current is { SendStatistics: true, JustRecord: false, InstallId: not null };
+    private bool IsOn => IsAvailable && _settings.Current is { SendStatistics: true, InstallId: not null };
 
     /// <summary>Returns whether the switch starts on. EU law wants a choice made by the user first, so there it starts off.</summary>
     /// <param name="country">A two-letter country code.</param>

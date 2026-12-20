@@ -36,8 +36,8 @@ public sealed record AppSettings
     /// <summary>Gets where checked copies of the masters go, or null for nowhere.</summary>
     public string? BackupFolder { get; set; }
 
-    /// <summary>Gets a value indicating whether to only record, with every extra off. The choices below are kept.</summary>
-    public bool JustRecord { get; set; }
+    /// <summary>Gets a value indicating whether to make anything from a recording. What to make is chosen below, and kept while this is off.</summary>
+    public bool MakeFiles { get; set; } = true;
 
     /// <summary>Gets a value indicating whether recording stops by itself when the tape ends.</summary>
     public bool StopAtEnd { get; set; } = true;
@@ -103,7 +103,7 @@ public sealed record AppSettings
 
     /// <summary>Gets a value indicating whether a recording is followed by a conversion.</summary>
     [JsonIgnore]
-    public bool MakesFiles => !JustRecord && (Master || WholeTape || MovieOnly);
+    public bool MakesFiles => MakeFiles && (Master || WholeTape || MovieOnly);
 
     /// <summary>Gets the extras that are on.</summary>
     [JsonIgnore]

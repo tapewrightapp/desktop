@@ -11,19 +11,7 @@
         <TextBlock Classes="attention" Text="{Binding Problem}" TextWrapping="Wrap" />
       </StackPanel>
 
-      <Border Background="#16181B" CornerRadius="12" Padding="20,16">
-        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
-          <StackPanel Spacing="4">
-            <TextBlock Text="Record only" FontSize="16" FontWeight="SemiBold" />
-            <TextBlock Classes="soft" TextWrapping="Wrap" LineHeight="20"
-                       Text="Turns every extra below off at once. You get one lossless file, and recording goes on until you press Stop. Your choices come back when you turn this off." />
-          </StackPanel>
-          <ToggleSwitch Grid.Column="1" IsChecked="{Binding JustRecord}" OnContent="" OffContent="" MinWidth="0" Margin="0,0,-12,0"
-                        VerticalAlignment="Center" AutomationProperties.Name="Record only" />
-        </Grid>
-      </Border>
-
-      <Grid ColumnDefinitions="*,*" ColumnSpacing="56" IsEnabled="{Binding HasExtras}">
+      <Grid ColumnDefinitions="*,*" ColumnSpacing="56">
        <StackPanel Spacing="28">
         <StackPanel Spacing="12">
         <TextBlock Text="While recording" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,2" />
@@ -43,7 +31,14 @@
         </Grid>
         </StackPanel>
         <StackPanel Spacing="12">
-        <TextBlock Text="For each tape, make" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,2" />
+        <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,2">
+          <StackPanel Spacing="2" VerticalAlignment="Center">
+            <TextBlock Text="Make master and copies" FontSize="16" FontWeight="SemiBold" />
+            <TextBlock Classes="soft" Text="Off keeps only the recording. Your choices below come back when you turn this on again." FontSize="12" LineHeight="17" TextWrapping="Wrap" />
+          </StackPanel>
+          <ToggleSwitch Grid.Column="1" IsChecked="{Binding MakeFiles}" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6" VerticalAlignment="Center" AutomationProperties.Name="Make master and copies" />
+        </Grid>
+        <StackPanel Spacing="12" IsEnabled="{Binding MakeFiles}">
         <Grid ColumnDefinitions="*,Auto">
           <StackPanel Spacing="2" VerticalAlignment="Center">
             <TextBlock Text="Lossless master" TextWrapping="Wrap" />
@@ -79,6 +74,7 @@
           </StackPanel>
           <ToggleSwitch Grid.Column="1" IsChecked="{Binding FillWidescreen}" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6" VerticalAlignment="Center" AutomationProperties.Name="Fill 16:9 screens" />
         </Grid>
+        </StackPanel>
         </StackPanel>
         <StackPanel Spacing="12">
         <TextBlock Text="Library" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,2" />

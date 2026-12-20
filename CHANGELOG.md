@@ -24,7 +24,9 @@ Based on [Keep a Changelog](https://keepachangelog.com), using [Semantic Version
 - One switch turns the sound off, for watching and for recording, and the app remembers it. It is the speaker button beside
   the volume, or the M key, and the volume is kept. "Listen while recording" is gone. It did nothing until a recording
   started, and the recording could then turn the sound on by itself.
-- "Just record" is now "Record only", and sits above the record button.
+- "Just record" is now "Make master and copies", is on at first, and sits above the record button, where it says what happens.
+  Turning it off no longer also turns off the stop at the end of the tape, the online lookups or the statistics. Each has
+  its own switch in Settings.
 - Icons on the buttons under the video, the record button, and the buttons that play a copy or show it in its folder.
 - FFmpeg is found by itself. Every copy on the computer is checked, and the one with the most codecs, then the newest, is
   used. A download is only offered if none of them works. Settings shows which one is in use.

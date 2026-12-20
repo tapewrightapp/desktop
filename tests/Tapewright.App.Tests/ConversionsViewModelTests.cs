@@ -92,14 +92,14 @@ public sealed class ConversionsViewModelTests : IDisposable
     }
 
     [Fact]
-    public void One_switch_turns_every_extra_off_and_remembers_the_choices()
+    public void One_switch_leaves_only_the_recording_and_remembers_the_choices()
     {
         Assert.Equal((true, Extras.All), (_settings.Current.MakesFiles, _settings.Current.Extras)); // Everything starts on.
         _settings.CleanUp = false;
-        _settings.JustRecord = true;
-        Assert.False(_settings.Current.MakesFiles);
+        _settings.MakeFiles = false;
+        Assert.Equal((false, true, "Keeps only the recording."), (_settings.Current.MakesFiles, _settings.StopAtEnd, _settings.FilesText));
 
-        var later = new SettingsViewModel(SettingsPath) { JustRecord = false };
+        var later = new SettingsViewModel(SettingsPath) { MakeFiles = true };
         Assert.Equal((true, Extras.All & ~Extras.CleanUp), (later.Current.MakesFiles, later.Current.Extras));
         later.ResetCommand.Execute(null);
         Assert.Equal(new AppSettings { Folder = _settings.Folder }, later.Current);

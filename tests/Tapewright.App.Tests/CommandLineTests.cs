@@ -80,9 +80,9 @@ public sealed class CommandLineTests : IDisposable
     {
         string file = Path.Combine(_home, "settings.json");
         var settings = new SettingsViewModel(file) { Folder = "usual" };
-        settings.UseOnce(now => now with { Folder = "once", JustRecord = true });
+        settings.UseOnce(now => now with { Folder = "once", MakeFiles = false });
         Assert.Equal("once", settings.Folder);
-        Assert.Equal(("usual", false), (new SettingsViewModel(file).Folder, new SettingsViewModel(file).JustRecord));
+        Assert.Equal(("usual", true), (new SettingsViewModel(file).Folder, new SettingsViewModel(file).MakeFiles));
     }
 
     [Fact]

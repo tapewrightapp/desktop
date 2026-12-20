@@ -21,7 +21,7 @@ public sealed partial class RecordingViewModel(string liveName, LibraryViewModel
     /// <summary>Gets the user's choices.</summary>
     public SettingsViewModel Settings => conversions.Settings;
 
-    private bool StopsByItself => Settings.Current is { JustRecord: false, StopAtEnd: true };
+    private bool StopsByItself => Settings.Current.StopAtEnd;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Clock), nameof(HasProgress))]

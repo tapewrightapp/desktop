@@ -95,7 +95,7 @@
             <Button Content="Find the film, to name them after it" IsVisible="{Binding NeedsName}" Click="OnFindFilm" FontSize="13" Margin="0,4,0,0" />
           </StackPanel>
 
-          <StackPanel Grid.Row="1" Margin="0,22,0,0">
+          <StackPanel Grid.Row="1" Margin="0,14,0,0">
             <StackPanel Orientation="Horizontal" Spacing="9">
               <Ellipse Width="9" Height="9" Classes.live="{Binding IsRecording}" VerticalAlignment="Center">
                 <Ellipse.Styles>
@@ -120,7 +120,7 @@
                        FontFeatures="tnum" Margin="-4,-2,0,0" />
           </StackPanel>
 
-          <ScrollViewer x:Name="Readings" Grid.Row="2" Margin="0,12,-14,16">
+          <ScrollViewer x:Name="Readings" Grid.Row="2" Margin="0,8,-14,12">
             <Grid RowDefinitions="Auto,*" Margin="0,0,14,0" MinHeight="{Binding #Readings.Viewport.Height}">
               <StackPanel Spacing="9">
                 <Grid ColumnDefinitions="*,Auto" Background="Transparent" IsVisible="{Binding HasProgress}" ToolTip.Tip="Whether video is arriving from the VCR.">
@@ -163,11 +163,14 @@
                 </Grid>
               </Panel>
             </Panel>
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="9" IsVisible="{Binding CanChoose}" Background="Transparent" ToolTip.Tip="Makes one lossless file, until you press Stop. Off, it also makes the master and copies you chose in Settings.">
-              <PathIcon Data="{StaticResource TapeIcon}" Foreground="{StaticResource TextSoft}" />
-              <TextBlock Grid.Column="1" Classes="soft" Text="Record only" VerticalAlignment="Center" />
-              <ToggleSwitch Grid.Column="2" IsChecked="{Binding Settings.JustRecord}" OnContent="" OffContent=""
-                            AutomationProperties.Name="Record only" MinWidth="0" Margin="0,-6,-12,-6" />
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="11" IsVisible="{Binding CanChoose}">
+              <PathIcon Data="{StaticResource TapeIcon}" Foreground="{StaticResource TextSoft}" VerticalAlignment="Top" Margin="0,2,0,0" />
+              <StackPanel Grid.Column="1" Spacing="2">
+                <TextBlock Text="Make master and copies" />
+                <TextBlock Classes="soft" Text="{Binding Settings.FilesText}" FontSize="12" LineHeight="17" TextWrapping="Wrap" />
+              </StackPanel>
+              <ToggleSwitch Grid.Column="2" IsChecked="{Binding Settings.MakeFiles}" OnContent="" OffContent="" VerticalAlignment="Center"
+                            AutomationProperties.Name="Make master and copies" MinWidth="0" Margin="0,-6,-12,-6" />
             </Grid>
             <Button Classes="primary" Command="{Binding ToggleCommand}" AutomationProperties.Name="{Binding ButtonText}">
               <StackPanel Classes="label">

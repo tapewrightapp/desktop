@@ -60,16 +60,19 @@ public sealed partial class SettingsViewModel(string path) : ObservableObject
 
     public string BackupText => Current.BackupFolder ?? "Not set. Choose another disk or a network folder to keep a second copy of each new master.";
 
-    /// <summary>Gets or sets a value indicating whether every extra is off at once.</summary>
-    public bool JustRecord
+    /// <summary>Gets or sets a value indicating whether a master and copies are made from each recording.</summary>
+    public bool MakeFiles
     {
-        get => Current.JustRecord;
-        set => Change(Current with { JustRecord = value });
+        get => Current.MakeFiles;
+        set => Change(Current with { MakeFiles = value });
     }
 
-    public bool HasExtras => !Current.JustRecord;
+    /// <summary>Gets what happens after a recording, in words.</summary>
+    public string FilesText => !MakeFiles ? "Keeps only the recording."
+        : Current.MakesFiles ? "Ready soon after the tape ends."
+        : "Nothing to make is turned on in Settings.";
 
-    public bool HasCopies => HasExtras && (Current.WholeTape || Current.MovieOnly);
+    public bool HasCopies => MakeFiles && (Current.WholeTape || Current.MovieOnly);
 
     public bool CanFill => HasCopies && Current.Upscale;
 

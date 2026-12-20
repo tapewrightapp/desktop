@@ -152,7 +152,7 @@ internal sealed class CommandLine : IDisposable
         UseFolder();
         _settings.UseOnce(now => now with
         {
-            JustRecord = now.JustRecord || _options.Has("--record-only"),
+            MakeFiles = now.MakeFiles && !_options.Has("--record-only"),
             Watch = now.Watch with
             {
                 Source = now.Watch.Source with
@@ -177,7 +177,7 @@ internal sealed class CommandLine : IDisposable
 
         var conversions = new ConversionsViewModel(_home, _settings, Library);
         JobItem[] before = [.. conversions.Jobs];
-        bool stopsByItself = !_options.Has("--until-stopped") && _settings.Current is { StopAtEnd: true };
+        bool stopsByItself = !_options.Has("--until-stopped") && _settings.Current.StopAtEnd;
         NewRecording recording = await NewRecording.StartAsync(conversions, tape, name, _live, stopsByItself, maxMinutes, simulated);
         using Process recorder = recording.Recorder;
         JobItem? job = conversions.Jobs.Except(before).FirstOrDefault();

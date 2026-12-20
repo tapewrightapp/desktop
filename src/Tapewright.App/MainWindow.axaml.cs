@@ -118,6 +118,15 @@ public sealed partial class MainWindow : Window
                     Dispatcher.UIThread.Post(() => WatchAgain()); // Once the rest of the change is known.
                 }
             };
+            bool makesFiles = conversions.Settings.Current.MakesFiles;
+            conversions.Settings.PropertyChanged += (_, _) =>
+            {
+                if (makesFiles != conversions.Settings.Current.MakesFiles)
+                {
+                    makesFiles = !makesFiles;
+                    Model.CheckSpace(); // Without copies, a tape needs much less room.
+                }
+            };
             Model.Client.Start();
             Model.RefreshChoices();
             conversionTimer.Start();

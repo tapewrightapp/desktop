@@ -50,7 +50,7 @@ public sealed class StatisticsTests : IDisposable
     }
 
     [Fact]
-    public async Task SendsNothingWhenOnlyRecordingOrFromABuildWithoutAnAddress()
+    public async Task SendsNothingWhenOffOrFromABuildWithoutAnAddress()
     {
         using Statistics own = new(_settings, _root, null, new HttpClient(_web));
         own.Choose(true);
@@ -58,7 +58,7 @@ public sealed class StatisticsTests : IDisposable
         Assert.False(own.MustAsk);
 
         using Statistics official = Make();
-        _settings.JustRecord = true;
+        _settings.SendStatistics = false;
         official.RecordingFinished(Ended, null);
         await Task.WhenAll(own.Sending, official.Sending);
         Assert.Empty(_web.Bodies);
