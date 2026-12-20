@@ -1,7 +1,10 @@
 using System.Runtime.InteropServices;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using Tapewright.App.Controls;
 using Tapewright.App.Conversions;
 using Tapewright.App.Library;
 using Tapewright.App.Live;
@@ -19,8 +22,13 @@ public sealed partial class MainWindow : Window
     private int _skipped;
     private double _left, _right, _loudest;
     private LivePicture? _latest;
+    private readonly byte[] _sample = new byte[LiveFeed.PictureBytes];
+    private readonly WatchViewModel _watching;
+    private readonly LiveSession _session;
     private WatchWindow? _watch;
-    private bool? _listenedBefore;
+    private WindowState _before;
+    private GridLength _sideWidth;
+    private bool _isTheater, _isHearing, _isClosing, _isClosed;
 
     public MainWindow(LibraryViewModel library, ConversionsViewModel conversions, SetupViewModel setup)
     {
@@ -53,18 +61,28 @@ public sealed partial class MainWindow : Window
             conversions.Update();
             ConversionsTab.Content = conversions.TabText;
         });
-        Watch.Click += (_, _) => OpenWatch();
-        Picture.DoubleTapped += (_, _) => OpenWatch();
+        _watching = new WatchViewModel(conversions.Settings);
+        _session = new LiveSession(_watching);
+        _sideWidth = Desk.ColumnDefinitions[2].Width;
+        Live.Attach(_session, _watching, isOwnWindow: false);
+        SetMode(isFullScreen: false, isTheater: false);
+        Live.FullScreenWanted += () => SetMode(WindowState != WindowState.FullScreen, _isTheater);
+        Live.TheaterWanted += () => SetMode(isFullScreen: false, !_isTheater);
+        Live.PopOutWanted += PopOut;
+        _session.Changed += () =>
+        {
+            if (_session.Watcher is null)
+            {
+                Picture.Clear();
+            }
+        };
+        _watching.PropertyChanged += (_, _) => _player.Volume = _watching.Loudness;
+        _player.Volume = _watching.Loudness;
+        KeyDown += OnKey;
+        var sampleTimer = new DispatcherTimer(TimeSpan.FromSeconds(1 / 20.0), DispatcherPriority.Background, (_, _) => Sample());
         Opened += (_, _) =>
         {
-            Model.LetGoOfCard = async () =>
-            {
-                if (_watch is { } watch)
-                {
-                    ((WatchViewModel)watch.DataContext!).IsRecording = true;
-                    await watch.StopAsync();
-                }
-            };
+            Model.LetGoOfCard = _session.LetGoAsync;
             Model.Client.StatusReceived += s => Dispatcher.UIThread.Post(() => ShowStatus(s));
             Model.Client.PictureReceived += ReceivePicture;
             Model.Client.SoundReceived += ReceiveSound;
@@ -74,6 +92,10 @@ public sealed partial class MainWindow : Window
                 {
                     Listen(Model.IsListening);
                 }
+                else if (e.PropertyName == nameof(Model.Choice))
+                {
+                    _session.Simulate = Model.Choice?.IsSimulation == true;
+                }
                 else if (e.PropertyName == nameof(Model.IsBusy) && !Model.IsBusy)
                 {
                     Dispatcher.UIThread.Post(() => WatchAgain()); // Once the rest of the change is known.
@@ -82,59 +104,147 @@ public sealed partial class MainWindow : Window
             Model.Client.Start();
             Model.RefreshChoices();
             conversionTimer.Start();
+            _session.Simulate = Model.Choice?.IsSimulation == true;
+            if (_watching.PlayAtStart)
+            {
+                _session.Play();
+            }
+            else
+            {
+                _watching.Message = "Press Play to see the tape";
+            }
         };
-        Closed += async (_, _) =>
+        Closing += async (_, e) =>
         {
+            if (_isClosed)
+            {
+                return;
+            }
+
+            // The card must be let go of properly, or it can refuse to open again. That takes a moment.
+            e.Cancel = true;
+            if (_isClosing)
+            {
+                return;
+            }
+
+            _isClosing = true;
+            Hide();
             conversionTimer.Stop();
+            sampleTimer.Stop();
             _watch?.Close();
+            Live.Detach();
+            await _session.DisposeAsync();
             await Model.Client.DisposeAsync();
             _player.Dispose();
+            _isClosed = true;
+            Close();
         };
     }
 
     private RecordingViewModel Model => (RecordingViewModel)DataContext!;
 
-    // The card serves one program at a time. During a recording, the window shows what the recorder passes on.
-    private void OpenWatch()
+    /// <summary>Moves the picture to a window of its own, or back.</summary>
+    private void PopOut()
     {
         if (_watch is not null)
         {
-            _watch.Activate();
+            _watch.Close();
             return;
         }
 
-        var model = new WatchViewModel(Model.Settings) { IsRecording = Model.IsRecording || Model.IsBusy };
-        bool isCard = Model.Choice?.IsSimulation != true;
-        _watch = new WatchWindow(model, isCard ? FfmpegCaptureArguments.CardInput(CaptureProfile.GvUsb2Ntsc) : SimulatedTape.Input(600), isCard);
-        _watch.VolumeChanged += v => _player.Volume = v;
-        _player.Volume = _watch.Loudness();
+        SetMode(isFullScreen: false, isTheater: false);
+        Live.IsActive = false;
+        _watch = new WatchWindow(_session, _watching);
         _watch.Closed += (_, _) =>
         {
             _watch = null;
-            _player.Volume = 1;
-            ListenAsBefore();
+            Live.IsActive = true;
         };
         _watch.Show();
-        _ = _watch.StartAsync();
+    }
+
+    // Full screen and theater mode both leave only the picture. Full screen also uses the whole screen.
+    private void SetMode(bool isFullScreen, bool isTheater)
+    {
+        if (isFullScreen && WindowState != WindowState.FullScreen)
+        {
+            (_before, WindowState) = (WindowState, WindowState.FullScreen);
+        }
+        else if (!isFullScreen && WindowState == WindowState.FullScreen)
+        {
+            WindowState = _before;
+        }
+
+        _isTheater = isTheater;
+        bool only = isFullScreen || isTheater;
+        ColumnDefinition side = Desk.ColumnDefinitions[2];
+        if (only && Side.IsVisible)
+        {
+            _sideWidth = side.Width;
+        }
+
+        Top.IsVisible = !isFullScreen;
+        Root.RowDefinitions[0].Height = new GridLength(isFullScreen ? 0 : 56);
+        Side.IsVisible = Splitter.IsVisible = Bottom.IsVisible = Picture.IsVisible = !only;
+        side.MinWidth = only ? 0 : 300;
+        side.Width = only ? new GridLength(0) : _sideWidth;
+        Desk.Margin = only ? default : new Thickness(24, 4, 32, 22);
+        Live.Margin = only ? default : new Thickness(14, 14, Stage.MeterSpace, 14);
+        Live.ShowMode(isFullScreen, isTheater);
+    }
+
+    private void OnKey(object? sender, KeyEventArgs e)
+    {
+        if (RecordTab.IsChecked != true || e.Handled || e.KeyModifiers != KeyModifiers.None)
+        {
+            return;
+        }
+
+        bool isFull = WindowState == WindowState.FullScreen;
+        if (e.Key == Key.Escape && (isFull || _isTheater))
+        {
+            SetMode(isFullScreen: false, isTheater: _isTheater && isFull);
+            e.Handled = true;
+        }
+        else if (Live.IsActive && (Live.IsKeyboardFocusWithin || e.Key == Key.F11))
+        {
+            e.Handled = Live.Press(e.Key);
+        }
+    }
+
+    // Feeds the meters and the light around the picture while only watching.
+    private void Sample()
+    {
+        if (_session.Watcher is not { } watcher || RecordTab.IsChecked != true || !Side.IsVisible)
+        {
+            return;
+        }
+
+        if (_showing.IsCompleted && watcher.TrySample(_sample))
+        {
+            (_left, _right) = watcher.Levels();
+            LivePicture picture = _pictures[_next++ % 2];
+            _showing = SampleAsync();
+
+            async Task SampleAsync()
+            {
+                await Task.Run(() => picture.Load(_sample));
+                Picture.Show(picture, Level(_left), Level(_right));
+                Scope.Show(picture);
+            }
+        }
     }
 
     // Goes on showing the tape once a recording has ended, or could not start.
     private void WatchAgain()
     {
-        if (!Model.IsRecording && !Model.IsBusy && _watch is { DataContext: WatchViewModel { IsRecording: true } after } watch)
+        if (!Model.IsRecording && !Model.IsBusy && _watching.IsRecording)
         {
-            after.IsRecording = false;
-            ListenAsBefore();
-            _ = watch.StartAsync();
-        }
-    }
-
-    private void ListenAsBefore()
-    {
-        if (_listenedBefore is { } before)
-        {
-            _listenedBefore = null;
-            Model.IsListening = before;
+            _isHearing = false;
+            Live.Clear();
+            Model.IsListening = false;
+            _session.GoOn();
         }
     }
 
@@ -167,6 +277,7 @@ public sealed partial class MainWindow : Window
             _latest = picture;
             Picture.Show(picture, Level(_left), Level(_right));
             Scope.Show(picture);
+            Live.ShowRecording(picture.Pixels);
             _watch?.ShowRecording(picture.Pixels);
         }).GetTask();
     }
@@ -199,14 +310,12 @@ public sealed partial class MainWindow : Window
             _skipped = 0;
         }
 
-        if (_watch?.DataContext is WatchViewModel { } watching && status.Finished is null)
+        if (status.Finished is null && !_isHearing)
         {
-            watching.IsRecording = true;
-            if (_listenedBefore is null)
-            {
-                _listenedBefore = Model.IsListening; // The Watch window has sound too.
-                Model.IsListening = true;
-            }
+            // Goes on with the sound if it was on. The switch beside the picture still works.
+            _isHearing = true;
+            _watching.IsRecording = true;
+            Model.IsListening |= _watching.IsPlaying && _watching.Volume > 0;
         }
 
         Model.Show(status, _loudest, _latest?.Darkest ?? 0, _latest?.Brightest ?? 0, _skipped);

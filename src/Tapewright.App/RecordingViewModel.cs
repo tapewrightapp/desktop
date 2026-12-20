@@ -184,10 +184,11 @@ public sealed partial class RecordingViewModel(string liveName, LibraryViewModel
                     return;
                 }
 
+                (CaptureProfile source, _) = await Watching.CaptureSources.FindAsync(Settings.Watch.Source);
                 string name = conversions.FreeName(Choice?.Tape?.PlexName ?? $"Tape {DateTime.Now:yyyy-MM-dd HH.mm}");
                 string recording = conversions.RecordingPath(name);
                 Directory.CreateDirectory(Path.GetDirectoryName(recording)!);
-                using System.Diagnostics.Process recorder = RecorderLauncher.StartRecording(liveName, recording, StopsByItself);
+                using System.Diagnostics.Process recorder = RecorderLauncher.StartRecording(liveName, source, recording, StopsByItself);
                 for (int i = 0; i < 40 && !File.Exists(recording) && !recorder.HasExited; i++)
                 {
                     await Task.Delay(250);

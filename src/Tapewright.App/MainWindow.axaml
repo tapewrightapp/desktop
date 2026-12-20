@@ -4,6 +4,7 @@
         xmlns:c="using:Tapewright.App.Controls"
         xmlns:l="using:Tapewright.App.Library"
         xmlns:v="using:Tapewright.App.Conversions"
+        xmlns:w="using:Tapewright.App.Watching"
         x:Class="Tapewright.App.MainWindow"
         x:DataType="app:RecordingViewModel"
         Title="Tapewright"
@@ -21,7 +22,7 @@
 
   <Grid x:Name="Root" Background="{StaticResource Backdrop}" RowDefinitions="56,*,Auto">
 
-    <Grid ColumnDefinitions="*,Auto,*">
+    <Grid x:Name="Top" ColumnDefinitions="*,Auto,*">
       <StackPanel Orientation="Horizontal" Spacing="10" Margin="24,0" VerticalAlignment="Center" IsHitTestVisible="False">
         <Viewbox Width="30" Height="26">
           <Canvas Width="206" Height="174">
@@ -64,10 +65,17 @@
     <app:SettingsView x:Name="Settings" Grid.Row="1" IsVisible="{Binding #SettingsTab.IsChecked}" />
 
     <Grid Grid.Row="1" RowDefinitions="*,Auto" IsVisible="{Binding #RecordTab.IsChecked}">
-      <Grid ColumnDefinitions="*,328" ColumnSpacing="32" Margin="24,4,32,22">
+      <Grid x:Name="Desk" Margin="24,4,32,22">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" MinWidth="360" />
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="328" MinWidth="300" MaxWidth="560" />
+        </Grid.ColumnDefinitions>
         <c:Stage x:Name="Picture" />
+        <w:WatchPanel x:Name="Live" />
+        <GridSplitter x:Name="Splitter" Grid.Column="1" Width="32" Background="Transparent" ResizeDirection="Columns" AutomationProperties.Name="Picture width" />
 
-        <Grid Grid.Column="1" RowDefinitions="Auto,Auto,*,Auto">
+        <Grid x:Name="Side" Grid.Column="2" RowDefinitions="Auto,Auto,*,Auto">
           <StackPanel Spacing="4">
             <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Choice}" IsEnabled="{Binding CanChoose}"
                       HorizontalAlignment="Stretch" FontSize="18" FontWeight="SemiBold" MinHeight="46"
@@ -147,17 +155,16 @@
 
           <StackPanel Grid.Row="3" Spacing="12">
             <Button Classes="primary" Content="{Binding ButtonText}" Command="{Binding ToggleCommand}" />
-            <Button x:Name="Watch" Content="Watch" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Height="40" CornerRadius="10"
-                    ToolTip.Tip="Opens the tape in a window of any size, with sound. It records nothing, and also works during a recording. Or double-click the picture." />
             <TextBlock Classes="soft" Text="{Binding Hint}" FontSize="13" LineHeight="19" TextWrapping="Wrap" />
           </StackPanel>
         </Grid>
       </Grid>
 
-      <c:TapeTimeline x:Name="Timeline" Grid.Row="1" Height="166" Margin="24,0,32,16" Position="{Binding Position}"
+      <Panel x:Name="Bottom" Grid.Row="1">
+      <c:TapeTimeline x:Name="Timeline" Height="166" Margin="24,0,32,16" Position="{Binding Position}"
                       IsVisible="{Binding !IsDiagnostics}" />
 
-      <Grid Grid.Row="1" Height="166" Margin="24,0,32,16" ColumnDefinitions="1.2*,4*" ColumnSpacing="28"
+      <Grid Height="166" Margin="24,0,32,16" ColumnDefinitions="1.2*,4*" ColumnSpacing="28"
             IsVisible="{Binding IsDiagnostics}">
         <Grid RowDefinitions="24,*">
           <TextBlock Text="Frame timing" FontWeight="SemiBold" />
@@ -189,6 +196,7 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
       </Grid>
+      </Panel>
     </Grid>
   </Grid>
 </Window>

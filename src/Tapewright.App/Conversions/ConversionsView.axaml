@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:v="using:Tapewright.App.Conversions"
+             xmlns:c="using:Tapewright.App.Controls"
              x:Class="Tapewright.App.Conversions.ConversionsView"
              x:DataType="v:ConversionsViewModel">
   <UserControl.Styles>
@@ -48,6 +49,8 @@
                   </StackPanel>
                   <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
                     <Button Content="Show in folder" IsVisible="{Binding HasFiles}" Click="OnShowFolder" />
+                    <Button Content="Before/After" IsVisible="{Binding CanCompare}" ToolTip.Tip="Shows the same moment on the tape and in a finished copy."
+                            Command="{Binding $parent[v:ConversionsView].((v:ConversionsViewModel)DataContext).CompareCommand}" CommandParameter="{Binding}" />
                     <Button Content="Try again" IsVisible="{Binding CanRetry}"
                             Command="{Binding $parent[v:ConversionsView].((v:ConversionsViewModel)DataContext).RetryCommand}" CommandParameter="{Binding}" />
                     <Button Content="Check again" IsVisible="{Binding CanCheck}" ToolTip.Tip="Plays the whole master, to see whether it has changed since it was made."
@@ -95,6 +98,31 @@
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
+
+                <StackPanel Spacing="10" IsVisible="{Binding Comparison, Converter={x:Static ObjectConverters.IsNotNull}}">
+                  <StackPanel Spacing="10" DataContext="{Binding Comparison}" x:DataType="v:CopyComparison">
+                    <ComboBox ItemsSource="{Binding Copies}" SelectedItem="{Binding Copy}" HorizontalAlignment="Stretch" AutomationProperties.Name="Copy to compare" />
+                    <Grid HorizontalAlignment="Center">
+                      <c:CompareImage Before="{Binding Before}" After="{Binding After}" Zoom="{Binding Zoom}" MaxHeight="620" AutomationProperties.Name="Before and after"
+                                      ToolTip.Tip="Drag the line, or use the arrow keys. With a close-up, drag with the right button to look elsewhere." ToolTip.ShowDelay="1500" />
+                      <Border Background="#B3131417" CornerRadius="6" Padding="9,4" Margin="12" HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False"><TextBlock Text="Tape" FontSize="13" /></Border>
+                      <Border Background="#B3131417" CornerRadius="6" Padding="9,4" Margin="12" HorizontalAlignment="Right" VerticalAlignment="Top" IsHitTestVisible="False"><TextBlock Text="Copy" FontSize="13" /></Border>
+                      <Border Background="#B3131417" CornerRadius="6" Padding="9,4" Margin="12" HorizontalAlignment="Center" VerticalAlignment="Bottom" IsHitTestVisible="False" IsVisible="{Binding IsReading}"><TextBlock Text="Reading…" FontSize="13" /></Border>
+                    </Grid>
+                    <Slider Maximum="{Binding Last}" Minimum="{Binding First}" Value="{Binding Position}" AutomationProperties.Name="Moment to compare" />
+                    <WrapPanel HorizontalAlignment="Center" ItemSpacing="8" LineSpacing="8">
+                      <Button Content="−10 s" Command="{Binding MoveCommand}" CommandParameter="-10" />
+                      <Button Content="−1 s" Command="{Binding MoveCommand}" CommandParameter="-1" />
+                      <TextBlock Text="{Binding Time}" Width="84" TextAlignment="Center" FontFeatures="tnum" VerticalAlignment="Center" />
+                      <Button Content="+1 s" Command="{Binding MoveCommand}" CommandParameter="1" />
+                      <Button Content="+10 s" Command="{Binding MoveCommand}" CommandParameter="10" />
+                      <Button Content="Whole picture" Command="{Binding LookCommand}" CommandParameter="1" />
+                      <Button Content="2× closer" Command="{Binding LookCommand}" CommandParameter="2" />
+                      <Button Content="4× closer" Command="{Binding LookCommand}" CommandParameter="4" />
+                    </WrapPanel>
+                    <TextBlock Classes="attention" Text="{Binding Problem}" FontSize="13" HorizontalAlignment="Center" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                  </StackPanel>
+                </StackPanel>
 
                 <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding CanMoveStart}">
                   <TextBlock Text="{Binding StartText}" VerticalAlignment="Center" />

@@ -954,7 +954,7 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
                     {
                         if (CaptureCard.IsInUse)
                         {
-                            progress.Log("The capture card is in use, so upscaling waits until it is free.");
+                            progress.Log("A tape is being recorded, so upscaling waits until it ends.");
                             while (CaptureCard.IsInUse)
                             {
                                 await Task.Delay(2000, stop);

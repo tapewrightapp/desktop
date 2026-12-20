@@ -67,6 +67,9 @@ internal sealed partial class Speakers : IDisposable
     /// <summary>Gets or sets how loud it is, from 0 to 1.</summary>
     public float Volume { get; set; } = 1;
 
+    /// <summary>Gets how much faster than the tape it plays to stay in step, where 0 is not at all.</summary>
+    public double Correction { get; private set; }
+
     /// <summary>Gets how often the sound ran out.</summary>
     public int Gaps { get; private set; }
 
@@ -165,7 +168,9 @@ internal sealed partial class Speakers : IDisposable
             _ring.MoveTo(arrived - _hold); // The computer slept, or was stuck for a moment.
         }
 
-        if (_ring.Read(block, Speed(held, _hold), Volume))
+        double speed = Speed(held, _hold);
+        Correction = speed - 1;
+        if (_ring.Read(block, speed, Volume))
         {
             return true;
         }

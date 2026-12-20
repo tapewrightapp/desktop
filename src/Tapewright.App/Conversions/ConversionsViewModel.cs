@@ -306,11 +306,26 @@ public sealed partial class ConversionsViewModel : ObservableObject
             return;
         }
 
-        (string path, TimeSpan start) = new[] { job.Recording, job.Master }.FirstOrDefault(File.Exists) is { } tape
+        (string path, TimeSpan start) = job.Tape is { } tape
             ? (tape, TimeSpan.Zero)
             : job.Copies.MinBy(c => c.Start);
         job.Pictures = new TapePictures(path, start);
         job.Picker = new StartPicker(contents.Movie ?? contents.Start, contents.Start, contents.End, contents.Places, job.Pictures.ReadAsync);
+    }
+
+    /// <summary>Opens or closes the comparison of a copy with the tape.</summary>
+    [RelayCommand]
+    private static void Compare(JobItem job)
+    {
+        if (job.Comparison is { } open)
+        {
+            open.Dispose();
+            job.Comparison = null;
+        }
+        else if (job.Status?.Report?.Contents is { } contents && job.CanCompare)
+        {
+            job.Comparison = new CopyComparison(job.Tape!, [.. job.Copies.Select(c => new ComparedCopy(c.Path, c.Start))], contents.Movie ?? contents.Start, contents.End);
+        }
     }
 
     [RelayCommand]
@@ -330,6 +345,7 @@ public sealed partial class ConversionsViewModel : ObservableObject
         }
 
         CloseStart(job);
+        job.Comparison?.Dispose();
         string[] arguments = WithStart(File.ReadAllLines(job.Path + ".args"), time);
         File.WriteAllLines(job.Path + ".args", arguments);
         (status with { Started = DateTimeOffset.UtcNow, Updated = DateTimeOffset.UtcNow, Steps = [], Log = [], Finished = false, Problem = null }).Write(job.Path);
@@ -349,6 +365,7 @@ public sealed partial class ConversionsViewModel : ObservableObject
     private void Clear(JobItem job)
     {
         CloseStart(job);
+        job.Comparison?.Dispose();
         foreach (string end in new[] { string.Empty, ".args", ".seen", ".stop" })
         {
             File.Delete(job.Path + end);

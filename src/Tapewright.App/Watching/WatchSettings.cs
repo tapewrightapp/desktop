@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Tapewright.Core;
 
 namespace Tapewright.App.Watching;
 
@@ -32,6 +33,19 @@ public sealed record WatchSettings
 
     /// <summary>Gets a value indicating whether to draw dark lines, as an old television has.</summary>
     public bool ScanLines { get; set; }
+
+    /// <summary>Gets how much to clean up the picture. A recording in progress is always shown as it is.</summary>
+    [JsonConverter(typeof(JsonStringEnumConverter<LiveCleanUp>))]
+    public LiveCleanUp CleanUp { get; set; }
+
+    /// <summary>Gets a value indicating whether to show how well playing goes.</summary>
+    public bool ShowPerformance { get; set; }
+
+    /// <summary>Gets a value indicating whether the card's picture appears when the app opens.</summary>
+    public bool PlayAtStart { get; set; } = true;
+
+    /// <summary>Gets which devices to use.</summary>
+    public SourceChoice Source { get; set; } = new();
 
     public bool OnTop { get; set; }
 

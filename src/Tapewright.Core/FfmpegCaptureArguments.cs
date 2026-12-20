@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Tapewright.Core;
 
 /// <summary>Builds the ffmpeg arguments for an untouched, lossless recording.</summary>
@@ -23,7 +25,8 @@ public static class FfmpegCaptureArguments
             "-rtbufsize", "700M",
             "-video_size", $"{profile.Width}x{profile.Height}",
             "-framerate", profile.FrameRate,
-            "-pixel_format", "yuyv422",
+            "-pixel_format", profile.PixelFormat,
+            .. profile.Socket is { } pin ? ["-crossbar_video_input_pin_number", pin.ToString(CultureInfo.InvariantCulture)] : (string[])[],
             "-audio_buffer_size", "50",
             "-i", $"video={profile.VideoDevice}:audio={profile.AudioDevice}",
         ];

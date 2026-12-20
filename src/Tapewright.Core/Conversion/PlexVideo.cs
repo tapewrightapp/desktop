@@ -8,6 +8,9 @@ public static class PlexVideo
     /// <summary>Part of the picture that viewing copies keep: no black edges, and no noise at the bottom.</summary>
     public const string Crop = "crop=700:474:10:0";
 
+    /// <summary>Calms tape noise without softening lines.</summary>
+    public const string CalmNoise = "hqdn3d=2:3:4:6";
+
     /// <summary>
     /// "decimate" assumes that no frame is ever missing, so each lost frame would move the picture ahead
     /// of the sound. This counts from the first frame, gives every frame a place on a steady clock, and
@@ -46,7 +49,7 @@ public static class PlexVideo
     {
         !extras.HasFlag(Extras.Film) ? Smooth : byTheClock ? ByTheClock : Film,
         extras.HasFlag(Extras.Crop) ? Crop : null,
-        extras.HasFlag(Extras.CleanUp) ? "hqdn3d=2:3:4:6" : null,
+        extras.HasFlag(Extras.CleanUp) ? CalmNoise : null,
         "setsar=10/11,format=yuv420p",
     }.OfType<string>());
 

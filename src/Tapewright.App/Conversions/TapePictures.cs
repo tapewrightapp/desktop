@@ -47,32 +47,46 @@ internal sealed class TapePictures(string path, TimeSpan offset) : IDisposable
             return null;
         }
 
-        string[] arguments =
-        [
-            "-v", "error", "-nostdin", "-seek_timestamp", "1", "-ss", at.TotalSeconds.ToString("0.###", CultureInfo.InvariantCulture), "-i", path,
-            "-map", "0:v:0", "-frames:v", "1", "-vf", "bwdif=mode=send_frame:deint=interlaced,scale=320:240,setsar=1", "-c:v", "png", "-f", "image2pipe", "pipe:1",
-        ];
+        byte[]? picture = await GrabAsync(
+            ffmpeg,
+            [
+                "-seek_timestamp", "1", "-ss", at.TotalSeconds.ToString("0.###", CultureInfo.InvariantCulture), "-i", path,
+                "-map", "0:v:0", "-frames:v", "1", "-vf", "bwdif=mode=send_frame:deint=interlaced,scale=320:240,setsar=1", "-c:v", "png", "-f", "image2pipe", "pipe:1",
+            ],
+            _closed.Token);
+        try
+        {
+            return picture is { Length: > 0 } ? new Bitmap(new MemoryStream(picture)) : null;
+        }
+        catch (ArgumentException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Returns everything FFmpeg writes, or null if it fails or takes too long.</summary>
+    internal static async Task<byte[]?> GrabAsync(string ffmpeg, IEnumerable<string> arguments, CancellationToken cancel)
+    {
         using var process = new Process
         {
-            StartInfo = new ProcessStartInfo(ffmpeg, arguments) { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true },
+            StartInfo = new ProcessStartInfo(ffmpeg, ["-v", "error", "-nostdin", .. arguments]) { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true },
         };
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(_closed.Token);
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancel);
         limit.CancelAfter(Longest);
         try
         {
             process.Start();
-            using var picture = new MemoryStream();
-            await process.StandardOutput.BaseStream.CopyToAsync(picture, limit.Token);
+            using var output = new MemoryStream();
+            await process.StandardOutput.BaseStream.CopyToAsync(output, limit.Token);
             await process.WaitForExitAsync(limit.Token);
-            picture.Position = 0;
-            return picture.Length > 0 ? new Bitmap(picture) : null;
+            return output.ToArray();
         }
         catch (OperationCanceledException)
         {
             process.Kill();
             return null;
         }
-        catch (Exception problem) when (problem is System.ComponentModel.Win32Exception or IOException or ArgumentException or InvalidOperationException)
+        catch (Exception problem) when (problem is System.ComponentModel.Win32Exception or IOException or InvalidOperationException)
         {
             return null;
         }

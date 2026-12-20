@@ -45,6 +45,16 @@ public sealed partial class JobItem(string path) : ObservableObject
     [ObservableProperty]
     public partial StartPicker? Picker { get; set; }
 
+    /// <summary>Gets or sets the comparison with the tape, while the user looks at it.</summary>
+    [ObservableProperty]
+    public partial CopyComparison? Comparison { get; set; }
+
+    /// <summary>Gets the recording or master, whichever still exists.</summary>
+    internal string? Tape => new[] { Recording, Master }.FirstOrDefault(File.Exists);
+
+    /// <summary>Gets a value indicating whether a copy can be compared with the tape.</summary>
+    public bool CanCompare => !IsWorking && Status?.Report?.Contents is not null && Tape is not null && Copies.Any();
+
     /// <summary>Gets or sets what reads the pictures for <see cref="Picker"/>.</summary>
     internal TapePictures? Pictures { get; set; }
 
@@ -126,6 +136,7 @@ public sealed partial class JobItem(string path) : ObservableObject
         }
 
         OnPropertyChanged(nameof(CanMoveStart));
+        OnPropertyChanged(nameof(CanCompare));
         OnPropertyChanged(nameof(StartText));
         OnPropertyChanged(nameof(CanCheck));
         OnPropertyChanged(nameof(CanDeleteRecording));

@@ -22,6 +22,7 @@ internal sealed class PictureView : Control
     private CompositionCustomVisual? _visual;
     private WatchSettings _settings = new();
     private Watcher? _source;
+    private double? _compareAt;
 
     public WatchSettings Settings
     {
@@ -49,11 +50,47 @@ internal sealed class PictureView : Control
         }
     }
 
+    /// <summary>Gets or sets where the plain picture ends and the cleaned one starts, from 0 to 1, or null to show only one.</summary>
+    public double? CompareAt
+    {
+        get => _compareAt;
+        set
+        {
+            _compareAt = value;
+            Update();
+        }
+    }
+
+    /// <summary>Gets or sets a value indicating whether the area around the picture is black.</summary>
+    public bool HasBackground { get; set; } = true;
+
+    /// <summary>Gets where the picture is.</summary>
+    public Rect Screen => Place(Bounds.Size, TopLevel.GetTopLevel(this)?.RenderScaling ?? 1, _settings.Size, _settings.HideEdges).To;
+
     /// <summary>Gets how many pictures were shown.</summary>
     public int Shown => Volatile.Read(ref _counter.Shown);
 
     /// <summary>Returns the longest time between two drawings of the screen since the last call, in milliseconds.</summary>
     public double LongestGap() => Interlocked.Exchange(ref _counter.Gap, 0);
+
+    /// <summary>Returns the picture being shown as a PNG file in its right shape, or null if there is none.</summary>
+    public async Task<byte[]?> TakePngAsync()
+    {
+        if (_visual is null || Shown == 0)
+        {
+            return null;
+        }
+
+        var wanted = new TaskCompletionSource<byte[]?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _visual.SendHandlerMessage(wanted);
+        if (await wanted.Task.WaitAsync(TimeSpan.FromSeconds(2)).ContinueWith(t => t.IsCompletedSuccessfully ? t.Result : null, TaskScheduler.Default) is not { } pixels)
+        {
+            return null;
+        }
+
+        bool hideEdges = _settings.HideEdges;
+        return await Task.Run(() => MakePng(pixels, hideEdges));
+    }
 
     /// <summary>Shows a copy of one picture.</summary>
     public void Show(byte[] pixels)
@@ -63,7 +100,7 @@ internal sealed class PictureView : Control
         _visual?.SendHandlerMessage(copy);
     }
 
-    public override void Render(DrawingContext context) => context.FillRectangle(Brushes.Black, new Rect(Bounds.Size));
+    public override void Render(DrawingContext context) => context.FillRectangle(HasBackground ? Brushes.Black : Brushes.Transparent, new Rect(Bounds.Size));
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
@@ -117,16 +154,32 @@ internal sealed class PictureView : Control
         return (from, new Rect(x, y, width, height));
     }
 
+    private static byte[] MakePng(byte[] pixels, bool hideEdges)
+    {
+        // A picture on a computer has square pixels, so this one gets a little higher.
+        (Rect from, _) = Place(new Size(W, H), 1, PictureSize.Original, hideEdges);
+        int all = pixels.Length / H / 4;
+        using var picture = new SKBitmap(new SKImageInfo(all, H, SKColorType.Bgra8888, SKAlphaType.Opaque));
+        Marshal.Copy(pixels, 0, picture.GetPixels(), pixels.Length);
+        using SKImage image = SKImage.FromBitmap(picture);
+        using SKSurface surface = SKSurface.Create(new SKImageInfo((int)from.Width, (int)Math.Round(from.Height * 1.1), SKColorType.Bgra8888, SKAlphaType.Opaque));
+        Rect part = all > W ? from.Translate(new Vector(W, 0)) : from;
+        surface.Canvas.DrawImage(image, part.ToSKRect(), new SKRect(0, 0, (int)from.Width, (int)Math.Round(from.Height * 1.1)), new SKSamplingOptions(SKCubicResampler.CatmullRom));
+        using SKImage result = surface.Snapshot();
+        using SKData png = result.Encode(SKEncodedImageFormat.Png, 100);
+        return png.ToArray();
+    }
+
     private void Update()
     {
         if (_visual is not null)
         {
             _visual.Size = new Vector(Bounds.Width, Bounds.Height);
-            _visual.SendHandlerMessage(new Look(_source, _settings, Bounds.Size, TopLevel.GetTopLevel(this)?.RenderScaling ?? 1));
+            _visual.SendHandlerMessage(new Look(_source, _settings, _compareAt, Bounds.Size, TopLevel.GetTopLevel(this)?.RenderScaling ?? 1));
         }
     }
 
-    private sealed record Look(Watcher? Source, WatchSettings Settings, Size Area, double Scale);
+    private sealed record Look(Watcher? Source, WatchSettings Settings, double? CompareAt, Size Area, double Scale);
 
     private sealed record Nothing;
 
@@ -149,7 +202,7 @@ internal sealed class PictureView : Control
         private const int TubeLines = 240;
 
         private static readonly SKPaint Dark = new() { Color = new SKColor(0, 0, 0, 97), IsAntialias = true };
-        private static readonly SKImageInfo Info = new(W, H, SKColorType.Bgra8888, SKAlphaType.Opaque);
+        private static readonly SKPaint Line = new() { Color = new SKColor(0xF8, 0xF1, 0xE0), IsAntialias = true };
 
         private Look? _look;
         private byte[]? _pixels;
@@ -174,6 +227,9 @@ internal sealed class PictureView : Control
                 case byte[] pixels:
                     Replace(pixels, null);
                     break;
+                case TaskCompletionSource<byte[]?> wanted:
+                    wanted.TrySetResult(_pixels?.ToArray());
+                    return;
                 case Nothing:
                     Replace(null, null);
                     break;
@@ -221,7 +277,19 @@ internal sealed class PictureView : Control
                 : new SKSamplingOptions(SKCubicResampler.CatmullRom);
             canvas.Save();
             canvas.ClipRect(new SKRect(0, 0, (float)_look.Area.Width, (float)_look.Area.Height));
-            canvas.DrawImage(_image, from.ToSKRect(), to.ToSKRect(), how);
+            bool isDouble = _image.Width > W;
+            canvas.DrawImage(_image, (isDouble ? from.Translate(new Vector(W, 0)) : from).ToSKRect(), to.ToSKRect(), how);
+            if (isDouble && _look.CompareAt is { } at)
+            {
+                float x = (float)(to.X + (to.Width * at));
+                canvas.Save();
+                canvas.ClipRect(new SKRect((float)to.X, (float)to.Y, x, (float)to.Bottom));
+                canvas.DrawImage(_image, from.ToSKRect(), to.ToSKRect(), how);
+                canvas.Restore();
+                canvas.DrawRect(x - 1, (float)to.Y, 2, (float)to.Height, Line);
+                canvas.DrawCircle(x, (float)to.Center.Y, 11, Line);
+            }
+
             double line = to.Height / from.Height * H / TubeLines;
             if (_look.Settings.ScanLines && line * _look.Scale >= 2)
             {
@@ -247,7 +315,8 @@ internal sealed class PictureView : Control
             (_pixels, _owner) = (pixels, owner);
 
             // Uses the memory where it is. It stays in place, and nothing writes to it until it is returned.
-            _image = pixels is null ? null : SKImage.FromPixels(Info, Marshal.UnsafeAddrOfPinnedArrayElement(pixels, 0), W * 4);
+            _image = pixels is null ? null : SKImage.FromPixels(
+                new SKImageInfo(pixels.Length / H / 4, H, SKColorType.Bgra8888, SKAlphaType.Opaque), Marshal.UnsafeAddrOfPinnedArrayElement(pixels, 0), pixels.Length / H);
             if (pixels is not null)
             {
                 Interlocked.Increment(ref counter.Shown);

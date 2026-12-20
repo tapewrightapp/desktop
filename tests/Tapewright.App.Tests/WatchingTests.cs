@@ -87,12 +87,47 @@ public class WatchingTests
     [Fact]
     public void BothHalvesOfEveryFrameAreShownUnlessTheOriginalLinesAreWanted()
     {
-        string whole = string.Join(' ', WatchArguments.Build(["-i", "x"], false, "s")), lines = string.Join(' ', WatchArguments.Build(["-i", "x"], true, "s"));
+        string whole = string.Join(' ', WatchArguments.Build(["-i", "x"], false, LiveCleanUp.Off, "s")), lines = string.Join(' ', WatchArguments.Build(["-i", "x"], true, LiveCleanUp.Gentle, "s"));
         Assert.Contains("bwdif=mode=send_field", whole, StringComparison.Ordinal);
         Assert.Contains("-r 60000/1001", whole, StringComparison.Ordinal);
         Assert.DoesNotContain("bwdif", lines, StringComparison.Ordinal);
         Assert.Contains("-r 30000/1001", lines, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void CleanUpKeepsThePlainPictureBesideIt()
+    {
+        string gentle = string.Join(' ', WatchArguments.Build(["-i", "x"], false, LiveCleanUp.Gentle, "s"));
+        Assert.Contains(Tapewright.Core.Conversion.PlexVideo.CalmNoise, gentle, StringComparison.Ordinal);
+        Assert.Contains("[plain][clean]hstack", gentle, StringComparison.Ordinal);
+        Assert.DoesNotContain("hstack", string.Join(' ', WatchArguments.Build(["-i", "x"], true, LiveCleanUp.Gentle, "s")), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void FindsTheCardAndItsSoundByThemselves()
+    {
+        CaptureDevice webcam = new("Webcam", "Webcam"), other = new("USB Video", "USB Video"), card = new("GV-USB2, Analog Capture", "GV-USB2, Analog Capture");
+        CaptureDevice microphone = new("Microphone", "Microphone"), line = new("GV-USB2, Analog WaveIn", "GV-USB2, Analog WaveIn");
+        Assert.Equal(card, CaptureSources.PickVideo([webcam, other, card], null, _ => false));
+        Assert.Equal(other, CaptureSources.PickVideo([webcam, other], null, d => d == other));
+        Assert.Null(CaptureSources.PickVideo([webcam], null, _ => false));
+        Assert.Equal(webcam, CaptureSources.PickVideo([webcam, card], "Webcam", _ => false));
+        Assert.Null(CaptureSources.PickVideo([card], "Gone", _ => true));
+        Assert.Equal(line, CaptureSources.PickSound([microphone, line], null, card));
+        Assert.Null(CaptureSources.PickSound([microphone], null, card));
+        Assert.Equal(microphone, CaptureSources.PickSound([microphone, line], "Microphone", card));
+    }
+
+    [Theory]
+    [InlineData(700, 474, 10, 0, 700, 474)]
+    [InlineData(1400, 948, 10, 0, 700, 474)]
+    [InlineData(720, 480, 0, 0, 720, 480)]
+    [InlineData(1400, 716, 10, 58, 700, 358)]
+    public void ComparesTheSamePartOfTheTape(int width, int height, int x, int y, int partWidth, int partHeight) =>
+        Assert.Equal(new PixelRect(x, y, partWidth, partHeight), Conversions.CopyComparison.PartOfTape(new PixelSize(width, height)));
+
+    [Fact]
+    public void ComparesTheSameMoment() => Assert.Equal(1, Conversions.CopyComparison.MostAlike([[0, 0, 9], [5, 5, 5], [9, 9, 9]], [5, 6, 4]));
 
     private static double ToneAt(double sample) => 20000 * Math.Sin(sample * 2 * Math.PI * 1000 / 48000);
 

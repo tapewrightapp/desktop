@@ -16,7 +16,36 @@ var copies = ViewingCopies.WholeTape;
 var extras = Extras.All;
 bool useNvidia = true, replace = false;
 var faults = TapeFaults.None;
+CaptureProfile source = CaptureProfile.GvUsb2Ntsc;
 int flatSeconds = 180, maxMinutes = 300, simulateSeconds = 0;
+
+if (args is ["--set-control", string changed, string which, string setting])
+{
+    return CaptureDevices.Set(changed, int.Parse(which, CultureInfo.InvariantCulture), int.Parse(setting, CultureInfo.InvariantCulture)) ? 0 : 1;
+}
+
+if (args is ["--devices"])
+{
+    foreach (CaptureDevice device in CaptureDevices.Video())
+    {
+        Console.WriteLine($"Video: {device.Id}");
+        if (CaptureDevices.Ask(device.Id) is { } state)
+        {
+            Console.WriteLine($"  signal {state.HasSignal}, VCR mode {state.IsVcrMode}, standard {state.Standard}, lines {state.Lines}");
+            foreach (CardControl control in state.Controls)
+            {
+                Console.WriteLine($"  {control.Name}: {control.Value} (usually {control.Default}, {control.Least} to {control.Most})");
+            }
+        }
+    }
+
+    foreach (CaptureDevice device in CaptureDevices.Sound())
+    {
+        Console.WriteLine($"Sound: {device.Id}");
+    }
+
+    return 0;
+}
 
 try
 {
@@ -35,6 +64,10 @@ try
                     ? parsed
                     : throw new FormatException($"Unknown fault in {value}");
                 break;
+            case "--video": source = source with { VideoDevice = value }; break;
+            case "--sound": source = source with { AudioDevice = value }; break;
+            case "--pixel-format": source = source with { PixelFormat = value }; break;
+            case "--socket": source = source with { Socket = int.Parse(value, CultureInfo.InvariantCulture) }; break;
             case "--live": liveName = value; break;
             case "--convert": recording = Path.GetFullPath(value); break;
             case "--check": master = Path.GetFullPath(value); break;
@@ -59,7 +92,7 @@ catch (Exception problem) when (problem is FormatException or ArgumentException)
     Console.Error.WriteLine(
         "Usage: tapewright-recorder --output tape.mkv [--ffmpeg path] [--stop-after-blank-seconds 180] " +
         "[--max-minutes 300] [--live name] [--simulate-seconds 10] " +
-        "[--simulate-faults MissingFrames,RepeatedFrames,SoundGap,SoundDrift]\n" +
+        "[--simulate-faults MissingFrames,RepeatedFrames,SoundGap,SoundDrift] [--video name] [--sound name] [--pixel-format yuyv422] [--socket pin]\n" +
         "   or: tapewright-recorder --convert tape.mkv --output \"folder/The Movie (1994)\" [--copies WholeTape,MovieOnly] " +
         "[--movie-minutes 88] [--movie-from 00:11:00 [--replace true]] [--extras All|None|Master,TrimEnds,CheckTiming,CleanUp,Crop,Film,Upscale] [--nvidia false] [--status file.json] [--ffmpeg path]\n" +
         "   or: tapewright-recorder --check master.mkv [--status file.json] [--ffmpeg path]\n" +
@@ -118,7 +151,7 @@ var start = new ProcessStartInfo(ffmpeg)
 };
 IReadOnlyList<string> input = simulateSeconds > 0
     ? SimulatedTape.Input(simulateSeconds, faults)
-    : FfmpegCaptureArguments.CardInput(CaptureProfile.GvUsb2Ntsc);
+    : FfmpegCaptureArguments.CardInput(source);
 bool stopping = false;
 string stopReason = "the recording ended unexpectedly";
 using var recorder = new Process { StartInfo = start };

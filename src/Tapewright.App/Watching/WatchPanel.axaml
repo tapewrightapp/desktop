@@ -1,0 +1,119 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:w="using:Tapewright.App.Watching"
+             x:Class="Tapewright.App.Watching.WatchPanel"
+             x:DataType="w:WatchViewModel"
+             Focusable="True">
+  <UserControl.Styles>
+    <Style Selector="Border.tag">
+      <Setter Property="Background" Value="#B3131417" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Padding" Value="9,4" />
+      <Setter Property="IsHitTestVisible" Value="False" />
+    </Style>
+    <Style Selector="Button.bar, ToggleButton.bar">
+      <Setter Property="Padding" Value="11,6" />
+      <Setter Property="CornerRadius" Value="7" />
+      <Setter Property="FontSize" Value="13" />
+    </Style>
+  </UserControl.Styles>
+  <Grid ClipToBounds="True">
+    <w:PictureView x:Name="Picture" />
+    <StackPanel x:Name="Placeholder" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="30" Spacing="14">
+      <TextBlock Classes="soft" Text="{Binding Message}" FontSize="16" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="520" />
+      <Button x:Name="BringBack" Content="Bring it back here" HorizontalAlignment="Center" IsVisible="False" />
+    </StackPanel>
+
+    <Canvas x:Name="Tags" IsHitTestVisible="False" IsVisible="False">
+      <Border x:Name="Before" Classes="tag"><TextBlock Text="Before" FontSize="13" /></Border>
+      <Border x:Name="After" Classes="tag"><TextBlock Text="After" FontSize="13" /></Border>
+    </Canvas>
+
+    <Border x:Name="Readout" Classes="tag" Padding="12,9" Margin="12" HorizontalAlignment="Left" VerticalAlignment="Top" IsVisible="{Binding ShowPerformance}">
+      <TextBlock Text="{Binding Performance}" FontSize="12" LineHeight="17" FontFeatures="tnum" />
+    </Border>
+
+    <Border x:Name="Notice" Classes="tag" Margin="12" HorizontalAlignment="Center" VerticalAlignment="Top" IsVisible="False"><TextBlock x:Name="NoticeText" FontSize="13" /></Border>
+
+    <Border x:Name="Controls" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="10" Background="#E6131417" CornerRadius="12" Padding="12,9">
+      <Border.Transitions>
+        <Transitions><DoubleTransition Property="Opacity" Duration="0:0:0.2" /></Transitions>
+      </Border.Transitions>
+      <WrapPanel ItemSpacing="8" LineSpacing="8">
+        <Button x:Name="PlayStop" Classes="bar" Content="{Binding PlayText}" IsEnabled="{Binding CanChangeSource}" ToolTip.Tip="Stop lets other programs use the capture card." />
+        <StackPanel Orientation="Horizontal" Spacing="7">
+          <TextBlock Classes="soft" Text="Volume" FontSize="13" VerticalAlignment="Center" />
+          <Slider Value="{Binding Volume}" Minimum="0" Maximum="100" Width="90" VerticalAlignment="Center" Margin="0,-8" AutomationProperties.Name="Volume" ToolTip.Tip="M switches the sound off and on. The mouse wheel changes it too." />
+        </StackPanel>
+        <ComboBox ItemsSource="{x:Static w:WatchViewModel.CleanUps}" SelectedIndex="{Binding CleanUp}" IsEnabled="{Binding CanCleanUp}" FontSize="13" AutomationProperties.Name="Clean-up"
+                  ToolTip.Tip="Cleans up only what you watch. Recordings are never changed, and while one runs it is shown as it is." />
+        <ToggleButton Classes="bar" Content="Before/After" IsChecked="{Binding IsComparing}" IsEnabled="{Binding CanCompare}" ToolTip.Tip="Drag the line over the picture to compare. Choose a clean-up first." />
+        <Button x:Name="PictureMenu" Classes="bar" Content="Picture">
+          <Button.Flyout>
+            <Flyout Placement="Top">
+              <StackPanel Spacing="8" Width="270">
+                <ComboBox ItemsSource="{x:Static w:WatchViewModel.Sizes}" SelectedIndex="{Binding Size}" HorizontalAlignment="Stretch" AutomationProperties.Name="Picture size"
+                          ToolTip.Tip="Nothing is ever stretched. Original and Double show the card's own pixels, untouched." />
+                <Button x:Name="SavePicture" Content="Save this picture" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" ToolTip.Tip="S does the same. It goes to your Pictures folder." />
+                <CheckBox Content="Hide edges" IsChecked="{Binding HideEdges}" ToolTip.Tip="Leaves out the black sides and the flickering line at the bottom, which TVs used to hide." />
+                <CheckBox Content="TV scan lines" IsChecked="{Binding ScanLines}" ToolTip.Tip="Draws thin dark lines, as an old television has. Needs a large enough picture." />
+                <CheckBox Content="Original lines" IsChecked="{Binding OriginalLines}" IsEnabled="{Binding CanChangeSource}"
+                          ToolTip.Tip="Shows the tape's two interlaced halves together, exactly as they arrive. Movement gets combed edges. Best with Original size." />
+                <CheckBox Content="Show performance" IsChecked="{Binding ShowPerformance}" />
+                <CheckBox Content="Play when Tapewright opens" IsChecked="{Binding PlayAtStart}" />
+                <CheckBox x:Name="OnTop" Content="Keep above other windows" IsChecked="{Binding OnTop}" />
+                <StackPanel ToolTip.Tip="For a TV or speakers with a delay of their own.">
+                  <TextBlock Classes="soft" Text="{Binding PictureDelayText}" FontSize="13" />
+                  <Slider Value="{Binding PictureDelay}" Minimum="-200" Maximum="300" IsEnabled="{Binding CanChangeSource}" AutomationProperties.Name="Picture delay" />
+                </StackPanel>
+              </StackPanel>
+            </Flyout>
+          </Button.Flyout>
+        </Button>
+        <Button x:Name="Source" Classes="bar" Content="Source" IsEnabled="{Binding CanChangeSource}">
+          <Button.Flyout>
+            <Flyout Placement="Top">
+              <StackPanel Spacing="6" Width="300">
+                <TextBlock Classes="soft" Text="Video" FontSize="13" />
+                <ComboBox ItemsSource="{Binding Videos}" SelectedItem="{Binding Video}" HorizontalAlignment="Stretch" AutomationProperties.Name="Video source" />
+                <TextBlock Classes="soft" Text="Socket on the card" FontSize="13" />
+                <ComboBox ItemsSource="{Binding Sockets}" SelectedItem="{Binding Socket}" HorizontalAlignment="Stretch" AutomationProperties.Name="Socket" />
+                <TextBlock Classes="soft" Text="Sound" FontSize="13" />
+                <ComboBox ItemsSource="{Binding Sounds}" SelectedItem="{Binding Sound}" HorizontalAlignment="Stretch" AutomationProperties.Name="Sound source" />
+                <TextBlock Classes="soft" Text="Recordings use these too." FontSize="13" Margin="0,4,0,0" />
+              </StackPanel>
+            </Flyout>
+          </Button.Flyout>
+        </Button>
+        <Button x:Name="Card" Classes="bar" Content="Card" IsEnabled="{Binding CanChangeSource}">
+          <Button.Flyout>
+            <Flyout Placement="Top">
+              <StackPanel Spacing="6" Width="300">
+                <TextBlock Classes="soft" FontSize="13" TextWrapping="Wrap"
+                           Text="These change what the card sends, and so your recordings. The usual values suit most tapes. Change them only if the brightness graph runs off its top or bottom line." />
+                <ItemsControl ItemsSource="{Binding CardControls}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="w:CardControlItem">
+                      <StackPanel>
+                        <Grid ColumnDefinitions="*,Auto">
+                          <TextBlock Text="{Binding Name}" FontSize="13" />
+                          <TextBlock Grid.Column="1" Classes="soft" Text="{Binding Text}" FontSize="13" FontFeatures="tnum" />
+                        </Grid>
+                        <Slider Maximum="{Binding Most}" Minimum="{Binding Least}" Value="{Binding Value}" AutomationProperties.Name="{Binding Name}" Margin="0,-6" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button Content="Back to the usual values" Command="{Binding ResetCardCommand}" IsVisible="{Binding HasCardControls}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                <TextBlock Text="This device has no controls of its own." FontSize="13" IsVisible="{Binding !HasCardControls}" />
+              </StackPanel>
+            </Flyout>
+          </Button.Flyout>
+        </Button>
+        <Button x:Name="Theater" Classes="bar" Content="Theater" ToolTip.Tip="Hides everything but the picture, inside this window. T switches it." />
+        <Button x:Name="PopOut" Classes="bar" Content="Pop out" ToolTip.Tip="Moves the picture to a window of its own." />
+        <Button x:Name="FullScreen" Classes="bar" Content="Full screen" ToolTip.Tip="F, or double-click the picture. Esc leaves it." />
+      </WrapPanel>
+    </Border>
+  </Grid>
+</UserControl>

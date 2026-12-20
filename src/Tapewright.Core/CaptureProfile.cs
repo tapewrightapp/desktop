@@ -13,6 +13,12 @@ public sealed record CaptureProfile(
     int Height,
     string FrameRate)
 {
+    /// <summary>Gets how pixels arrive, as ffmpeg names it. "yuyv422" is what most cards have before any conversion.</summary>
+    public string PixelFormat { get; init; } = "yuyv422";
+
+    /// <summary>Gets the pin of the socket to use, such as S-Video, or null to leave the card as it is.</summary>
+    public int? Socket { get; init; }
+
     /// <summary>I-O DATA GV-USB2 recording NTSC tapes.</summary>
     public static CaptureProfile GvUsb2Ntsc { get; } = new(
         "GV-USB2, Analog Capture",
