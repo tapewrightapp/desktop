@@ -6,6 +6,11 @@ Based on [Keep a Changelog](https://keepachangelog.com), using [Semantic Version
 
 ### Added
 
+- Audio instruments: loudness to EBU R 128, true peak, waveform, spectrum, phase correlation, DC offset, clicks and dropouts.
+- Video instruments: waveform monitor in IRE, RGB parade, vectorscope, and black, white and average levels.
+- A choice of codecs for recordings, masters and copies, with tested choices marked, and advanced encoder settings.
+- An optional download of the fast SVT-AV1 encoder, checked before use.
+- Portable builds made from Git tags, with a checksum.
 - Lossless capture settings for the I-O DATA GV-USB2.
 - Command-line recorder that logs the timing of every frame, reports missing frames,
   and stops by itself after the tape ends.
@@ -46,3 +51,9 @@ Based on [Keep a Changelog](https://keepachangelog.com), using [Semantic Version
 - Film search with 194,000 titles that works offline, and file names that Plex matches exactly.
 - Covers drawn by the app, or your own pictures.
 - Logo and app icon.
+
+### Changed
+
+- Copies use H.265 instead of H.264, which needs about a quarter less space at the same quality. H.264 can still be chosen.
+- Official technical names throughout, each with a plain explanation.
+- The licence is now the Mozilla Public License 2.0.

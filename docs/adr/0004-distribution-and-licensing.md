@@ -1,6 +1,6 @@
 # 4. Small installer, with FFmpeg fetched on first run
 
-Status: accepted, 2026-12-19
+Status: accepted, 2026-12-19. How the app is distributed, and its licence, were replaced by [ADR 12](0012-releases-and-licence.md).
 
 ## Decision
 

@@ -28,7 +28,7 @@ Before/After line are the same moment. Upscaling is too slow to do live and is o
 
 ## Measured
 
-On the GV-USB2 with an i9-10850K and a real tape: 59 to 60 pictures a second, none lost by the card, 150 to 215 ms
+On the GV-USB2 with an i9-10850K and a real tape: 59 to 60 fps, none lost by the card, 150 to 215 ms
 from the card to the screen and speakers, and no gaps in the sound.
 
 ## Compared with VirtualDub2

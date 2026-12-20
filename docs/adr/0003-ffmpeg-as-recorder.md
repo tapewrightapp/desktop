@@ -20,4 +20,4 @@ A commercial tape was recorded from start to finish: 1 hour 45 minutes, 188,509 
   the clock, which the timestamps correct in steps of 10 ms. Conversions must keep to the timestamps, or
   the sound ends up about 0.2 seconds off.
 
-VirtualDub2 is GPL, so none of its code may be copied into this MIT project.
+VirtualDub2 is GPL, so none of its code may be copied into this project.
