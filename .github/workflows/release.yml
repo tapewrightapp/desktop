@@ -95,19 +95,19 @@ jobs:
         run: ./tools/test-store-package.ps1 -Package (Get-Item artifacts/package/*.msix).FullName -Certify
         timeout-minutes: 15
       # Not part of the GitHub release. The Store workflow takes exactly this file.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: store
           path: artifacts/package/*.msix
           compression-level: 0
           retention-days: 90
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: portable
           path: artifacts/package/*.zip*
           compression-level: 0
           retention-days: 7
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: github.ref_type == 'tag'
         with:
           name: notes
