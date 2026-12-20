@@ -6,6 +6,7 @@ using Tapewright.Core.Conversion;
 using Tapewright.Recorder;
 
 const long StopBelowFreeBytes = 5L << 30;
+TimeSpan longestWait = TimeSpan.FromSeconds(15);
 
 string? output = null, ffmpeg = "ffmpeg", liveName = null, recording = null, master = null, status = null;
 TimeSpan? movieStart = null;
@@ -107,7 +108,7 @@ IReadOnlyList<string> input = simulateSeconds > 0
     ? SimulatedTape.Input(simulateSeconds, faults)
     : FfmpegCaptureArguments.CardInput(CaptureProfile.GvUsb2Ntsc);
 bool stopping = false;
-string stopReason = "ffmpeg stopped by itself";
+string stopReason = "the recording ended unexpectedly";
 using var recorder = new Process { StartInfo = start };
 await using LiveView? live = liveName is null ? null : new LiveView(liveName, () => Stop("stopped by you"));
 foreach (string argument in FfmpegCaptureArguments.Build(
@@ -172,8 +173,25 @@ Console.WriteLine("Recording. Press Play on the VCR. Ctrl+C stops early.");
 byte[] picture = new byte[MonitorPicture.Bytes];
 Stream pictures = recorder.StandardOutput.BaseStream;
 int faultsShown = 0, gapsShown = 0;
+
+// A card that is unplugged can leave ffmpeg waiting for ever, and then this loop would wait too.
+long lastPicture = Stopwatch.GetTimestamp();
+using var watchdog = new Timer(_ =>
+{
+    TimeSpan waited = Stopwatch.GetElapsedTime(Volatile.Read(ref lastPicture));
+    if (waited > longestWait)
+    {
+        Stop("the capture card stopped sending pictures");
+        if (waited > longestWait * 2)
+        {
+            recorder.Kill(); // What was recorded so far still plays.
+        }
+    }
+});
+watchdog.Change(1000, 1000);
 for (int n = 0; pictures.ReadAtLeast(picture, picture.Length, throwOnEndOfStream: false) == picture.Length; n++)
 {
+    Volatile.Write(ref lastPicture, Stopwatch.GetTimestamp());
     TimeSpan time = TimeSpan.FromSeconds((double)n / MonitorPicture.PerSecond);
     if (tape.Update(time, MonitorPicture.IsFlat(picture)))
     {
@@ -212,6 +230,7 @@ for (int n = 0; pictures.ReadAtLeast(picture, picture.Length, throwOnEndOfStream
     }
 }
 
+await watchdog.DisposeAsync();
 recorder.WaitForExit();
 foreach (string line in log.ReadNew())
 {

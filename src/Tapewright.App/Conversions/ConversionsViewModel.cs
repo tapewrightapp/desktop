@@ -12,6 +12,9 @@ namespace Tapewright.App.Conversions;
 /// <summary>Every conversion, running or finished. Each is its own program that keeps a status file.</summary>
 public sealed partial class ConversionsViewModel : ObservableObject
 {
+    // Measured on real tapes: 26 GB for the recording, 22 GB for the master and 1 GB for each copy.
+    private const double BytesPerHour = 50e9;
+
     private readonly string _folder;
     private readonly string _settingsPath;
     private readonly LibraryViewModel _library;
@@ -147,6 +150,25 @@ public sealed partial class ConversionsViewModel : ObservableObject
         }
 
         return free;
+    }
+
+    /// <summary>Returns what is wrong if a tape would not fit on the disk, or null.</summary>
+    /// <param name="minutes">How long the movie is, if known.</param>
+    public string? SpaceProblem(int? minutes)
+    {
+        // Previews add up to a quarter of an hour. The recording, the master and the copies all need room.
+        double needed = ((minutes ?? 120) + 15) / 60.0 * BytesPerHour, free;
+        try
+        {
+            free = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(Folder))!).AvailableFreeSpace;
+        }
+        catch (Exception problem) when (problem is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return $"{Folder} cannot be used. Is the disk connected?";
+        }
+
+        return free > needed ? null
+            : $"This tape needs about {needed / 1e9:0} GB in {Folder}, and {free / 1e9:0} GB is free. Make room, or choose another folder under Conversions.";
     }
 
     /// <summary>Returns where a new recording goes.</summary>

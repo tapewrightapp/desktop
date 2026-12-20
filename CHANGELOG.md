@@ -23,6 +23,8 @@ Based on [Keep a Changelog](https://keepachangelog.com), using [Semantic Version
   timing and corrected if needed.
 - A report for each tape, kept beside the master and in the library: lost frames, places worth checking, and
   how well the copies keep time. "Check again" shows later whether the master has changed.
+- A recording stops safely if the card goes silent or the disk fills up, and one cut short by a crash or
+  power cut can still be converted. Tapes that would not fit on the disk are refused before recording.
 - Conversions screen with every step, its speed and the time left, and optional details.
 - Less certain VHS editions and tapes sold in France, shown only if asked for.
 - Barcode scanning that remembers each tape, VHS editions with studio barcodes for each film, and export to a spreadsheet.

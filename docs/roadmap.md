@@ -34,4 +34,5 @@ The order may change. Nothing here is a promise.
 ## Testing
 
 - Done: simulated missing and repeated frames, sound gaps and sound drift.
-- Next: a disconnected card, a full disk and a sudden exit.
+- Done: a frozen or crashed ffmpeg, and a crashed recorder, with simulated tapes.
+- Next: unplugging a real card, and a disk that really fills up.

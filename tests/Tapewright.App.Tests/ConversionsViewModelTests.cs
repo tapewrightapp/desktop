@@ -98,6 +98,13 @@ public sealed class ConversionsViewModelTests : IDisposable
         Assert.Equal((false, true, true), (_screen.WholeTape, _screen.MovieOnly, _screen.ShowDetails));
     }
 
+    [Fact]
+    public void A_tape_that_cannot_fit_is_refused_before_recording()
+    {
+        Assert.Null(_screen.SpaceProblem(-14));
+        Assert.Contains("GB is free", _screen.SpaceProblem(int.MaxValue / 100), StringComparison.Ordinal);
+    }
+
     private static ConversionStatus Status() => new(
         "Film", null, DateTimeOffset.UtcNow.AddMinutes(-2), DateTimeOffset.UtcNow, false, TimeSpan.FromMinutes(100),
         [new StepStatus("Make the lossless master", StepState.Working, TimeSpan.FromMinutes(25), 15, TimeSpan.FromMinutes(2), null)],

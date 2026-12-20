@@ -167,6 +167,13 @@ public sealed partial class RecordingViewModel(string liveName, LibraryViewModel
             }
             else
             {
+                if (conversions.SpaceProblem(Choice?.Tape?.Minutes) is { } problem)
+                {
+                    IsBusy = false;
+                    Message = problem;
+                    return;
+                }
+
                 string name = conversions.FreeName(Choice?.Tape?.PlexName ?? $"Tape {DateTime.Now:yyyy-MM-dd HH.mm}");
                 string recording = conversions.RecordingPath(name);
                 Directory.CreateDirectory(Path.GetDirectoryName(recording)!);

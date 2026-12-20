@@ -397,7 +397,7 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
         {
             int last = places[^1] + 1, size = Math.Max(1800, last / (PiecesAtOnce * 6) / 5 * 5);
             var starts = new List<(int Frame, int Place)>();
-            for (int wanted = 0; wanted < last - (size / 2); wanted += size)
+            for (int wanted = 0; wanted == 0 || wanted < last - (size / 2); wanted += size)
             {
                 int place = wanted, frame = 0;
                 while (place > 0 && ((frame = Array.BinarySearch(places, place - WarmUp)) < 0 || times[frame] - times[frame - 1] > 0.045))
