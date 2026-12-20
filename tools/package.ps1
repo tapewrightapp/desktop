@@ -11,7 +11,7 @@ $folder = Join-Path $Out $name
 function Compress-Folder {
     $zip = "$folder.zip"
     Compress-Archive $folder $zip -Force
-    "{0}  {1}" -f (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower(), (Split-Path $zip -Leaf) | Set-Content "$zip.sha256"
+    "{0}  {1}`n" -f (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower(), (Split-Path $zip -Leaf) | Set-Content "$zip.sha256" -NoNewline # sha256sum cannot read Windows line ends.
     "$zip  $([math]::Round((Get-Item $zip).Length / 1MB)) MB"
 }
 
