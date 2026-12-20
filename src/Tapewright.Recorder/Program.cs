@@ -7,7 +7,7 @@ using Tapewright.Recorder;
 
 const long StopBelowFreeBytes = 5L << 30;
 
-string? output = null, ffmpeg = "ffmpeg", liveName = null, recording = null, status = null;
+string? output = null, ffmpeg = "ffmpeg", liveName = null, recording = null, master = null, status = null;
 TimeSpan? movieStart = null;
 int? movieMinutes = null;
 long? tapeId = null;
@@ -35,6 +35,7 @@ try
                 break;
             case "--live": liveName = value; break;
             case "--convert": recording = Path.GetFullPath(value); break;
+            case "--check": master = Path.GetFullPath(value); break;
             case "--copies": copies = Enum.Parse<ViewingCopies>(value, ignoreCase: true); break;
             case "--movie-minutes": movieMinutes = int.Parse(value, CultureInfo.InvariantCulture); break;
             case "--movie-from": movieStart = TimeSpan.Parse(value, CultureInfo.InvariantCulture); break;
@@ -45,7 +46,7 @@ try
         }
     }
 
-    _ = output ?? throw new FormatException("--output is required");
+    output ??= master ?? throw new FormatException("--output is required");
 }
 catch (Exception problem) when (problem is FormatException or ArgumentException)
 {
@@ -55,13 +56,29 @@ catch (Exception problem) when (problem is FormatException or ArgumentException)
         "[--max-minutes 300] [--live name] [--simulate-seconds 10] " +
         "[--simulate-faults MissingFrames,RepeatedFrames,SoundGap,SoundDrift]\n" +
         "   or: tapewright-recorder --convert tape.mkv --output \"folder/The Movie (1994)\" [--copies WholeTape,MovieOnly] " +
-        "[--movie-minutes 88] [--movie-from 00:11:00] [--nvidia false] [--status file.json] [--ffmpeg path]");
+        "[--movie-minutes 88] [--movie-from 00:11:00] [--nvidia false] [--status file.json] [--ffmpeg path]\n" +
+        "   or: tapewright-recorder --check master.mkv [--status file.json] [--ffmpeg path]");
     return 2;
+}
+
+if (master is not null)
+{
+    return await RunAsync((converter, cancel) => converter.CheckAgainAsync(master, status, tapeId, cancel));
 }
 
 if (recording is not null)
 {
-    return await ConvertAsync(recording);
+    return await RunAsync((converter, cancel) => converter.ConvertAsync(
+        new ConversionRequest(recording, Path.GetDirectoryName(output)!, Path.GetFileName(output)!)
+        {
+            Copies = copies,
+            MovieMinutes = movieMinutes,
+            MovieStart = movieStart,
+            UseNvidia = useNvidia,
+            TapeId = tapeId,
+            StatusFile = status,
+        },
+        cancel));
 }
 
 string timingLog = Path.ChangeExtension(output, ".frames.txt");
@@ -230,7 +247,7 @@ foreach (SoundGap gap in report.SoundGaps)
 
 return recorder.ExitCode == 0 && report.Frames > 0 ? 0 : 1;
 
-async Task<int> ConvertAsync(string tape)
+async Task<int> RunAsync(Func<TapeConverter, CancellationToken, Task> work)
 {
     using var cancel = new CancellationTokenSource();
     Console.CancelKeyPress += (_, e) =>
@@ -242,17 +259,7 @@ async Task<int> ConvertAsync(string tape)
     {
         using var awake = new SleepBlocker();
         var converter = new TapeConverter(ffmpeg, line => Console.WriteLine($"{DateTime.Now:HH:mm:ss}  {line}"));
-        await converter.ConvertAsync(
-            new ConversionRequest(tape, Path.GetDirectoryName(output)!, Path.GetFileName(output))
-            {
-                Copies = copies,
-                MovieMinutes = movieMinutes,
-                MovieStart = movieStart,
-                UseNvidia = useNvidia,
-                TapeId = tapeId,
-                StatusFile = status,
-            },
-            cancel.Token);
+        await work(converter, cancel.Token);
         return 0;
     }
     catch (Exception problem) when (problem is IOException or InvalidDataException or Win32Exception or OperationCanceledException)

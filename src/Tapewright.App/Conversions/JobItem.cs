@@ -37,6 +37,15 @@ public sealed partial class JobItem(string path) : ObservableObject
     [ObservableProperty]
     public partial bool HasFiles { get; set; }
 
+    /// <summary>Gets or sets what the checks found, once they are done.</summary>
+    [ObservableProperty]
+    public partial ReportItem? Report { get; set; }
+
+    /// <summary>Gets the finished master, if this job made one.</summary>
+    public string? Master => Status?.Report is null ? null : Status.Files.FirstOrDefault(f => f.EndsWith(".mkv", StringComparison.OrdinalIgnoreCase));
+
+    public bool CanCheck => !IsWorking && Master is not null;
+
     public bool CanRetry => HasProblem && !IsWorking && File.Exists(Path + ".args");
 
     public bool CanClear => !IsWorking;
@@ -51,7 +60,7 @@ public sealed partial class JobItem(string path) : ObservableObject
     internal void Show(ConversionStatus status, DateTimeOffset now)
     {
         Status = status;
-        Title = status.Title.Split(" {")[0]; // Plex needs the rest, people do not.
+        Title = status.Title.Split(" {")[0] + (status.Title.EndsWith("{check}", StringComparison.Ordinal) ? ", checked again" : string.Empty);
         Started = status.Started;
         bool vanished = !status.Finished && status.Problem is null && now - status.Updated > Silence;
         HasProblem = status.Problem is not null || vanished;
@@ -73,6 +82,8 @@ public sealed partial class JobItem(string path) : ObservableObject
         }
 
         HasFiles = Files.Count > 0;
+        Report ??= status.Report is { } report ? new ReportItem(report) : null;
+        OnPropertyChanged(nameof(CanCheck));
         Summary = vanished ? "Stopped unexpectedly. Your recording is safe, and you can try again."
             : status.Problem ?? (status.Finished ? $"Finished in {Length(status.Updated - status.Started)}"
             : status.IsRecording ? "Being made while the tape records"

@@ -60,9 +60,11 @@ public sealed class ConversionsViewModelTests : IDisposable
     [Fact]
     public void A_finished_tape_is_marked_as_recorded_once()
     {
-        ConversionStatus finished = Status() with { TapeId = Tape.Id, Finished = true, Files = [@"C:\tapes\The Lion King.mp4"] };
+        var report = new TapeReport("1", DateTimeOffset.UtcNow, 183154, 2, [new(TimeSpan.FromSeconds(368), "2 frames lost")], new Dictionary<string, string>(), "ab");
+        ConversionStatus finished = Status() with { TapeId = Tape.Id, Finished = true, Files = [@"C:\tapes\The Lion King.mp4"], Report = report };
         Assert.Equal("The Lion King.mp4", Assert.Single(Show(finished).Files));
         Assert.NotNull(Tape.Recorded);
+        Assert.Equal("0:06:08   2 frames lost", Assert.Single(_library.Selected!.Report!.Moments));
 
         _library.ToggleRecordedCommand.Execute(null);
         _screen = new ConversionsViewModel(_home, _library);

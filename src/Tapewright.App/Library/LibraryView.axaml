@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:Tapewright.App.Controls"
+             xmlns:conv="using:Tapewright.App.Conversions"
              xmlns:l="using:Tapewright.App.Library"
              xmlns:lib="using:Tapewright.Library"
              x:Class="Tapewright.App.Library.LibraryView"
@@ -124,6 +125,17 @@
                       Command="{Binding #View.((l:LibraryViewModel)DataContext).ToggleVerifiedCommand}" />
             <TextBlock Grid.Column="1" Classes="soft" Text="{Binding VerifiedOn}" VerticalAlignment="Center" />
           </Grid>
+          <StackPanel Spacing="6" Margin="0,10,0,0" DataContext="{Binding Report}" x:DataType="conv:ReportItem" IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <TextBlock Classes="soft" Text="{Binding Findings}" FontSize="13" LineHeight="19" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding MomentsTitle}" FontSize="13" FontWeight="Medium" TextWrapping="Wrap" />
+            <ItemsControl ItemsSource="{Binding Moments}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                  <SelectableTextBlock Text="{Binding}" Foreground="{StaticResource TextSoft}" FontSize="13" FontFeatures="tnum" TextWrapping="Wrap" Margin="0,1" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
           <StackPanel DataContext="{Binding #View.DataContext}" x:DataType="l:LibraryViewModel" Margin="0,12,0,0"
                       IsVisible="{Binding EditionStatus, Converter={x:Static ObjectConverters.IsNotNull}}">
             <TextBlock Classes="soft" Text="{Binding EditionStatus}" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,6" />

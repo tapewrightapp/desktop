@@ -49,6 +49,8 @@
                     <Button Content="Show in folder" IsVisible="{Binding HasFiles}" Click="OnShowFolder" />
                     <Button Content="Try again" IsVisible="{Binding CanRetry}"
                             Command="{Binding $parent[v:ConversionsView].((v:ConversionsViewModel)DataContext).RetryCommand}" CommandParameter="{Binding}" />
+                    <Button Content="Check again" IsVisible="{Binding CanCheck}" ToolTip.Tip="Plays the whole master, to see whether it has changed since it was made."
+                            Command="{Binding $parent[v:ConversionsView].((v:ConversionsViewModel)DataContext).CheckCommand}" CommandParameter="{Binding}" />
                     <Button Content="Stop" IsVisible="{Binding IsWorking}" ToolTip.Tip="Stops making files. The recording is kept."
                             Command="{Binding $parent[v:ConversionsView].((v:ConversionsViewModel)DataContext).StopCommand}" CommandParameter="{Binding}" />
                     <Button Content="Clear" IsVisible="{Binding CanClear}" ToolTip.Tip="Takes this off the list. The files stay."
@@ -87,6 +89,18 @@
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
+
+                <StackPanel Spacing="6" DataContext="{Binding Report}" x:DataType="v:ReportItem" IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}">
+                  <TextBlock Classes="soft" Text="{Binding Findings}" FontSize="13" LineHeight="19" TextWrapping="Wrap" />
+                  <TextBlock Text="{Binding MomentsTitle}" FontSize="13" FontWeight="Medium" TextWrapping="Wrap" />
+                  <ItemsControl ItemsSource="{Binding Moments}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="x:String">
+                        <SelectableTextBlock Text="{Binding}" Foreground="{StaticResource TextSoft}" FontSize="13" FontFeatures="tnum" TextWrapping="Wrap" Margin="0,1" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
 
                 <SelectableTextBlock Text="{Binding Log}" FontFamily="Cascadia Mono, Consolas, monospace" FontSize="12" LineHeight="18"
                                      Foreground="{StaticResource TextSoft}" TextWrapping="Wrap"

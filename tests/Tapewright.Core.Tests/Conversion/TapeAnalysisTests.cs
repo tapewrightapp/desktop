@@ -94,6 +94,42 @@ public class TapeAnalysisTests
         Assert.Contains("START=642500\nEND=5930500\ntitle=Movie", chapters, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Lists_the_places_worth_checking()
+    {
+        double[] times = [.. Enumerable.Range(0, 3600).Select(i => i * Frame)];
+        byte[] pictures = new byte[times.Length * Fingerprints.Size];
+        var random = new Random(2);
+        random.NextBytes(pictures);
+        pictures.AsSpan(900 * Fingerprints.Size, 240 * Fingerprints.Size).Clear(); // No picture from 30 to 38 s.
+        for (int i = 1501; i < 1560; i++)
+        {
+            pictures.AsSpan(1500 * Fingerprints.Size, Fingerprints.Size).CopyTo(pictures.AsSpan(i * Fingerprints.Size));
+        }
+
+        List<int> kept = [.. Enumerable.Range(0, 3600).Where(i => i is not (2100 or 2160 or 2161 or 3000))];
+        var tape = new Fingerprints([.. kept.SelectMany(i => pictures[(i * Fingerprints.Size)..((i + 1) * Fingerprints.Size)])], [.. kept.Select(i => times[i])]);
+        short[] sound = MemoryMarshal.Cast<byte, short>(Noise(120)).ToArray();
+        sound.AsSpan(80 * SyncCheck.SoundRate, 15 * SyncCheck.SoundRate).Clear(); // Too short to mention.
+        sound.AsSpan(5 * SyncCheck.SoundRate, 21 * SyncCheck.SoundRate).Clear();
+
+        IReadOnlyList<Moment> moments = TapeReport.Find(tape, sound, new TapeContents(TimeSpan.Zero, TimeSpan.FromSeconds(120), null));
+
+        Assert.Equal(
+            [(5, "No sound for 21 seconds"), (30, "No picture for 8 seconds"), (50, "The picture stands still for 2 seconds"), (70, "3 frames lost"), (100, "1 frame lost")],
+            moments.Select(m => ((int)Math.Round(m.At.TotalSeconds), m.Text)));
+        Assert.Equal(4, TapeReport.CountLost(tape.Times));
+    }
+
+    [Fact]
+    public void A_report_survives_being_saved()
+    {
+        var report = new TapeReport("1", DateTimeOffset.UnixEpoch, 5, 1, [new(TimeSpan.FromSeconds(3), "1 frame lost")], new Dictionary<string, string> { ["a.mp4"] = "good" }, "ab");
+        TapeReport read = TapeReport.Parse(report.ToJson())!;
+        Assert.Equal((report.Moments[0], "good", "ab"), (read.Moments[0], read.Copies["a.mp4"], read.Fingerprint));
+        Assert.Null(TapeReport.Parse("{"));
+    }
+
     // A dark picture with part of it lit.
     private static Fingerprints Make(int seconds, Func<double, double> lit)
     {

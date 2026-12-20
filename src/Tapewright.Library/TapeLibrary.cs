@@ -55,6 +55,17 @@ public sealed class TapeLibrary : IDisposable
         """,
 
         "ALTER TABLE tape ADD COLUMN edition TEXT;",
+
+        // What the checks of a tape's files found. Each check is kept, newest last.
+        """
+        CREATE TABLE evidence (
+            id INTEGER PRIMARY KEY,
+            tape_id INTEGER NOT NULL REFERENCES tape (id) ON DELETE CASCADE,
+            saved_utc TEXT NOT NULL,
+            report TEXT NOT NULL
+        ) STRICT;
+        CREATE INDEX evidence_tape ON evidence (tape_id);
+        """,
     ];
 
     private readonly SqliteConnection _db;
@@ -180,6 +191,18 @@ public sealed class TapeLibrary : IDisposable
     public void SetCover(long id, byte[] image) => Run(
         "INSERT INTO cover VALUES ($id, $image) ON CONFLICT (tape_id) DO UPDATE SET image = excluded.image",
         ("$id", id), ("$image", image));
+
+    /// <summary>Keeps what the checks of a tape's files found.</summary>
+    public void AddEvidence(long id, string report) => Run(
+        "INSERT INTO evidence (tape_id, saved_utc, report) VALUES ($id, $now, $report)",
+        ("$id", id), ("$now", Now()), ("$report", report));
+
+    /// <summary>Returns the newest report about a tape's files, or null.</summary>
+    public string? Evidence(long id)
+    {
+        using SqliteCommand command = Command("SELECT report FROM evidence WHERE tape_id = $id ORDER BY id DESC LIMIT 1", ("$id", id));
+        return command.ExecuteScalar() as string;
+    }
 
     public void Dispose() => _db.Dispose();
 

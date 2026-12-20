@@ -47,6 +47,9 @@ public sealed record ConversionStatus(
     bool Finished,
     string? Problem)
 {
+    /// <summary>Gets what the checks found, once they are done.</summary>
+    public TapeReport? Report { get; init; }
+
     /// <summary>Reads a status file, or returns null if it is missing, unfinished or damaged.</summary>
     public static ConversionStatus? Read(string path)
     {

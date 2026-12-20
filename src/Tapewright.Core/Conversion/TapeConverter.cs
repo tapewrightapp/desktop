@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 
 namespace Tapewright.Core.Conversion;
 
@@ -116,6 +117,44 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
         }
     }
 
+    /// <summary>Plays a master from start to end, and compares it with the report made when it was new.</summary>
+    /// <exception cref="InvalidDataException">The master has changed, is damaged, or has no report.</exception>
+    public async Task CheckAgainAsync(string master, string? statusFile, long? tapeId = null, CancellationToken cancel = default)
+    {
+        ArgumentNullException.ThrowIfNull(master);
+
+        await using var progress = new ConversionProgress(Path.GetFileNameWithoutExtension(master) + " {check}", tapeId, statusFile, say);
+        string work = Directory.CreateTempSubdirectory("tapewright-check-").FullName;
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        progress.StopRequested += stop.Cancel;
+        try
+        {
+            ConversionStep step = progress.Add("Compare every frame with the day it was made");
+            TapeReport report = TapeReport.Read(TapeReport.PathFor(master))
+                ?? throw new InvalidDataException("This master has no report to compare it with.");
+            progress.Length = TimeSpan.FromSeconds(report.Frames / FrameGrid.FramesPerSecond);
+            await step.RunAsync(async () =>
+            {
+                string pictures = Path.Combine(work, "pictures.txt"), sound = Path.Combine(work, "sound.txt");
+                await new Ffmpeg(ffmpegProgram, progress.Log).RunAsync(
+                    "Checking the master", ["-i", master, .. MasterFile.Hashes(pictures, sound)], step.Report, idle: CaptureCard.IsInUse, cancel: stop.Token);
+                return TapeReport.FingerprintOf(pictures, sound) == report.Fingerprint
+                    ? $"all {report.Frames:N0} frames and the sound are unchanged"
+                    : throw new InvalidDataException("This master is not the same as when it was made. Make it again from the recording, or restore a backup.");
+            });
+            progress.Finish(null);
+        }
+        catch (Exception problem)
+        {
+            progress.Finish(problem is OperationCanceledException ? "Stopped." : problem.Message);
+            throw;
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
     private static string Seconds(double time) => time.ToString("0.######", CultureInfo.InvariantCulture);
 
     private sealed class Job(string ffmpeg, ConversionRequest request, ConversionProgress progress, string work, CancellationToken cancel)
@@ -125,6 +164,7 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
         private readonly bool _live = GrowingFile.IsBeingWritten(request.Recording);
         private readonly bool _gentle = CaptureCard.IsInUse || GrowingFile.IsBeingWritten(request.Recording);
         private readonly Ffmpeg _ffmpeg = new(ffmpeg, progress.Log);
+        private readonly Dictionary<string, string> _copies = [];
         private bool _nvidia;
 
         public async Task RunAsync(string master, string whole, string movie)
@@ -148,6 +188,7 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
             ConversionStep? picture = copies ? progress.Add("Make the viewing copy") : null;
             ConversionStep? contents = copies ? progress.Add("Find previews and blank ends") : null;
             ConversionStep? finishing = copies ? progress.Add("Check picture and sound together") : null;
+            ConversionStep looking = progress.Add("Look for places worth checking");
 
             string made = At("master.mkv");
             Task makeMaster = making.RunAsync(() => MakeMasterAsync(made, making));
@@ -157,10 +198,38 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
             Task watch = WatchRecordingAsync();
             await WhenAllOrFirstProblem([makeMaster, checkMaster, makePicture, makeSound, watch]);
 
+            Fingerprints tape = new(await File.ReadAllBytesAsync(At("tape.gray"), cancel), MasterFile.Times(At("before.txt")));
+            byte[] sound = copies ? await File.ReadAllBytesAsync(At("tape.sound"), cancel) : [];
+            TapeContents? found = null;
             if (copies)
             {
-                await FinishCopiesAsync(whole, movie, contents!, finishing!);
+                found = await FindContentsAsync(tape, contents!);
+                await FinishCopiesAsync(whole, movie, found, tape, sound, finishing!);
             }
+
+            await looking.RunAsync(() => ReportAsync(master, tape, sound, found ?? TapeContents.Find(tape)));
+        }
+
+        private async Task<string> ReportAsync(string master, Fingerprints tape, byte[] sound, TapeContents? contents)
+        {
+            IReadOnlyList<Moment> moments = contents is null ? []
+                : await Task.Run(() => TapeReport.Find(tape, MemoryMarshal.Cast<byte, short>(sound), contents), cancel);
+            var report = new TapeReport(
+                TapeReport.ThisVersion,
+                DateTimeOffset.UtcNow,
+                tape.Count,
+                TapeReport.CountLost(tape.Times),
+                moments,
+                _copies,
+                TapeReport.FingerprintOf(At("after.txt"), At("after-sound.txt")));
+            progress.Report = report;
+            await File.WriteAllTextAsync(TapeReport.PathFor(master), report.ToJson(), cancel);
+            return moments.Count switch
+            {
+                0 => "nothing to look at",
+                1 => "1 place",
+                int many => $"{many} places",
+            };
         }
 
         private static async Task WhenAllOrFirstProblem(List<Task> tasks)
@@ -390,9 +459,8 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
             }
         }
 
-        private async Task FinishCopiesAsync(string whole, string movie, ConversionStep finding, ConversionStep checking)
+        private async Task<TapeContents> FindContentsAsync(Fingerprints tape, ConversionStep finding)
         {
-            Fingerprints tape = new(await File.ReadAllBytesAsync(At("tape.gray"), cancel), MasterFile.Times(At("before.txt")));
             TapeContents contents = null!;
             await finding.RunAsync(() => Task.Run(() =>
             {
@@ -402,8 +470,12 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
                 return $"tape {contents.Start:h\\:mm\\:ss} to {contents.End:h\\:mm\\:ss}, "
                     + (contents.Movie is { } at ? $"movie from {at:h\\:mm\\:ss}" : request.MovieMinutes is null ? "length of the movie unknown" : "start of the movie not found");
             }));
+            return contents;
+        }
 
-            byte[] sound = await File.ReadAllBytesAsync(At("tape.sound"), cancel);
+        private async Task FinishCopiesAsync(
+            string whole, string movie, TapeContents contents, Fingerprints tape, byte[] sound, ConversionStep checking)
+        {
             bool movieOnly = request.Copies.HasFlag(ViewingCopies.MovieOnly) && contents.Movie is not null;
             await checking.RunAsync(async () =>
             {
@@ -447,6 +519,7 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
                     File.Move(made, copy);
                     progress.AddFile(copy);
                     results.Add(sync.Places > 0 ? Describe(sync) : "too little movement to measure");
+                    _copies[Path.GetFileName(copy)] = results[^1];
                 }
 
                 return string.Join("; ", results.Distinct());

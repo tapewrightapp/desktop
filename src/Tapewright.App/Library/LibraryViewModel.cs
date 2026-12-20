@@ -3,6 +3,8 @@ using System.Globalization;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Tapewright.App.Conversions;
+using Tapewright.Core.Conversion;
 using Tapewright.Library;
 
 namespace Tapewright.App.Library;
@@ -152,12 +154,14 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     internal IReadOnlyList<Tape> Recordable => [.. Owned.Select(t => t.Tape)];
 
     /// <summary>Marks a tape as recorded once its files are finished.</summary>
-    internal void MarkRecorded(long id)
+    internal void MarkRecorded(long id, TapeReport report)
     {
         if (_all.FirstOrDefault(t => t.Tape.Id == id) is { } item)
         {
             _library.SetRecorded(id, true);
+            _library.AddEvidence(id, report.ToJson());
             item.Tape = _library.All().First(t => t.Id == id);
+            item.Report = new ReportItem(report);
             Refresh();
         }
     }
@@ -376,7 +380,11 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
 
     private TapeItem Load(Tape tape)
     {
-        var item = new TapeItem(tape) { Picture = _library.Cover(tape.Id) is { } image ? Picture(image) : null };
+        var item = new TapeItem(tape)
+        {
+            Picture = _library.Cover(tape.Id) is { } image ? Picture(image) : null,
+            Report = _library.Evidence(tape.Id) is { } json && TapeReport.Parse(json) is { } report ? new ReportItem(report) : null,
+        };
         item.Edited += changed =>
         {
             _library.SaveDetails(changed.Tape);

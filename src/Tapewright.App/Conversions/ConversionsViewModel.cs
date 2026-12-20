@@ -90,7 +90,10 @@ public sealed partial class ConversionsViewModel : ObservableObject
             if (status.Finished && status.TapeId is { } tape && !File.Exists(seen))
             {
                 File.WriteAllText(seen, string.Empty); // So undoing the mark by hand stays undone.
-                _library.MarkRecorded(tape);
+                if (status.Report is { } report)
+                {
+                    _library.MarkRecorded(tape, report);
+                }
             }
         }
 
@@ -151,6 +154,19 @@ public sealed partial class ConversionsViewModel : ObservableObject
 
     [RelayCommand]
     private static void Stop(JobItem job) => File.WriteAllText(job.Path + ".stop", string.Empty);
+
+    /// <summary>Plays a finished master again, to see whether it has changed since it was made.</summary>
+    [RelayCommand]
+    private void Check(JobItem job)
+    {
+        if (job.Master is { } master)
+        {
+            string status = Path.Combine(_folder, $"{DateTime.Now:yyyyMMdd-HHmmss-fff}.json");
+            string[] arguments = ["--check", master, "--status", status];
+            File.WriteAllLines(status + ".args", arguments);
+            Launch(new JobItem(status) { Title = job.Title + ", checked again" }, arguments);
+        }
+    }
 
     [RelayCommand]
     private void Retry(JobItem job)

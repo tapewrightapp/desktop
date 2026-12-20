@@ -18,13 +18,14 @@ Keep the user's tapes in one [SQLite](https://sqlite.org) file, through Microsof
 
 - **LiteDB** is written in C#, but only .NET programs can read its files.
 - **DuckDB** is built for analysing large tables, not for many small changes.
-- **Entity Framework** adds a large layer over what is currently two tables.
+- **Entity Framework** adds a large layer over what is currently three tables.
 
 ## What "Verified" will mean
 
-For now the user ticks it. Once the app records real tapes, it will need evidence: the card delivered
-everything, the whole master plays, the file is unchanged, and the user approved any flagged moments.
-Each check will be kept with its date and app version, and a later failure will remove the mark.
+The user ticks it, with evidence next to it: whether the card delivered everything, whether the whole master
+matches the recording, how well the copies keep time, and places worth checking. Every report is kept with its
+date and app version. The same report sits beside the master, with a fingerprint of every frame and the sound,
+so a master can be checked again years later without the library.
 
 ## Details
 

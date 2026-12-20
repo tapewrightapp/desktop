@@ -34,6 +34,9 @@ internal sealed class ConversionProgress : IAsyncDisposable
     /// <summary>Gets or sets a value indicating whether the tape is still being recorded.</summary>
     public bool IsRecording { get; set; }
 
+    /// <summary>Gets or sets what the checks found.</summary>
+    public TapeReport? Report { get; set; }
+
     public ConversionStep Add(string name)
     {
         lock (_lock)
@@ -106,7 +109,10 @@ internal sealed class ConversionProgress : IAsyncDisposable
         {
             status = new ConversionStatus(
                 _title, _tapeId, _started, DateTimeOffset.UtcNow, IsRecording, Length,
-                [.. _steps.Select(s => s.Status)], [.. _log], [.. _files], _finished, _problem);
+                [.. _steps.Select(s => s.Status)], [.. _log], [.. _files], _finished, _problem)
+            {
+                Report = Report,
+            };
         }
 
         try

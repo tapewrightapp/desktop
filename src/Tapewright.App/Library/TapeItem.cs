@@ -1,6 +1,7 @@
 using System.Globalization;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Tapewright.App.Conversions;
 using Tapewright.Library;
 
 namespace Tapewright.App.Library;
@@ -16,6 +17,10 @@ public sealed partial class TapeItem(Tape tape) : ObservableObject
     /// <summary>Gets or sets the user's own picture of the box, if there is one.</summary>
     [ObservableProperty]
     public partial Bitmap? Picture { get; set; }
+
+    /// <summary>Gets or sets what the checks of its files found, if it was recorded with Tapewright.</summary>
+    [ObservableProperty]
+    public partial ReportItem? Report { get; set; }
 
     public string Title => Tape.Title;
 
