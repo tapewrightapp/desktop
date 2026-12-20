@@ -30,6 +30,9 @@ LAST_YEAR = 2007
 # How long a kept answer counts as recent. Old films change little.
 RECENT = 7 * 24 * 3600
 
+# What goes wrong when Wikidata is busy.
+FAILURES = (urllib.error.URLError, http.client.HTTPException, TimeoutError)
+
 KINDS = {
     "Q11424": "film",
     "Q29168811": "film",  # animated feature film
@@ -59,16 +62,29 @@ def spans(kind):
     return zip(edges, edges[1:]) if kind == "Q11424" else [(1888, 1980), (1980, 1995), (1995, LAST_YEAR)]
 
 
-def rows(query, user_agent, answers):
+def films_of(item, date, first, last, user_agent, answers):
+    """Asks for the years before last. If that is too much for Wikidata, it asks for half of them at a time."""
+    single = last - first <= 1
+    try:
+        return rows(QUERY % (item, date, first, last), user_agent, answers, 6 if single else 2)
+    except FAILURES:
+        if single:
+            raise
+        middle = (first + last) // 2
+        print(f"Splitting {first}-{last - 1}", flush=True)
+        return [row for part in ((first, middle), (middle, last)) for row in films_of(item, date, *part, user_agent, answers)]
+
+
+def rows(query, user_agent, answers, attempts):
     if not answers:
-        return read(ask(query, user_agent))
+        return read(ask(query, user_agent, attempts))
     answers.mkdir(parents=True, exist_ok=True)
     kept = answers / f"{hashlib.sha256(query.encode()).hexdigest()[:16]}.csv"
     if kept.exists() and time.time() - kept.stat().st_mtime < RECENT:
         return read(kept.read_text("utf-8"))
     try:
-        text = ask(query, user_agent)
-    except (urllib.error.URLError, http.client.HTTPException, TimeoutError):
+        text = ask(query, user_agent, attempts)
+    except FAILURES:
         if not kept.exists():
             raise
         day = datetime.date.fromtimestamp(kept.stat().st_mtime)
@@ -84,13 +100,13 @@ def read(text):
     return list(csv.DictReader(io.StringIO(text)))
 
 
-def ask(query, user_agent):
+def ask(query, user_agent, attempts):
     request = urllib.request.Request(
         ENDPOINT,
         data=urllib.parse.urlencode({"query": query}).encode(),
         headers={"User-Agent": user_agent, "Accept": "text/csv"},
     )
-    for attempt in range(6):
+    for attempt in range(attempts):
         try:
             with urllib.request.urlopen(request, timeout=70) as answer:
                 text = answer.read().decode("utf-8")
@@ -100,9 +116,9 @@ def ask(query, user_agent):
                     raise TimeoutError("Wikidata stopped in the middle of its answer")
                 time.sleep(1)  # Be gentle with a shared service.
                 return text
-        except (urllib.error.URLError, http.client.HTTPException, TimeoutError) as problem:
+        except FAILURES as problem:
             print(f"Attempt {attempt + 1}: {problem!r}", flush=True)
-            if attempt == 5:
+            if attempt == attempts - 1:
                 raise
             time.sleep(5 * (attempt + 1))
 
@@ -118,7 +134,7 @@ def main():
     for item, kind in KINDS.items():
         date = "P580" if item == "Q5398426" else "P577"  # A series has a start, not a release.
         for first, last in spans(item):
-            found = rows(QUERY % (item, date, first, last), options.user_agent, options.answers)
+            found = films_of(item, date, first, last, options.user_agent, options.answers)
             print(f"{kind:5} {first}-{last - 1}: {len(found)} rows", flush=True)
             for row in found:
                 number = int(row["f"].rsplit("Q", 1)[1])
