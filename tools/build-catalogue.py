@@ -4,12 +4,15 @@ Wikidata's data is CC0, which puts it in the public domain. Only facts are taken
 running times and ID numbers. No posters, plots or other creative work.
 
     python tools/build-catalogue.py movies.db
+
+With --answers, each answer is kept in that folder. A recent one is used again, and an older one if Wikidata is down.
 """
 
 import argparse
 import contextlib
 import csv
 import datetime
+import hashlib
 import http.client
 import io
 import pathlib
@@ -23,6 +26,9 @@ ENDPOINT = "https://query.wikidata.org/sparql"
 
 # The last big studio release on VHS was in 2006.
 LAST_YEAR = 2007
+
+# How long a kept answer counts as recent. Old films change little.
+RECENT = 7 * 24 * 3600
 
 KINDS = {
     "Q11424": "film",
@@ -53,6 +59,31 @@ def spans(kind):
     return zip(edges, edges[1:]) if kind == "Q11424" else [(1888, 1980), (1980, 1995), (1995, LAST_YEAR)]
 
 
+def rows(query, user_agent, answers):
+    if not answers:
+        return read(ask(query, user_agent))
+    answers.mkdir(parents=True, exist_ok=True)
+    kept = answers / f"{hashlib.sha256(query.encode()).hexdigest()[:16]}.csv"
+    if kept.exists() and time.time() - kept.stat().st_mtime < RECENT:
+        return read(kept.read_text("utf-8"))
+    try:
+        text = ask(query, user_agent)
+    except (urllib.error.URLError, http.client.HTTPException, TimeoutError):
+        if not kept.exists():
+            raise
+        day = datetime.date.fromtimestamp(kept.stat().st_mtime)
+        print(f"::warning::Wikidata did not answer. Used its answer of {day}.", flush=True)
+        return read(kept.read_text("utf-8"))
+    part = kept.with_suffix(".part")
+    part.write_text(text, "utf-8", newline="")
+    part.replace(kept)
+    return read(text)
+
+
+def read(text):
+    return list(csv.DictReader(io.StringIO(text)))
+
+
 def ask(query, user_agent):
     request = urllib.request.Request(
         ENDPOINT,
@@ -67,7 +98,8 @@ def ask(query, user_agent):
                     raise TimeoutError("Wikidata ran out of time")
                 if not text.endswith("\n"):
                     raise TimeoutError("Wikidata stopped in the middle of its answer")
-                return list(csv.DictReader(io.StringIO(text)))
+                time.sleep(1)  # Be gentle with a shared service.
+                return text
         except (urllib.error.URLError, http.client.HTTPException, TimeoutError) as problem:
             print(f"Attempt {attempt + 1}: {problem!r}", flush=True)
             if attempt == 5:
@@ -79,15 +111,16 @@ def main():
     options = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     options.add_argument("output", type=pathlib.Path)
     options.add_argument("--user-agent", default="film-catalogue-builder/1.0")
+    options.add_argument("--answers", type=pathlib.Path)
     options = options.parse_args()
 
     films = {}
     for item, kind in KINDS.items():
         date = "P580" if item == "Q5398426" else "P577"  # A series has a start, not a release.
         for first, last in spans(item):
-            rows = ask(QUERY % (item, date, first, last), options.user_agent)
-            print(f"{kind:5} {first}-{last - 1}: {len(rows)} rows", flush=True)
-            for row in rows:
+            found = rows(QUERY % (item, date, first, last), options.user_agent, options.answers)
+            print(f"{kind:5} {first}-{last - 1}: {len(found)} rows", flush=True)
+            for row in found:
                 number = int(row["f"].rsplit("Q", 1)[1])
                 if row["fLabel"] == f"Q{number}" or not row["imdb"].startswith("tt"):
                     continue  # No English title, or not an ID for a film.
@@ -101,7 +134,6 @@ def main():
                 if row["minutes"]:
                     with contextlib.suppress(ValueError):
                         film["minutes"] = film["minutes"] or round(float(row["minutes"])) or None
-            time.sleep(1)
 
     options.output.unlink(missing_ok=True)
     with contextlib.closing(sqlite3.connect(options.output)) as db:

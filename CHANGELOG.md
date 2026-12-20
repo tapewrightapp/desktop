@@ -23,7 +23,7 @@ Based on [Keep a Changelog](https://keepachangelog.com), using [Semantic Version
 - The licence texts of Avalonia, the Inter typeface, SQLite and three more libraries were named but not included.
 - The checksum file could not be read by `sha256sum`.
 - Windows is told that the app is sharp on high-resolution screens, which the Store checks for.
-- Building the film list stopped when Wikidata's answer was cut off. It now asks again.
+- Building the film list stopped when Wikidata's answer was cut off. It now asks again, and keeps the answers for later builds.
 
 ## [0.1.0-alpha.1] - 2026-12-19
 

@@ -35,8 +35,19 @@ jobs:
       - run: dotnet test --configuration Release
       - name: Get the upscaler
         run: ./tools/get-upscaler.ps1
+      # Wikidata is often too busy. Its answers are kept, also from a failed build, so that a new try only asks for the rest.
+      - uses: actions/cache/restore@v4
+        with:
+          path: .local/wikidata
+          key: film-list-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: film-list-
       - name: Build the film list
-        run: python tools/build-catalogue.py .local/movies.db
+        run: python tools/build-catalogue.py .local/movies.db --answers .local/wikidata
+      - uses: actions/cache/save@v4
+        if: always() && hashFiles('.local/wikidata/*.csv') != ''
+        with:
+          path: .local/wikidata
+          key: film-list-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Package
         run: ./tools/package.ps1 -Version $env:VERSION -Complete -Only Folder
         env:
