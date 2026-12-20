@@ -18,11 +18,13 @@ called "Tapewright (test)" and step 2 is skipped.
 Only the owner can do these, in this order.
 
 - [ ] Make the source code public. The MPL requires it, and the workflow refuses to submit before that.
-- [ ] Register at [storedeveloper.microsoft.com](https://storedeveloper.microsoft.com) and fill in the payout and tax forms. Microsoft wants a company account from
-      anyone "acting in relation to their trade or profession", so decide that first.
-- [ ] Reserve the name Tapewright. Copy three values from *Product identity* to repository variables:
+- [x] Register at [storedeveloper.microsoft.com](https://storedeveloper.microsoft.com). Done in December 2026, as an individual developer with the publisher name
+      Tapewright. Policy 10.14 wants a company account if people would take the name for a business, so never write as if a
+      company is behind it.
+- [ ] Fill in the payout and tax forms.
+- [x] Reserve the name Tapewright, and copy three values from *Product identity* to repository variables:
       `STORE_IDENTITY_NAME` (Package/Identity/Name), `STORE_PUBLISHER` (the one starting with `CN=`) and
-      `STORE_PUBLISHER_NAME`. Customers see the last one.
+      `STORE_PUBLISHER_NAME`. Customers see the last one. The Store ID is `9N442CK2B3LJ`.
 - [ ] Push a version tag. Download the `store` artifact of its Release run.
 - [ ] Make the first submission by hand with that file and [the listing below](#the-first-submission). Microsoft does not allow the first one
       to be automated.
@@ -30,7 +32,7 @@ Only the owner can do these, in this order.
       Manager role and make a key.
 - [ ] On GitHub, make an environment called `store` with the secrets `STORE_TENANT_ID`, `STORE_SELLER_ID`,
       `STORE_CLIENT_ID` and `STORE_CLIENT_SECRET`. Add yourself as required reviewer if you want a last look. The key expires, so note the date.
-- [ ] Add the variables `STORE_PRODUCT_ID` (the Store ID) and `STORE_PRICE_ID`. $6.99 is `Tier1072` and $9.99 is `Tier1102`.
+- [ ] After the first submission, add the variables `STORE_PRODUCT_ID` (the Store ID) and `STORE_PRICE_ID`. $6.99 is `Tier1072` and $9.99 is `Tier1102`.
 - [ ] Publish one version and look at the draft in Partner Center. If it is right, set the variable `STORE_SUBMIT` to `true`.
 
 **About the price.** The Store's interface cannot keep a price that was set in Partner Center's newer price page. Each update
@@ -49,7 +51,7 @@ To change the price, change the variable.
 >
 > Tested with the I-O DATA GV-USB2. Other capture devices may work but have not been tested.
 >
-> Tapewright is open source. The same program is free to download and build at github.com/tapewrightapp/desktop. The Store
+> Tapewright is made by an independent developer and is open source. The same program is free to download and build at github.com/tapewrightapp/desktop. The Store
 > version is installed and updated for you.
 >
 > Record only tapes that you have the right to copy.
