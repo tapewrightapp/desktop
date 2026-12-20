@@ -61,7 +61,7 @@ engineering, which the MPL allows. Use:
 > version is at https://github.com/tapewrightapp/desktop. Nothing in these terms limits your rights under that licence.
 > Other components have their own licences, listed in the app under Settings, About Tapewright, Third-party notices.
 
-**Privacy policy.** Required for every desktop app. Link to the published copy of [PRIVACY.md](../PRIVACY.md).
+**Privacy policy.** Required for every desktop app, and it must name the [anonymous statistics](adr/0014-anonymous-statistics.md). Link to the published copy of [PRIVACY.md](../PRIVACY.md).
 
 **Restricted capability.** `runFullTrust`: "This is a desktop application. It runs a separate recorder process and reads a
 USB video capture device through DirectShow, so that nothing in the window can interrupt a recording."

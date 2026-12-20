@@ -23,6 +23,9 @@ public sealed partial class SetupViewModel(FfmpegSetup setup, HttpClient http, F
 
     public bool CanStart => !IsDownloading;
 
+    /// <summary>Gets what is told whether a download worked.</summary>
+    internal Action<bool>? Downloaded { get; init; }
+
     public void Choose(string program)
     {
         setup.Choose(program);
@@ -38,10 +41,12 @@ public sealed partial class SetupViewModel(FfmpegSetup setup, HttpClient http, F
         {
             await setup.InstallAsync(http, package, new Progress<double>(done => Percent = done * 100));
             IsNeeded = setup.Find() is null;
+            Downloaded?.Invoke(true);
         }
         catch (Exception problem) when (problem is HttpRequestException or IOException or InvalidDataException or UnauthorizedAccessException or OperationCanceledException)
         {
             Text = $"FFmpeg could not be set up. {problem.Message}";
+            Downloaded?.Invoke(false);
         }
         finally
         {

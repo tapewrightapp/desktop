@@ -133,6 +133,8 @@ public sealed partial class RecordingViewModel(string liveName, LibraryViewModel
         : Choice?.IsSimulation == true ? "Records a simulated tape, then deletes it."
         : "Rewind the tape, press this, then press Play on the VCR.");
 
+    private string? _card;
+
     /// <summary>Lets go of the card before a recording starts. Set by the window.</summary>
     internal Func<Task> LetGoOfCard { get; set; } = () => Task.CompletedTask;
 
@@ -142,6 +144,11 @@ public sealed partial class RecordingViewModel(string liveName, LibraryViewModel
     internal void Show(RecorderStatus status, double loudest, int darkest, int brightest, int skipped)
     {
         CultureInfo c = CultureInfo.CurrentCulture;
+        if (IsRecording && status.Finished is not null && Choice?.IsSimulation != true)
+        {
+            Settings.Statistics?.RecordingFinished(status, _card);
+        }
+
         IsBusy = false;
         IsRecording = status.Finished is null;
         Message = status.Finished is null ? null : $"Finished: {status.Finished}.";
@@ -238,10 +245,12 @@ public sealed partial class RecordingViewModel(string liveName, LibraryViewModel
                 {
                     IsBusy = false;
                     Message = problem;
+                    Settings.Statistics?.RecordingFailed("noSpace", _card);
                     return;
                 }
 
                 (CaptureProfile source, _) = await Watching.CaptureSources.FindAsync(Settings.Watch.Source);
+                _card = source.VideoDevice;
                 string name = conversions.FreeName(Choice?.Tape?.PlexName ?? $"Tape {DateTime.Now:yyyy-MM-dd HH.mm}");
                 string recording = conversions.RecordingPath(name);
                 _readings.Codec = EncodingViewModel.RecordingName(Settings.Encoding);
@@ -255,7 +264,9 @@ public sealed partial class RecordingViewModel(string liveName, LibraryViewModel
                 if (!File.Exists(recording))
                 {
                     IsBusy = false;
-                    Message = recorder.HasExited && recorder.ExitCode == 3
+                    bool isTaken = recorder.HasExited && recorder.ExitCode == 3;
+                    Settings.Statistics?.RecordingFailed(isTaken ? "alreadyRecording" : "nothingArrived", _card);
+                    Message = isTaken
                         ? "Another recording is already using the capture card."
                         : "Nothing arrived from the capture card. Check that it is plugged in and that no other program is using it.";
                     return;
@@ -272,12 +283,14 @@ public sealed partial class RecordingViewModel(string liveName, LibraryViewModel
             {
                 IsBusy = false;
                 Message = "The recorder did not start. FFmpeg may be missing.";
+                Settings.Statistics?.RecordingFailed("didNotStart", _card);
             }
         }
         catch (Exception problem) when (problem is Win32Exception or IOException or UnauthorizedAccessException or TimeoutException or InvalidOperationException)
         {
             IsBusy = false;
             Message = problem.Message;
+            Settings.Statistics?.RecordingFailed(problem.GetType().Name, _card);
         }
     }
 }

@@ -45,6 +45,12 @@ public sealed record AppSettings
     /// <summary>Gets a value indicating whether to look up editions and barcodes online.</summary>
     public bool LookUpOnline { get; set; } = true;
 
+    /// <summary>Gets a value indicating whether to send anonymous statistics, or null if the user has not been asked yet.</summary>
+    public bool? SendStatistics { get; set; }
+
+    /// <summary>Gets a random number that counts this installation once. It exists only while statistics are on.</summary>
+    public string? InstallId { get; set; }
+
     /// <summary>Gets a value indicating whether to look for tapes sold outside the US without being asked.</summary>
     public bool SearchAbroad { get; set; }
 

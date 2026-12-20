@@ -9,6 +9,7 @@ Status: accepted, 2026-12-19. Replaces the distribution part of [ADR 4](0004-dis
 - An official packaged app is planned for the Microsoft Store as a one-time purchase. It adds easy installation and
   automatic updates, and pays for the work. It has the same features.
 - No subscription, accounts, advertising, licence keys or copy protection, and nothing is sent home by default.
+  ([ADR 14](0014-anonymous-statistics.md) changed the last part.)
 - The code moves from MIT to the **Mozilla Public License 2.0**, before anything is public. Anyone may use, change and
   sell it, but changes to our files must stay open. The [name and logo](../../TRADEMARKS.md) are separate.
 

@@ -7,7 +7,7 @@ Date: 2026-12-19. Accepted.
 **Package.** The Store app is an MSIX package with the same files as the portable zip. Microsoft
 [signs MSIX packages itself](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options), at no cost, so there is no certificate to buy, protect or renew.
 
-**The portable zip stays unsigned.** Its choices were:
+**The portable zip stays unsigned until the owner sets up Azure Artifact Signing.** [Signing](../signing.md) has the steps. The choices were:
 
 | | Cost | Name that Windows shows |
 |---|---|---|
@@ -15,7 +15,7 @@ Date: 2026-12-19. Accepted.
 | A certificate from a CA | $150 a year or more | The same |
 | [SignPath Foundation](https://signpath.org/terms) | Free | SignPath Foundation. Needs a public project that is already released, and approval by hand each time |
 
-Who wants a signed copy has the Store. SignPath can be looked at again once the source is public.
+Azure is the cheapest that shows our own name. SignPath can be looked at again once the source is public.
 
 **Data.** Windows keeps what a packaged app writes to AppData [in a private folder and deletes it with the app](https://learn.microsoft.com/en-us/windows/msix/desktop/desktop-to-uwp-behind-the-scenes). That is right
 for FFmpeg, and wrong for a library of tapes. So the installed app keeps its library and settings in `Videos\Tapewright\App data`,

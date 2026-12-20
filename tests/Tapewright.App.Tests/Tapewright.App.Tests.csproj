@@ -23,4 +23,9 @@
     <None Include="../../assets/logo.png" Link="logo.png" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- A test compares what is sent with what the policy says. -->
+  <ItemGroup>
+    <None Include="../../PRIVACY.md" Link="PRIVACY.md" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

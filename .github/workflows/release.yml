@@ -30,6 +30,7 @@ jobs:
         if: github.ref_type == 'tag'
         run: ./tools/release-notes.ps1 -Version $env:VERSION > notes.md
         env:
+          SIGNING_ACCOUNT: ${{ vars.SIGNING_ACCOUNT }}
           VERSION: ${{ steps.version.outputs.version }}
       - run: dotnet test --configuration Release
       - name: Get the upscaler
@@ -37,7 +38,39 @@ jobs:
       - name: Build the film list
         run: python tools/build-catalogue.py .local/movies.db
       - name: Package
-        run: ./tools/package.ps1 -Version $env:VERSION -Complete
+        run: ./tools/package.ps1 -Version $env:VERSION -Complete -Only Folder
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          TELEMETRYDECK_APP_ID: ${{ vars.TELEMETRYDECK_APP_ID }}
+          TELEMETRYDECK_NAMESPACE: ${{ vars.TELEMETRYDECK_NAMESPACE }}
+      # Only for the portable zip, and only once it is set up. See docs/signing.md.
+      - name: Sign our own programs
+        if: vars.SIGNING_ACCOUNT != ''
+        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
+        with:
+          azure-tenant-id: ${{ secrets.SIGNING_TENANT_ID }}
+          azure-client-id: ${{ secrets.SIGNING_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.SIGNING_CLIENT_SECRET }}
+          endpoint: ${{ vars.SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.SIGNING_PROFILE }}
+          files: |
+            ${{ github.workspace }}\artifacts\package\Tapewright-${{ steps.version.outputs.version }}-portable-win-x64\Tapewright.exe
+            ${{ github.workspace }}\artifacts\package\Tapewright-${{ steps.version.outputs.version }}-portable-win-x64\Tapewright.dll
+            ${{ github.workspace }}\artifacts\package\Tapewright-${{ steps.version.outputs.version }}-portable-win-x64\Tapewright.Core.dll
+            ${{ github.workspace }}\artifacts\package\Tapewright-${{ steps.version.outputs.version }}-portable-win-x64\Tapewright.Library.dll
+            ${{ github.workspace }}\artifacts\package\Tapewright-${{ steps.version.outputs.version }}-portable-win-x64\tapewright-recorder.exe
+            ${{ github.workspace }}\artifacts\package\Tapewright-${{ steps.version.outputs.version }}-portable-win-x64\tapewright-recorder.dll
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+      - name: Check the signatures
+        if: vars.SIGNING_ACCOUNT != ''
+        run: |
+          $bad = Get-ChildItem artifacts/package/*-portable-win-x64/* -Include Tapewright*.exe, Tapewright*.dll | Get-AuthenticodeSignature | Where-Object Status -NE 'Valid'
+          if ($bad) { throw "Not signed: $($bad.Path -join ', ')" }
+      - name: Zip
+        run: ./tools/package.ps1 -Version $env:VERSION -Only Zip
         env:
           VERSION: ${{ steps.version.outputs.version }}
       - name: Make the Store package

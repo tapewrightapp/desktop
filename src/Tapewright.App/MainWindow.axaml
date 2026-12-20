@@ -158,5 +158,7 @@
 
       <c:Instruments x:Name="Bottom" Grid.Row="1" Height="204" Margin="24,0,32,16" />
     </Grid>
+
+    <app:StatisticsQuestion x:Name="Question" Grid.RowSpan="3" IsVisible="False" />
   </Grid>
 </Window>

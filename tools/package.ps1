@@ -1,12 +1,21 @@
 # Makes a folder and a zip that run on any 64-bit Windows 10 or 11, with nothing to install.
-# Use: pwsh tools/package.ps1 [-Out folder] [-Version 0.2.0] [-Complete]
-# With -Complete it stops if an optional part is missing.
-param([string]$Out = "$PSScriptRoot/../artifacts/package", [string]$Version, [switch]$Complete)
+# Use: pwsh tools/package.ps1 [-Out folder] [-Version 0.2.0] [-Complete] [-Only Folder|Zip]
+# With -Complete it stops if an optional part is missing. With -Only the two halves run apart, to sign the folder in between.
+param([string]$Out = "$PSScriptRoot/../artifacts/package", [string]$Version, [switch]$Complete, [ValidateSet('Folder', 'Zip')][string]$Only)
 $ErrorActionPreference = 'Stop'
 $root = Resolve-Path "$PSScriptRoot/.."
 if (-not $Version) { $Version = ([xml](Get-Content "$root/Directory.Build.props")).Project.PropertyGroup.Version }
 $name = "Tapewright-$Version-portable-win-x64"
 $folder = Join-Path $Out $name
+
+function Compress-Folder {
+    $zip = "$folder.zip"
+    Compress-Archive $folder $zip -Force
+    "{0}  {1}" -f (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower(), (Split-Path $zip -Leaf) | Set-Content "$zip.sha256"
+    "$zip  $([math]::Round((Get-Item $zip).Length / 1MB)) MB"
+}
+
+if ($Only -eq 'Zip') { Compress-Folder; return }
 if (Test-Path $folder) { throw "$folder already exists. Remove it first." }
 
 foreach ($project in 'Tapewright.Recorder', 'Tapewright.App') {
@@ -50,7 +59,4 @@ Copy-Item "$root/PRIVACY.md" "$folder/PRIVACY.txt"
 Set-Content "$folder/SOURCE.txt" "The source code of this version is at https://github.com/tapewrightapp/desktop/tree/$($Version -match "-dev" ? "main" : "v$Version")"
 
 Remove-Item "$folder/*.pdb"
-$zip = "$folder.zip"
-Compress-Archive $folder $zip -Force
-"{0}  {1}" -f (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower(), (Split-Path $zip -Leaf) | Set-Content "$zip.sha256"
-"$zip  $([math]::Round((Get-Item $zip).Length / 1MB)) MB"
+if ($Only -ne 'Folder') { Compress-Folder }

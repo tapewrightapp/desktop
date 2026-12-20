@@ -31,14 +31,23 @@ public sealed class App : Application
             string home = Option(desktop.Args, "--home") ?? AppSettings.Home;
             var settings = new SettingsViewModel(Path.Combine(home, "settings.json"));
             library.Settings = settings;
+            settings.TapeCount = () => library.Count;
+            var statistics = new Statistics(settings, home, StatisticsAddress.OfThisBuild, http);
+            AppDomain.CurrentDomain.UnhandledException += (_, e) => statistics.Keep((Exception)e.ExceptionObject);
+            statistics.Start();
             var conversions = new ConversionsViewModel(home, settings, library);
             var download = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
-            var setup = new SetupViewModel(Live.RecorderLauncher.Ffmpeg, download, FfmpegPackage.Tested);
+            var setup = new SetupViewModel(Live.RecorderLauncher.Ffmpeg, download, FfmpegPackage.Tested) { Downloaded = statistics.SetupFinished };
             desktop.MainWindow = new MainWindow(library, conversions, setup, new EncodingViewModel(settings, Live.RecorderLauncher.Ffmpeg, download))
             {
                 DataContext = new RecordingViewModel(Option(desktop.Args, "--live") ?? LiveFeed.DefaultName, library, conversions),
             };
-            desktop.Exit += (_, _) => library.Dispose();
+            desktop.Exit += (_, _) =>
+            {
+                library.Dispose();
+                statistics.Dispose();
+                statistics.Sending.Wait(TimeSpan.FromSeconds(1));
+            };
         }
 
         base.OnFrameworkInitializationCompleted();

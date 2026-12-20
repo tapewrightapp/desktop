@@ -44,6 +44,9 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     /// <summary>Gets or sets the user's choices. Without them, everything is on.</summary>
     internal SettingsViewModel? Settings { get; set; }
 
+    /// <summary>Gets how many tapes there are.</summary>
+    internal int Count => _all.Count;
+
     private bool IsOnline => Settings?.Current is not ({ JustRecord: true } or { LookUpOnline: false });
 
     public LibraryViewModel(string libraryPath, string cataloguePath, params IReadOnlyList<IReleaseSource> sources)

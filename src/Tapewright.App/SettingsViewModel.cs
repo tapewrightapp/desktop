@@ -82,6 +82,22 @@ public sealed partial class SettingsViewModel(string path) : ObservableObject
         set => Change(Current with { LookUpOnline = value });
     }
 
+    /// <summary>Gets or sets a value indicating whether anonymous statistics are sent.</summary>
+    public bool SendStatistics
+    {
+        get => Current.SendStatistics == true;
+        set => Change(Current with { SendStatistics = value, InstallId = value ? Current.InstallId ?? Guid.NewGuid().ToString("N") : null });
+    }
+
+    /// <summary>Gets a value indicating whether this build has statistics at all.</summary>
+    public bool HasStatistics => Statistics?.IsAvailable == true;
+
+    /// <summary>Gets or sets what sends the statistics.</summary>
+    internal Statistics? Statistics { get; set; }
+
+    /// <summary>Gets or sets what counts the tapes in the library.</summary>
+    internal Func<int> TapeCount { get; set; } = () => 0;
+
     public bool SearchAbroad
     {
         get => Current.SearchAbroad;
@@ -160,9 +176,9 @@ public sealed partial class SettingsViewModel(string path) : ObservableObject
         set => Change(Current with { ShowDetails = value });
     }
 
-    /// <summary>Puts every choice back to how it started, except the folders.</summary>
+    /// <summary>Puts every choice back to how it started, except the folders and the answer about statistics.</summary>
     [RelayCommand]
-    private void Reset() => Change(new AppSettings { Folder = Current.Folder, BackupFolder = Current.BackupFolder, Watch = Current.Watch });
+    private void Reset() => Change(new AppSettings { Folder = Current.Folder, BackupFolder = Current.BackupFolder, Watch = Current.Watch, SendStatistics = Current.SendStatistics, InstallId = Current.InstallId });
 
     [RelayCommand]
     private void StopBackups() => BackupFolder = null;

@@ -9,6 +9,9 @@ Based on [Keep a Changelog](https://keepachangelog.com), using [Semantic Version
 - A Microsoft Store package, built, installed and checked for every version. It is not in the Store yet.
 - Licences, the privacy policy and the source code can be opened from Settings.
 - A privacy policy.
+- Anonymous usage statistics, which official builds ask about before sending anything. Settings turns them off and shows
+  what was sent.
+- The release build can sign its programs, once a certificate is set up.
 
 ### Changed
 

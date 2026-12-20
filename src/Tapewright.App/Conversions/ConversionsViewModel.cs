@@ -80,7 +80,13 @@ public sealed partial class ConversionsViewModel : ObservableObject
             }
 
             job.Show(status, DateTimeOffset.UtcNow);
-            string seen = job.Path + ".seen";
+            string seen = job.Path + ".seen", counted = job.Path + ".counted";
+            if (!job.IsWorking && !File.Exists(seen) && !File.Exists(counted))
+            {
+                File.WriteAllText(counted, string.Empty); // So it counts once, however often the app starts.
+                Settings.Statistics?.ConversionFinished(status, File.Exists(job.Path + ".args") ? File.ReadAllLines(job.Path + ".args") : []);
+            }
+
             if (status.Finished && !File.Exists(seen))
             {
                 File.WriteAllText(seen, string.Empty); // So undoing the mark by hand stays undone.
@@ -366,7 +372,7 @@ public sealed partial class ConversionsViewModel : ObservableObject
     {
         CloseStart(job);
         job.Comparison?.Dispose();
-        foreach (string end in new[] { string.Empty, ".args", ".seen", ".stop" })
+        foreach (string end in new[] { string.Empty, ".args", ".seen", ".counted", ".stop" })
         {
             File.Delete(job.Path + end);
         }

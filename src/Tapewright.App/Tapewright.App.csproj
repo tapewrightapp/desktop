@@ -21,6 +21,18 @@
     <ProjectReference Include="..\Tapewright.Recorder\Tapewright.Recorder.csproj" />
   </ItemGroup>
 
+  <!-- Where statistics go. Only the release workflow sets these, so a build of your own sends nothing. -->
+  <ItemGroup Condition="'$(TELEMETRYDECK_APP_ID)' != '' and '$(TELEMETRYDECK_NAMESPACE)' != ''">
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>StatisticsApp</_Parameter1>
+      <_Parameter2>$(TELEMETRYDECK_APP_ID)</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>StatisticsNamespace</_Parameter1>
+      <_Parameter2>$(TELEMETRYDECK_NAMESPACE)</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="Tapewright.App.Tests" />
   </ItemGroup>

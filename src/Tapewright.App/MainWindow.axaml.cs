@@ -41,6 +41,7 @@ public sealed partial class MainWindow : Window
         Settings.DataContext = conversions.Settings;
         Settings.Encoding.DataContext = encoding;
         _ = encoding.LookForEncoderAsync();
+        Question.Ask(conversions.Settings.Statistics);
         ChooseFfmpeg.Click += async (_, _) =>
         {
             IReadOnlyList<IStorageFile> files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions

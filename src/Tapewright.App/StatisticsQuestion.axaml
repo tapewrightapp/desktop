@@ -1,0 +1,41 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Tapewright.App.StatisticsQuestion"
+             x:CompileBindings="False">
+  <Border Background="#E60D0E10">
+    <Border Background="#16181B" CornerRadius="14" Padding="36,30" MaxWidth="780" HorizontalAlignment="Center" VerticalAlignment="Center">
+      <StackPanel Spacing="18">
+        <TextBlock Text="Help improve Tapewright?" FontSize="24" FontWeight="SemiBold" />
+        <TextBlock TextWrapping="Wrap" LineHeight="22" Text="Tapewright can send anonymous statistics, so that we know how many people use it, what it is used for and what breaks. They are not used to follow you, for advertising, or to build a profile." />
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="32">
+         <StackPanel Spacing="7">
+          <TextBlock Text="What is sent" FontWeight="SemiBold" Margin="0,0,0,3" />
+          <TextBlock Classes="soft" Text="The version of Tapewright and of Windows" FontSize="13" LineHeight="19" TextWrapping="Wrap" />
+          <TextBlock Classes="soft" Text="That a recording or copy was made, its rough length, its codecs, and whether frames were missing" FontSize="13" LineHeight="19" TextWrapping="Wrap" />
+          <TextBlock Classes="soft" Text="A rough number of tapes in the library" FontSize="13" LineHeight="19" TextWrapping="Wrap" />
+          <TextBlock Classes="soft" Text="The kind of error, if something goes wrong" FontSize="13" LineHeight="19" TextWrapping="Wrap" />
+          <TextBlock Classes="soft" Text="A random number, so this installation counts once" FontSize="13" LineHeight="19" TextWrapping="Wrap" />
+         </StackPanel>
+         <StackPanel Grid.Column="1" Spacing="7">
+          <TextBlock Text="What is never sent" FontWeight="SemiBold" Margin="0,0,0,3" />
+          <TextBlock Classes="soft" Text="Titles, barcodes, or what is in your library" FontSize="13" LineHeight="19" TextWrapping="Wrap" />
+          <TextBlock Classes="soft" Text="Recordings, pictures or sound" FontSize="13" LineHeight="19" TextWrapping="Wrap" />
+          <TextBlock Classes="soft" Text="Names of files and folders" FontSize="13" LineHeight="19" TextWrapping="Wrap" />
+          <TextBlock Classes="soft" Text="Your name, email, location, or the name of this computer" FontSize="13" LineHeight="19" TextWrapping="Wrap" />
+         </StackPanel>
+        </Grid>
+        <TextBlock Classes="soft" TextWrapping="Wrap" FontSize="13" LineHeight="19" Text="They go to TelemetryDeck, a company in Germany that does not store IP addresses. Nothing is sent before you press Continue. You can change your mind at any time, and see what was sent, in Settings." />
+        <Border Background="#202327" CornerRadius="10" Padding="18,10">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="Send anonymous statistics" FontWeight="SemiBold" VerticalAlignment="Center" />
+            <ToggleSwitch x:Name="Send" Grid.Column="1" OnContent="On" OffContent="Off" AutomationProperties.Name="Send anonymous statistics" />
+          </Grid>
+        </Border>
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <Button x:Name="Continue" Content="Continue" IsDefault="True" MinWidth="130" HorizontalContentAlignment="Center" />
+          <Button x:Name="Privacy" Content="Privacy policy" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </Border>
+</UserControl>

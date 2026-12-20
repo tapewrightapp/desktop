@@ -90,6 +90,17 @@
           <ToggleSwitch Grid.Column="1" IsChecked="{Binding SearchAbroad}" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6" VerticalAlignment="Center" AutomationProperties.Name="Include tapes sold outside the US" />
         </Grid>
         </StackPanel>
+        <StackPanel Spacing="12" IsVisible="{Binding HasStatistics}">
+        <TextBlock Text="Privacy" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,2" />
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="2" VerticalAlignment="Center">
+            <TextBlock Text="Send anonymous statistics" TextWrapping="Wrap" />
+            <TextBlock Classes="soft" Text="How many people use Tapewright, for what, and what breaks. Never your tapes, titles, files or name. Turning this off also deletes the random number that counts this installation." FontSize="12" LineHeight="17" TextWrapping="Wrap" />
+          </StackPanel>
+          <ToggleSwitch Grid.Column="1" IsChecked="{Binding SendStatistics}" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6" VerticalAlignment="Center" AutomationProperties.Name="Send anonymous statistics" />
+        </Grid>
+        <Button Content="See what was sent" Click="OnShowSent" />
+        </StackPanel>
        </StackPanel>
 
        <StackPanel Grid.Column="1" Spacing="28">

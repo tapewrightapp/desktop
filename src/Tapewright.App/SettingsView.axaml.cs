@@ -18,6 +18,19 @@ public sealed partial class SettingsView : UserControl
         AddButton("Source code", launcher => launcher.LaunchUriAsync(new Uri(Project)));
     }
 
+    private async void OnShowSent(object? sender, RoutedEventArgs e)
+    {
+        if ((DataContext as SettingsViewModel)?.Statistics is { } statistics && TopLevel.GetTopLevel(this) is { } window)
+        {
+            if (!File.Exists(statistics.SentFile))
+            {
+                await File.WriteAllTextAsync(statistics.SentFile, "Nothing has been sent since Tapewright was last started.\n");
+            }
+
+            await window.Launcher.LaunchFileInfoAsync(new FileInfo(statistics.SentFile));
+        }
+    }
+
     // A build straight from the source has no such files.
     private void AddDocument(string title, string name)
     {
