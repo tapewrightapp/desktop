@@ -147,6 +147,8 @@
 
           <StackPanel Grid.Row="3" Spacing="12">
             <Button Classes="primary" Content="{Binding ButtonText}" Command="{Binding ToggleCommand}" />
+            <Button x:Name="Watch" Content="Watch" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Height="40" CornerRadius="10"
+                    ToolTip.Tip="Opens the tape in a window of any size, with sound. It records nothing, and also works during a recording. Or double-click the picture." />
             <TextBlock Classes="soft" Text="{Binding Hint}" FontSize="13" LineHeight="19" TextWrapping="Wrap" />
           </StackPanel>
         </Grid>

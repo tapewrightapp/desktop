@@ -60,6 +60,9 @@ public sealed record AppSettings
     /// <summary>Gets a value indicating whether to show technical details of conversions.</summary>
     public bool ShowDetails { get; set; }
 
+    /// <summary>Gets how the user likes to watch.</summary>
+    public Watching.WatchSettings Watch { get; set; } = new();
+
     /// <summary>Gets a value indicating whether a recording is followed by a conversion.</summary>
     [JsonIgnore]
     public bool MakesFiles => !JustRecord && (Master || WholeTape || MovieOnly);

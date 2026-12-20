@@ -5,6 +5,7 @@ using Avalonia.Threading;
 using Tapewright.App.Conversions;
 using Tapewright.App.Library;
 using Tapewright.App.Live;
+using Tapewright.App.Watching;
 using Tapewright.Core;
 
 namespace Tapewright.App;
@@ -18,6 +19,8 @@ public sealed partial class MainWindow : Window
     private int _skipped;
     private double _left, _right, _loudest;
     private LivePicture? _latest;
+    private WatchWindow? _watch;
+    private bool? _listenedBefore;
 
     public MainWindow(LibraryViewModel library, ConversionsViewModel conversions, SetupViewModel setup)
     {
@@ -50,8 +53,18 @@ public sealed partial class MainWindow : Window
             conversions.Update();
             ConversionsTab.Content = conversions.TabText;
         });
+        Watch.Click += (_, _) => OpenWatch();
+        Picture.DoubleTapped += (_, _) => OpenWatch();
         Opened += (_, _) =>
         {
+            Model.LetGoOfCard = async () =>
+            {
+                if (_watch is { } watch)
+                {
+                    ((WatchViewModel)watch.DataContext!).IsRecording = true;
+                    await watch.StopAsync();
+                }
+            };
             Model.Client.StatusReceived += s => Dispatcher.UIThread.Post(() => ShowStatus(s));
             Model.Client.PictureReceived += ReceivePicture;
             Model.Client.SoundReceived += ReceiveSound;
@@ -61,6 +74,10 @@ public sealed partial class MainWindow : Window
                 {
                     Listen(Model.IsListening);
                 }
+                else if (e.PropertyName == nameof(Model.IsBusy) && !Model.IsBusy)
+                {
+                    Dispatcher.UIThread.Post(() => WatchAgain()); // Once the rest of the change is known.
+                }
             };
             Model.Client.Start();
             Model.RefreshChoices();
@@ -69,12 +86,57 @@ public sealed partial class MainWindow : Window
         Closed += async (_, _) =>
         {
             conversionTimer.Stop();
+            _watch?.Close();
             await Model.Client.DisposeAsync();
             _player.Dispose();
         };
     }
 
     private RecordingViewModel Model => (RecordingViewModel)DataContext!;
+
+    // The card serves one program at a time. During a recording, the window shows what the recorder passes on.
+    private void OpenWatch()
+    {
+        if (_watch is not null)
+        {
+            _watch.Activate();
+            return;
+        }
+
+        var model = new WatchViewModel(Model.Settings) { IsRecording = Model.IsRecording || Model.IsBusy };
+        bool isCard = Model.Choice?.IsSimulation != true;
+        _watch = new WatchWindow(model, isCard ? FfmpegCaptureArguments.CardInput(CaptureProfile.GvUsb2Ntsc) : SimulatedTape.Input(600), isCard);
+        _watch.VolumeChanged += v => _player.Volume = v;
+        _player.Volume = _watch.Loudness();
+        _watch.Closed += (_, _) =>
+        {
+            _watch = null;
+            _player.Volume = 1;
+            ListenAsBefore();
+        };
+        _watch.Show();
+        _ = _watch.StartAsync();
+    }
+
+    // Goes on showing the tape once a recording has ended, or could not start.
+    private void WatchAgain()
+    {
+        if (!Model.IsRecording && !Model.IsBusy && _watch is { DataContext: WatchViewModel { IsRecording: true } after } watch)
+        {
+            after.IsRecording = false;
+            ListenAsBefore();
+            _ = watch.StartAsync();
+        }
+    }
+
+    private void ListenAsBefore()
+    {
+        if (_listenedBefore is { } before)
+        {
+            _listenedBefore = null;
+            Model.IsListening = before;
+        }
+    }
 
     private void Listen(bool on)
     {
@@ -105,6 +167,7 @@ public sealed partial class MainWindow : Window
             _latest = picture;
             Picture.Show(picture, Level(_left), Level(_right));
             Scope.Show(picture);
+            _watch?.ShowRecording(picture.Pixels);
         }).GetTask();
     }
 
@@ -136,6 +199,16 @@ public sealed partial class MainWindow : Window
             _skipped = 0;
         }
 
+        if (_watch?.DataContext is WatchViewModel { } watching && status.Finished is null)
+        {
+            watching.IsRecording = true;
+            if (_listenedBefore is null)
+            {
+                _listenedBefore = Model.IsListening; // The Watch window has sound too.
+                Model.IsListening = true;
+            }
+        }
+
         Model.Show(status, _loudest, _latest?.Darkest ?? 0, _latest?.Brightest ?? 0, _skipped);
         Timing.Show(status.JitterMs);
         Timeline.Problems = status.Problems;
@@ -147,6 +220,7 @@ public sealed partial class MainWindow : Window
         if (status.Finished is not null)
         {
             Picture.Clear();
+            WatchAgain();
         }
     }
 

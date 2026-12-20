@@ -23,6 +23,9 @@ internal sealed partial class SoundPlayer : IDisposable
     /// <summary>Gets a value indicating whether the speakers could be opened.</summary>
     public bool IsPlaying => _device != 0;
 
+    /// <summary>Gets or sets how loud it is, from 0 to 1.</summary>
+    public float Volume { get; set; } = 1;
+
     /// <summary>Opens the speakers. Returns false if there are none.</summary>
     public bool Start()
     {
@@ -145,7 +148,17 @@ internal sealed partial class SoundPlayer : IDisposable
             return;
         }
 
-        Marshal.Copy(block ?? new byte[LiveFeed.SoundBytes], 0, DataAt(_next), LiveFeed.SoundBytes);
+        byte[] sound = block?.ToArray() ?? new byte[LiveFeed.SoundBytes];
+        float volume = Volume;
+        if (volume < 1)
+        {
+            foreach (ref short sample in MemoryMarshal.Cast<byte, short>(sound.AsSpan()))
+            {
+                sample = (short)(sample * volume);
+            }
+        }
+
+        Marshal.Copy(sound, 0, DataAt(_next), LiveFeed.SoundBytes);
         _ = Write(_device, HeaderAt(_next), HeaderBytes);
         _next = (_next + 1) % Blocks;
     }

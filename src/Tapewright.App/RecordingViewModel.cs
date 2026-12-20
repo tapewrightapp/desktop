@@ -104,6 +104,9 @@ public sealed partial class RecordingViewModel(string liveName, LibraryViewModel
         : Choice?.IsSimulation == true ? "Records a simulated tape, then deletes it."
         : "Rewind the tape, press this, then press Play on the VCR.");
 
+    /// <summary>Lets go of the card before a recording starts. Set by the window.</summary>
+    internal Func<Task> LetGoOfCard { get; set; } = () => Task.CompletedTask;
+
     internal LiveClient Client { get; } = new(liveName);
 
     /// <summary>Shows the latest measurements. Call on the interface's thread.</summary>
@@ -166,6 +169,7 @@ public sealed partial class RecordingViewModel(string liveName, LibraryViewModel
 
             _readings.Clear();
             Message = null;
+            await LetGoOfCard();
             if (Choice?.IsSimulation == true)
             {
                 RecorderLauncher.StartSimulation(

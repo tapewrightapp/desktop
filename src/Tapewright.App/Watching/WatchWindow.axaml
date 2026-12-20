@@ -1,0 +1,45 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:w="using:Tapewright.App.Watching"
+        x:Class="Tapewright.App.Watching.WatchWindow"
+        x:DataType="w:WatchViewModel"
+        Title="Tapewright – Watch"
+        Icon="/Assets/tapewright.ico"
+        Width="1120" Height="840" MinWidth="240" MinHeight="180"
+        WindowStartupLocation="CenterScreen"
+        Background="Black"
+        Topmost="{Binding OnTop}"
+        AutomationProperties.ItemStatus="{Binding Details}">
+  <Grid>
+    <TextBlock x:Name="Message" Classes="soft" FontSize="16" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="560" Margin="30" VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False" ZIndex="1" IsVisible="False" />
+    <w:PictureView x:Name="Picture" />
+    <Border x:Name="Controls" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="12" Background="#E6131417" CornerRadius="14" Padding="18,14" MaxWidth="1000">
+      <StackPanel Spacing="12">
+        <WrapPanel ItemSpacing="18" LineSpacing="8">
+          <ComboBox ItemsSource="{x:Static w:WatchViewModel.Sizes}" SelectedIndex="{Binding Size}" MinWidth="160" AutomationProperties.Name="Picture size"
+                    ToolTip.Tip="Fill cuts off what does not fit, and never stretches. Original and Double show the card's own pixels, untouched." />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Classes="soft" Text="Volume" VerticalAlignment="Center" />
+            <Slider Value="{Binding Volume}" Minimum="0" Maximum="100" Width="130" VerticalAlignment="Center" AutomationProperties.Name="Volume" />
+          </StackPanel>
+          <Button x:Name="FullScreen" Content="Full screen" ToolTip.Tip="F, or double-click the picture. Esc leaves it." />
+        </WrapPanel>
+        <WrapPanel ItemSpacing="18" LineSpacing="4">
+          <CheckBox Content="Hide edges" IsChecked="{Binding HideEdges}" ToolTip.Tip="Leaves out the black sides and the flickering line at the bottom, which TVs used to hide." />
+          <CheckBox Content="TV scan lines" IsChecked="{Binding ScanLines}" ToolTip.Tip="Draws thin dark lines, as an old television has. Needs a large enough picture." />
+          <CheckBox Content="Original lines" IsChecked="{Binding OriginalLines}" IsEnabled="{Binding CanChangeSource}"
+                    ToolTip.Tip="Shows the tape's two interlaced halves together, exactly as they arrive. Movement gets combed edges. Use it with Original size." />
+          <CheckBox Content="Always on top" IsChecked="{Binding OnTop}" />
+        </WrapPanel>
+        <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding CanChangeSource}" ToolTip.Tip="For a TV or speakers with a delay of their own.">
+          <Slider Value="{Binding PictureDelay}" Minimum="-200" Maximum="300" Width="180" VerticalAlignment="Center" AutomationProperties.Name="Picture delay" />
+          <TextBlock Classes="soft" Text="{Binding PictureDelayText}" FontSize="13" VerticalAlignment="Center" />
+        </StackPanel>
+        <StackPanel Spacing="2">
+          <TextBlock Text="{Binding SourceText}" FontSize="13" />
+          <TextBlock x:Name="Details" Classes="soft" Text="{Binding Details}" FontSize="12" FontFeatures="tnum" TextWrapping="Wrap" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </Grid>
+</Window>

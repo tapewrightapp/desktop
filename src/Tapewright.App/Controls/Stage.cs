@@ -59,7 +59,7 @@ internal sealed class Stage : Control
             context.FillRectangle(Shade, area);
         }
 
-        double height = Math.Min(area.Height - 56, (area.Width - 56 - MeterSpace) * 3 / 4);
+        double height = Math.Min(area.Height - 24, (area.Width - 24 - MeterSpace) * 3 / 4);
         if (height < 60)
         {
             return;

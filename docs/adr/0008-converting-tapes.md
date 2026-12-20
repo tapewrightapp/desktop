@@ -67,7 +67,7 @@ one go, because pieces can only be joined where film frames line up.
 ## Moving the start of the movie
 
 Finding the start is a guess, so the user can move it by looking at pictures from the tape. The finished copies
-are cut again without encoding, in about a second, and every packet is compared with the old copy before
+are cut again without encoding, which takes about a minute for a whole tape on a hard disk, and every packet is compared with the old copy before
 replacing it. Only if no copy holds the new start are the copies made again from the recording or the master.
 
 ## Telling film from video
