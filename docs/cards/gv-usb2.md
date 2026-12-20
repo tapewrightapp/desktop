@@ -63,7 +63,8 @@ picture to the next, and fine detail measured about 5% higher, grain included.
 Not possible with this driver, as far as we found. It offers a VBI output with lines 10 to 21 of NTSC, as 1440 samples a line
 at 27 MHz. Captions are on line 21, which the 480 picture lines do not include. On 2026-12-20, with a captioned tape playing,
 that output connected and ran but delivered nothing: alone, beside the picture, and beside a recording. It stayed that way with
-`CustomAnalogVideoVbiLinesEnableProperty` at 1 and `CustomAnalogVideoVbiLinesProperty` at 0 and at 12, in the driver's registry
+`CustomAnalogVideoVbiLinesEnableProperty` at 1 and `CustomAnalogVideoVbiLinesProperty` at 0 and at 12, and with
+`CustomAnalogVideoVbiMixModeProperty` at 1, in the driver's registry
 key. The picture did not change either. The driver writes its own values back when the card is unplugged, so a change only lasts
 if it is made while the card is unplugged.
 
