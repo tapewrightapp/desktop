@@ -99,15 +99,16 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
         Directory.CreateDirectory(work);
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancel);
         progress.StopRequested += stop.Cancel;
+        var job = new Job(ffmpegProgram, request, progress, work, stop.Token);
         try
         {
-            var job = new Job(ffmpegProgram, request, progress, work, stop.Token);
             await job.RunAsync(master, whole, movie);
             progress.Finish(null);
         }
         catch (Exception problem)
         {
             await stop.CancelAsync();
+            await job.EndAsync();
             progress.Finish(problem is OperationCanceledException ? "Stopped. Nothing unfinished was kept." : problem.Message);
             throw;
         }
@@ -165,6 +166,7 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
         private readonly bool _gentle = CaptureCard.IsInUse || GrowingFile.IsBeingWritten(request.Recording);
         private readonly Ffmpeg _ffmpeg = new(ffmpeg, progress.Log);
         private readonly Dictionary<string, string> _copies = [];
+        private List<Task> _tasks = [];
         private bool _nvidia;
 
         public async Task RunAsync(string master, string whole, string movie)
@@ -190,13 +192,13 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
             ConversionStep? finishing = copies ? progress.Add("Check picture and sound together") : null;
             ConversionStep looking = progress.Add("Look for places worth checking");
 
-            string made = At("master.mkv");
-            Task makeMaster = making.RunAsync(() => MakeMasterAsync(made, making));
-            Task makeSound = copies ? MakeSoundAsync(made, makeMaster) : Task.CompletedTask;
-            Task checkMaster = CheckMasterAsync(made, master, makeMaster, makeSound, checking);
-            Task makePicture = picture is null ? Task.CompletedTask : picture.RunAsync(() => MakePictureAsync(times, picture));
-            Task watch = WatchRecordingAsync();
-            await WhenAllOrFirstProblem([makeMaster, checkMaster, makePicture, makeSound, watch]);
+            _tasks =
+            [
+                MakeCheckedMasterAsync(master, copies, making, checking),
+                picture is null ? Task.CompletedTask : picture.RunAsync(() => MakePictureAsync(times, picture)),
+                WatchRecordingAsync(),
+            ];
+            await WhenAllOrFirstProblem(_tasks);
 
             Fingerprints tape = new(await File.ReadAllBytesAsync(At("tape.gray"), cancel), MasterFile.Times(At("before.txt")));
             byte[] sound = copies ? await File.ReadAllBytesAsync(At("tape.sound"), cancel) : [];
@@ -232,8 +234,50 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
             };
         }
 
-        private static async Task WhenAllOrFirstProblem(List<Task> tasks)
+        /// <summary>Waits until nothing is running any more, however it ended.</summary>
+        public Task EndAsync() => EndedAsync(_tasks);
+
+        private static async Task EndedAsync(IEnumerable<Task> tasks)
         {
+            foreach (Task task in tasks)
+            {
+                await task.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            }
+        }
+
+        // Two steps read the master while it is being made. If making it freezes, all three start over,
+        // because what they have read so far no longer belongs to the new file.
+        private async Task MakeCheckedMasterAsync(string master, bool copies, ConversionStep making, ConversionStep checking)
+        {
+            string made = At("master.mkv");
+            for (int attempt = 1; ; attempt++)
+            {
+                using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+                Task makeMaster = making.RunAsync(() => MakeMasterAsync(made, making, stop.Token));
+                Task makeSound = copies ? MakeSoundAsync(made, makeMaster, stop.Token) : Task.CompletedTask;
+                Task checkMaster = CheckMasterAsync(made, master, makeMaster, makeSound, checking, stop.Token);
+                try
+                {
+                    await WhenAllOrFirstProblem([makeMaster, checkMaster, makeSound]);
+                    return;
+                }
+                catch (FrozenException) when (attempt < Ffmpeg.MostTries)
+                {
+                    progress.Log("ffmpeg stopped responding, so the master is being made again from the beginning.");
+                }
+                finally
+                {
+                    await stop.CancelAsync();
+                    await EndedAsync([makeMaster, makeSound, checkMaster]);
+                }
+
+                File.Delete(made);
+            }
+        }
+
+        private static async Task WhenAllOrFirstProblem(IEnumerable<Task> all)
+        {
+            List<Task> tasks = [.. all];
             while (tasks.Count > 0)
             {
                 Task first = await Task.WhenAny(tasks);
@@ -261,7 +305,7 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
         // While recording, the tape itself sets the pace, so a few threads are plenty.
         private string[] Input() => _live ? ["-f", "matroska", "-i", "pipe:0"] : ["-i", request.Recording];
 
-        private async Task<string> MakeMasterAsync(string made, ConversionStep step)
+        private async Task<string> MakeMasterAsync(string made, ConversionStep step, CancellationToken stop)
         {
             await _ffmpeg.RunAsync(
                 "Making the master",
@@ -277,15 +321,16 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
                 },
                 _live ? request.Recording : null,
                 _gentle,
-                cancel);
+                tries: 1,
+                cancel: stop);
             return $"{new FileInfo(made).Length / 1e9:0.0} GB";
         }
 
         // ffmpeg 9.1 can freeze when one command makes pictures and several kinds of sound, so this is on its
         // own. Following the new master is quicker than reading the recording from the disk again.
-        private async Task MakeSoundAsync(string made, Task makeMaster)
+        private async Task MakeSoundAsync(string made, Task makeMaster, CancellationToken stop)
         {
-            await WaitForAsync(made, makeMaster);
+            await WaitForAsync(made, makeMaster, stop);
             await _ffmpeg.RunAsync(
                 "Making the sound",
                 [
@@ -296,23 +341,23 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
                 null,
                 made,
                 _gentle,
-                cancel);
+                cancel: stop);
         }
 
         // Waits for a little of a new file, in case making it has to start again.
-        private async Task WaitForAsync(string made, Task making)
+        private async Task WaitForAsync(string made, Task making, CancellationToken stop)
         {
             while (!making.IsCompleted && (!File.Exists(made) || new FileInfo(made).Length < 10_000_000))
             {
-                await Task.Delay(250, cancel);
+                await Task.Delay(250, stop);
             }
         }
 
         private static string SyncRate => SyncCheck.SoundRate.ToString(CultureInfo.InvariantCulture);
 
-        private Task CheckMasterAsync(string made, string master, Task makeMaster, Task makeSound, ConversionStep step) => step.RunAsync(async () =>
+        private Task CheckMasterAsync(string made, string master, Task makeMaster, Task makeSound, ConversionStep step, CancellationToken stop) => step.RunAsync(async () =>
         {
-            await WaitForAsync(made, makeMaster);
+            await WaitForAsync(made, makeMaster, stop);
             await _ffmpeg.RunAsync(
                 "Checking the master",
                 [
@@ -322,7 +367,7 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
                 step.Report,
                 made,
                 _gentle,
-                cancel);
+                cancel: stop);
             await makeMaster;
             long frames = MasterFile.Compare(At("before.txt"), At("after.txt"));
             if (MasterFile.Compare(At("before-sound.txt"), At("after-sound.txt")) != 1)
@@ -354,7 +399,7 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
                     await EncodeInPiecesAsync(times, places, PlexVideo.Nvidia(), step);
                     return "made on the graphics card";
                 }
-                catch (InvalidDataException problem)
+                catch (Exception problem) when (problem is InvalidDataException or FrozenException)
                 {
                     progress.Log($"The graphics card could not do it, so the processor will. {problem.Message}");
                 }
@@ -374,7 +419,7 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
                     cancel: cancel);
                 return true;
             }
-            catch (InvalidDataException)
+            catch (Exception problem) when (problem is InvalidDataException or FrozenException)
             {
                 return false;
             }
@@ -389,7 +434,7 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
             step.Report,
             _live ? request.Recording : null,
             _live,
-            cancel);
+            cancel: cancel);
 
         // Pieces start and end on whole groups of five recorded frames, which become four film frames, so
         // they join without a missing or extra frame.

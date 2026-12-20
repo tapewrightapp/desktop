@@ -2,10 +2,14 @@ using System.Diagnostics;
 
 namespace Tapewright.Core.Conversion;
 
+/// <summary>Thrown when ffmpeg locked up each time it was tried.</summary>
+public sealed class FrozenException(string message) : IOException(message);
+
 /// <summary>Runs ffmpeg quietly in the background, always giving way to a recording.</summary>
 public sealed class Ffmpeg(string program, Action<string>? say = null)
 {
-    private const int Tries = 3;
+    /// <summary>How often a command that freezes is tried.</summary>
+    public const int MostTries = 3;
 
     private static readonly TimeSpan Frozen = TimeSpan.FromSeconds(30);
 
@@ -22,6 +26,7 @@ public sealed class Ffmpeg(string program, Action<string>? say = null)
     /// <param name="progress">Told how much of the tape is done.</param>
     /// <param name="follow">A file to send to standard input while it is still being written.</param>
     /// <param name="idle">Uses only what nothing else needs, for while a tape is recording.</param>
+    /// <param name="tries">How often to try it. Use 1 if other steps read its output while it is made.</param>
     /// <param name="cancel">Stops the command.</param>
     /// <exception cref="InvalidDataException">ffmpeg reported a problem.</exception>
     public async Task RunAsync(
@@ -30,14 +35,15 @@ public sealed class Ffmpeg(string program, Action<string>? say = null)
         Action<TimeSpan>? progress = null,
         string? follow = null,
         bool idle = false,
+        int tries = MostTries,
         CancellationToken cancel = default)
     {
         string[] command = [.. arguments];
         for (int attempt = 1; !await TryAsync(step, command, progress, follow, idle, cancel); attempt++)
         {
-            if (attempt == Tries)
+            if (attempt == tries)
             {
-                throw new InvalidDataException($"{step} failed. ffmpeg stopped responding {Tries} times.");
+                throw new FrozenException($"{step} failed. ffmpeg stopped responding.");
             }
 
             say?.Invoke($"{step}: ffmpeg stopped responding, so it is being started again.");

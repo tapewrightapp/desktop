@@ -49,4 +49,4 @@ Each finished copy is then compared with the tape at many places, for picture an
 ffmpeg 9.1 can freeze when one command makes pictures and several kinds of sound. It used no processor time
 at all, in up to 12 of 12 runs. Groups that never froze in at least 10 runs each are used instead, as
 separate commands. If one uses no processor time for 30 seconds while it has input, it is started again, up
-to three times.
+to three times. If the master freezes, the steps reading it start over too.

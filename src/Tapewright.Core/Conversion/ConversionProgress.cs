@@ -143,7 +143,8 @@ internal sealed class ConversionStep(string name, ConversionProgress progress)
     public async Task RunAsync(Func<Task<string>> work)
     {
         _state = StepState.Working;
-        _clock.Start();
+        _done = TimeSpan.Zero;
+        _clock.Restart();
         progress.Log($"{name}: started");
         try
         {
