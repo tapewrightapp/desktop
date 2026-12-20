@@ -57,10 +57,13 @@ public sealed record ConversionRequest(string Recording, string Folder, string N
 public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = null)
 {
     // More of these at once is no faster, and older cards allow no more.
-    private const int PiecesAtOnce = 8;
+    private const int PiecesAtOnce = EncoderSeats.Most;
 
     // Places to start each piece early, so that cleaning up noise has settled before its first frame.
     private const int WarmUp = 10;
+
+    // Half a minute of tape, about 200 MB.
+    private const int PieceInMemory = 900;
 
     /// <summary>Makes everything that was asked for.</summary>
     /// <exception cref="InvalidDataException">A file failed its check, or ffmpeg reported a problem.</exception>
@@ -192,10 +195,14 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
             ConversionStep? finishing = copies ? progress.Add("Check picture and sound together") : null;
             ConversionStep looking = progress.Add("Look for places worth checking");
 
+            SharedReading? reading = copies && times.Length > 0
+                ? new SharedReading(request.Recording, SharedReading.PiecesThatFit(
+                    new FileInfo(request.Recording).Length / Math.Max(1, times[^1]) * PieceInMemory / FrameGrid.FramesPerSecond, PiecesAtOnce + 2))
+                : null;
             _tasks =
             [
-                MakeCheckedMasterAsync(master, copies, making, checking),
-                picture is null ? Task.CompletedTask : picture.RunAsync(() => MakePictureAsync(times, picture)),
+                MakeCheckedMasterAsync(master, copies, reading, making, checking),
+                picture is null ? Task.CompletedTask : picture.RunAsync(() => MakePictureAsync(times, reading, picture)),
                 WatchRecordingAsync(),
             ];
             await WhenAllOrFirstProblem(_tasks);
@@ -247,13 +254,13 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
 
         // Two steps read the master while it is being made. If making it freezes, all three start over,
         // because what they have read so far no longer belongs to the new file.
-        private async Task MakeCheckedMasterAsync(string master, bool copies, ConversionStep making, ConversionStep checking)
+        private async Task MakeCheckedMasterAsync(string master, bool copies, SharedReading? reading, ConversionStep making, ConversionStep checking)
         {
             string made = At("master.mkv");
             for (int attempt = 1; ; attempt++)
             {
                 using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancel);
-                Task makeMaster = making.RunAsync(() => MakeMasterAsync(made, making, stop.Token));
+                Task makeMaster = making.RunAsync(() => MakeMasterAsync(made, attempt == 1 ? reading : null, making, stop.Token));
                 Task makeSound = copies ? MakeSoundAsync(made, makeMaster, stop.Token) : Task.CompletedTask;
                 Task checkMaster = CheckMasterAsync(made, master, makeMaster, makeSound, checking, stop.Token);
                 try
@@ -269,6 +276,7 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
                 {
                     await stop.CancelAsync();
                     await EndedAsync([makeMaster, makeSound, checkMaster]);
+                    _ = reading?.DiscardAsync(cancel);
                 }
 
                 File.Delete(made);
@@ -305,12 +313,12 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
         // While recording, the tape itself sets the pace, so a few threads are plenty.
         private string[] Input() => _live ? ["-f", "matroska", "-i", "pipe:0"] : ["-i", request.Recording];
 
-        private async Task<string> MakeMasterAsync(string made, ConversionStep step, CancellationToken stop)
+        private async Task<string> MakeMasterAsync(string made, SharedReading? reading, ConversionStep step, CancellationToken stop)
         {
             await _ffmpeg.RunAsync(
                 "Making the master",
                 [
-                    .. Input(),
+                    .. reading is null ? Input() : ["-f", "matroska", "-i", "pipe:0"],
                     .. MasterFile.Output(made, _gentle ? "4" : null),
                     .. MasterFile.Hashes(At("before.txt"), At("before-sound.txt")),
                 ],
@@ -322,6 +330,7 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
                 _live ? request.Recording : null,
                 _gentle,
                 tries: 1,
+                feed: reading is null ? null : reading.FeedAllAsync,
                 cancel: stop);
             return $"{new FileInfo(made).Length / 1e9:0.0} GB";
         }
@@ -382,30 +391,28 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
             return $"all {frames:N0} frames and the sound match the recording";
         });
 
-        private async Task<string> MakePictureAsync(double[] times, ConversionStep step)
+        private async Task<string> MakePictureAsync(double[] times, SharedReading? reading, ConversionStep step)
         {
             int[] places = FrameGrid.Places(times);
-            _nvidia = request.UseNvidia && places.Length > 0 && await HasNvidiaAsync();
             if (places.Length == 0)
             {
                 await EncodeInOneGoAsync(PlexVideo.Film, step);
                 return "made on the processor";
             }
 
-            if (_nvidia)
+            _nvidia = request.UseNvidia && await HasNvidiaAsync();
+            try
             {
-                try
-                {
-                    await EncodeInPiecesAsync(times, places, PlexVideo.Nvidia(), step);
-                    return "made on the graphics card";
-                }
-                catch (Exception problem) when (problem is InvalidDataException or FrozenException)
-                {
-                    progress.Log($"The graphics card could not do it, so the processor will. {problem.Message}");
-                }
+                await EncodeInPiecesAsync(times, places, reading, _nvidia ? PlexVideo.Nvidia() : PlexVideo.Processor(3), step);
+                return _nvidia ? "made on the graphics card" : "made on the processor";
+            }
+            catch (Exception problem) when (problem is InvalidDataException or FrozenException && (_nvidia || reading is not null))
+            {
+                progress.Log($"That did not work, so it is being made again on the processor. {problem.Message}");
+                _nvidia = false;
             }
 
-            await EncodeInPiecesAsync(times, places, PlexVideo.Processor(3), step);
+            await EncodeInPiecesAsync(times, places, null, PlexVideo.Processor(3), step);
             return "made on the processor";
         }
 
@@ -413,6 +420,7 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
         {
             try
             {
+                using IDisposable seat = await EncoderSeats.TakeAsync(cancel);
                 await _ffmpeg.RunAsync(
                     "Trying the graphics card",
                     ["-f", "lavfi", "-i", "color=s=720x480:d=0.5", .. PlexVideo.Nvidia(), "-f", "null", "-"],
@@ -438,10 +446,11 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
 
         // Pieces start and end on whole groups of five recorded frames, which become four film frames, so
         // they join without a missing or extra frame.
-        private async Task EncodeInPiecesAsync(double[] times, int[] places, IReadOnlyList<string> encoder, ConversionStep step)
+        private async Task EncodeInPiecesAsync(
+            double[] times, int[] places, SharedReading? reading, IReadOnlyList<string> encoder, ConversionStep step)
         {
-            int last = places[^1] + 1, size = Math.Max(1800, last / (PiecesAtOnce * 6) / 5 * 5);
-            var starts = new List<(int Frame, int Place)>();
+            int last = places[^1] + 1, size = reading is null ? Math.Max(1800, last / (PiecesAtOnce * 6) / 5 * 5) : PieceInMemory;
+            var pieces = new List<(int Place, int Skip, double From, double Length, int Frames)>();
             for (int wanted = 0; wanted == 0 || wanted < last - (size / 2); wanted += size)
             {
                 int place = wanted, frame = 0;
@@ -450,55 +459,83 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
                     place += 5; // Never start where a frame is missing.
                 }
 
-                starts.Add((frame, place));
+                pieces.Add((place, wanted == 0 ? 0 : WarmUp * 4 / 5, wanted == 0 ? 0 : times[frame] - 0.008, 0, 0));
             }
 
-            using var turn = new SemaphoreSlim(1);
-            var done = new double[starts.Count];
-            string list = At("pieces.txt");
-            await File.WriteAllLinesAsync(list, Enumerable.Range(0, starts.Count).Select(n => $"file 'piece{n}.mkv'"), cancel);
-            await Parallel.ForAsync(0, starts.Count, new ParallelOptions { MaxDegreeOfParallelism = PiecesAtOnce, CancellationToken = cancel }, async (n, stop) =>
+            for (int n = 0; n < pieces.Count; n++)
             {
-                (int frame, int place) = starts[n];
-                int end = n + 1 < starts.Count ? starts[n + 1].Place : last / 5 * 5, skip = n == 0 ? 0 : WarmUp * 4 / 5;
-                int frames = (end - place) * 4 / 5;
-                string piece = At($"piece{n}.mkv");
-                bool gentle = CaptureCard.IsInUse;
-                if (gentle)
-                {
-                    await turn.WaitAsync(stop); // One piece at a time while a tape is recording.
-                }
+                int end = n + 1 < pieces.Count ? pieces[n + 1].Place : last / 5 * 5;
+                int frames = (end - pieces[n].Place) * 4 / 5;
+                pieces[n] = pieces[n] with { Frames = frames, Length = ((frames + pieces[n].Skip) / 23.976) + 2 };
+            }
 
-                File.Delete(piece);
-                await _ffmpeg.RunAsync(
-                    "Making the viewing copy",
-                    [
-                        .. n == 0 ? (string[])[] : ["-ss", Seconds(times[frame] - 0.008)],
-                        "-t", Seconds(((frames + skip) / 23.976) + 2), "-threads", "2", "-i", request.Recording,
-                        "-map", "0:v", "-filter_threads", "1",
-                        "-filter:v", $"{PlexVideo.Film},trim=start_frame={skip},setpts=PTS-STARTPTS,tpad=stop=48:stop_mode=clone",
-                        "-fps_mode:v", "cfr", "-r", PlexVideo.Rate, "-frames:v", frames.ToString(CultureInfo.InvariantCulture),
-                        .. encoder, piece,
-                    ],
-                    time =>
-                    {
-                        done[n] = time.TotalSeconds;
-                        step.Report(TimeSpan.FromSeconds(done.Sum()));
-                    },
-                    idle: gentle,
-                    cancel: stop);
-                if (gentle)
+            var done = new double[pieces.Count];
+            using var turn = new SemaphoreSlim(PiecesAtOnce);
+            using var slow = new SemaphoreSlim(1);
+            string list = At("pieces.txt");
+            await File.WriteAllLinesAsync(list, Enumerable.Range(0, pieces.Count).Select(n => $"file 'piece{n}.mkv'"), cancel);
+            if (reading is null)
+            {
+                await Parallel.ForAsync(0, pieces.Count, new ParallelOptions { MaxDegreeOfParallelism = PiecesAtOnce, CancellationToken = cancel },
+                    async (n, _) => await EncodeAsync(n, null));
+            }
+            else
+            {
+                await reading.RunAsync([.. pieces.Select(p => (p.From, p.From + p.Length))], EncodeAsync, cancel);
+            }
+
+            async Task EncodeAsync(int n, IReadOnlyList<byte[]>? data)
+            {
+                (_, int skip, double from, double length, int frames) = pieces[n];
+                string[] input = (data is null, from > 0) switch
                 {
-                    turn.Release();
+                    (true, false) => ["-t", Seconds(length), "-threads", "2", "-i", request.Recording],
+                    (true, true) => ["-ss", Seconds(from), "-t", Seconds(length), "-threads", "2", "-i", request.Recording],
+                    (false, false) => ["-threads", "2", "-f", "matroska", "-i", "pipe:0"],
+                    (false, true) => ["-copyts", "-threads", "2", "-f", "matroska", "-i", "pipe:0"],
+                };
+                string cut = data is null ? string.Empty : $"trim=start={Seconds(from)}:end={Seconds(from + length)},setpts=PTS-{Seconds(from)}/TB,";
+                bool gentle = CaptureCard.IsInUse;
+                SemaphoreSlim queue = gentle ? slow : turn; // One piece at a time while a tape is recording.
+                await queue.WaitAsync(cancel);
+                try
+                {
+                    using IDisposable? seat = _nvidia ? await EncoderSeats.TakeAsync(cancel) : null;
+                    await _ffmpeg.RunAsync(
+                        "Making the viewing copy",
+                        [
+                            .. input, "-map", "0:v", "-filter_threads", "1",
+                            "-filter:v", $"{cut}{PlexVideo.Film},trim=start_frame={skip},setpts=PTS-STARTPTS,tpad=stop=48:stop_mode=clone",
+                            "-fps_mode:v", "cfr", "-r", PlexVideo.Rate, "-frames:v", frames.ToString(CultureInfo.InvariantCulture),
+                            .. encoder, At($"piece{n}.mkv"),
+                        ],
+                        time =>
+                        {
+                            done[n] = time.TotalSeconds;
+                            step.Report(TimeSpan.FromSeconds(done.Sum()));
+                        },
+                        idle: gentle,
+                        feed: data is null ? null : async (to, _, stop) =>
+                        {
+                            foreach (byte[] part in data)
+                            {
+                                await to.WriteAsync(part, stop);
+                            }
+                        },
+                        cancel: cancel);
                 }
-            });
+                finally
+                {
+                    queue.Release();
+                }
+            }
 
             File.Delete(At("picture.mkv"));
             await _ffmpeg.RunAsync(
                 "Joining the viewing copy",
                 ["-f", "concat", "-i", list, "-map", "0:v", "-c", "copy", At("picture.mkv")],
                 cancel: cancel);
-            for (int n = 0; n < starts.Count; n++)
+            for (int n = 0; n < pieces.Count; n++)
             {
                 File.Delete(At($"piece{n}.mkv"));
             }

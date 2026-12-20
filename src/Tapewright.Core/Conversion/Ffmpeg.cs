@@ -5,6 +5,12 @@ namespace Tapewright.Core.Conversion;
 /// <summary>Thrown when ffmpeg locked up each time it was tried.</summary>
 public sealed class FrozenException(string message) : IOException(message);
 
+/// <summary>Writes input to ffmpeg.</summary>
+/// <param name="to">Where to write it.</param>
+/// <param name="waiting">Told when there is nothing to write yet, so that nobody thinks ffmpeg froze.</param>
+/// <param name="cancel">Stops writing.</param>
+public delegate Task Feeder(Stream to, Action<bool> waiting, CancellationToken cancel);
+
 /// <summary>Runs ffmpeg quietly in the background, always giving way to a recording.</summary>
 public sealed class Ffmpeg(string program, Action<string>? say = null)
 {
@@ -27,6 +33,7 @@ public sealed class Ffmpeg(string program, Action<string>? say = null)
     /// <param name="follow">A file to send to standard input while it is still being written.</param>
     /// <param name="idle">Uses only what nothing else needs, for while a tape is recording.</param>
     /// <param name="tries">How often to try it. Use 1 if other steps read its output while it is made.</param>
+    /// <param name="feed">Writes the input to the command, instead of <paramref name="follow"/>.</param>
     /// <param name="cancel">Stops the command.</param>
     /// <exception cref="InvalidDataException">ffmpeg reported a problem.</exception>
     public async Task RunAsync(
@@ -36,10 +43,14 @@ public sealed class Ffmpeg(string program, Action<string>? say = null)
         string? follow = null,
         bool idle = false,
         int tries = MostTries,
+        Feeder? feed = null,
         CancellationToken cancel = default)
     {
+        Feeder? feeder = feed is not null ? feed
+            : follow is not null ? (to, waiting, stop) => GrowingFile.CopyToAsync(follow, to, waiting, stop)
+            : null;
         string[] command = [.. arguments];
-        for (int attempt = 1; !await TryAsync(step, command, progress, follow, idle, cancel); attempt++)
+        for (int attempt = 1; !await TryAsync(step, command, progress, feeder, idle, cancel); attempt++)
         {
             if (attempt == tries)
             {
@@ -52,7 +63,7 @@ public sealed class Ffmpeg(string program, Action<string>? say = null)
 
     // Returns false if ffmpeg froze.
     private async Task<bool> TryAsync(
-        string step, string[] arguments, Action<TimeSpan>? progress, string? follow, bool idle, CancellationToken cancel)
+        string step, string[] arguments, Action<TimeSpan>? progress, Feeder? feeder, bool idle, CancellationToken cancel)
     {
         using var process = new Process
         {
@@ -71,7 +82,7 @@ public sealed class Ffmpeg(string program, Action<string>? say = null)
         try
         {
             process.PriorityClass = idle ? ProcessPriorityClass.Idle : ProcessPriorityClass.BelowNormal;
-            Task feed = FeedAsync(process, follow, w => Volatile.Write(ref waiting, w), feeding.Token);
+            Task feed = FeedAsync(process, feeder, w => Volatile.Write(ref waiting, w), feeding.Token);
             Task watch = WatchAsync();
             Task<string> problems = process.StandardError.ReadToEndAsync(cancel);
             while (await process.StandardOutput.ReadLineAsync(cancel) is { } line)
@@ -101,7 +112,7 @@ public sealed class Ffmpeg(string program, Action<string>? say = null)
 
             if (process.ExitCode != 0 || problem.Length > 0)
             {
-                throw new InvalidDataException($"{step} failed. {problem}");
+                throw new InvalidDataException($"{step} failed. {(problem.Length > 0 ? problem : $"ffmpeg ended with code 0x{process.ExitCode:X}.")}");
             }
 
             return true;
@@ -147,13 +158,13 @@ public sealed class Ffmpeg(string program, Action<string>? say = null)
         }
     }
 
-    private static async Task FeedAsync(Process process, string? follow, Action<bool> waiting, CancellationToken cancel)
+    private static async Task FeedAsync(Process process, Feeder? feeder, Action<bool> waiting, CancellationToken cancel)
     {
         try
         {
-            if (follow is not null)
+            if (feeder is not null)
             {
-                await GrowingFile.CopyToAsync(follow, process.StandardInput.BaseStream, waiting, cancel);
+                await feeder(process.StandardInput.BaseStream, waiting, cancel);
             }
 
             process.StandardInput.Close();

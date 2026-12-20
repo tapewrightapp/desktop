@@ -15,9 +15,14 @@ A separate program does the work, so closing or crashing the app stops nothing.
 because a fully loaded computer probably costs frames. Other conversions also slow down while any tape is
 recording.
 
-**For a finished recording** it uses everything. The tape is cut into eight pieces that are encoded at the
-same time, then joined without another encode. A single run cannot use the whole computer, because
-rebuilding film frames works on one thread. Pieces use an NVIDIA card if there is one, and x264 otherwise.
+**For a finished recording** it uses everything. A single run cannot, because rebuilding film frames works on
+one thread. So the tape is cut into half-minute pieces, eight are encoded at a time, and they are joined
+without another encode. Pieces use an NVIDIA card if there is one, and x264 otherwise. Home NVIDIA cards
+allow only a few encoders at once for the whole computer, so conversions share eight between them.
+
+The recording is read once, in order, and handed to the master and the pieces from memory. Letting each
+piece read for itself kept a USB hard disk jumping back and forth: the master ran at 2.3 times playing speed,
+against 11 with one reader.
 
 The whole tape is encoded once. The copy with previews and the copy of only the movie are both cut from that
 encode, so a second copy costs seconds.
