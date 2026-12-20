@@ -44,6 +44,8 @@ so nothing here relies on it.
 
 ## To test
 
+- Whether closed captions arrive. The driver offers a VBI output with lines 10 to 21 of NTSC, as 1440 samples a line at
+  27 MHz. Captions are on line 21. The 480 picture lines do not include it.
 - Whether lowering contrast keeps highlights that the default clips. Clipping in the card cannot be
   repaired later, so this matters more than any software setting.
 - Whether sharpness 16 adds outlines, and whether 0 is truly neutral.
