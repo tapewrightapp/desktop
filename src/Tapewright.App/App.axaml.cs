@@ -25,7 +25,9 @@ public sealed class App : Application
                 new MusicBrainz(http),
                 new FrenchLibrary(http));
             var conversions = new ConversionsViewModel(Option(desktop.Args, "--home") ?? AppSettings.Home, library);
-            desktop.MainWindow = new MainWindow(library, conversions)
+            var download = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
+            var setup = new SetupViewModel(Live.RecorderLauncher.Ffmpeg, download, FfmpegPackage.Tested);
+            desktop.MainWindow = new MainWindow(library, conversions, setup)
             {
                 DataContext = new RecordingViewModel(Option(desktop.Args, "--live") ?? LiveFeed.DefaultName, library, conversions),
             };

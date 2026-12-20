@@ -19,7 +19,7 @@
     <KeyBinding Gesture="Ctrl+D" Command="{Binding ToggleDiagnosticsCommand}" />
   </Window.KeyBindings>
 
-  <Grid x:Name="Root" Background="{StaticResource Backdrop}" RowDefinitions="56,*">
+  <Grid x:Name="Root" Background="{StaticResource Backdrop}" RowDefinitions="56,*,Auto">
 
     <Grid ColumnDefinitions="*,Auto,*">
       <StackPanel Orientation="Horizontal" Spacing="10" Margin="24,0" VerticalAlignment="Center" IsHitTestVisible="False">
@@ -42,6 +42,19 @@
         <RadioButton x:Name="ConversionsTab" Classes="nav" GroupName="nav" Content="Conversions" />
       </StackPanel>
     </Grid>
+
+    <Border x:Name="Setup" Grid.Row="2" x:DataType="app:SetupViewModel" IsVisible="{Binding IsNeeded}" Background="#16181B" Padding="24,14">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
+        <StackPanel Spacing="8" VerticalAlignment="Center">
+          <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+          <ProgressBar Value="{Binding Percent}" IsVisible="{Binding IsDownloading}" Foreground="{StaticResource Brand}" AutomationProperties.Name="Download" />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" IsVisible="{Binding CanStart}">
+          <Button Content="Download FFmpeg" Command="{Binding DownloadCommand}" />
+          <Button x:Name="ChooseFfmpeg" Content="Use one I have…" />
+        </StackPanel>
+      </Grid>
+    </Border>
 
     <l:LibraryView x:Name="Library" Grid.Row="1" IsVisible="{Binding #LibraryTab.IsChecked}" />
 

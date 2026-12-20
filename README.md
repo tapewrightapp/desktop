@@ -4,29 +4,28 @@
 
 Press Play on the VCR. Tapewright does the rest.
 
-Tapewright will be a Windows app that records video tapes losslessly, proves the
+Tapewright is a Windows app that records video tapes losslessly, proves the
 archive copy is exact, and makes copies that are nice to watch.
 
 > **Status: early development.** There is nothing to download yet.
 
-## Planned output for each tape
+## What each tape becomes
 
 | Copy | Purpose | Format |
 |---|---|---|
 | Master | Exact archive, never altered | FFV1 + FLAC in MKV |
 | Regular | Cropped and gently cleaned, original detail only | H.264 |
-| AI Enhanced | Optional restored and upscaled copy | H.265 10-bit |
+| AI Enhanced | Planned: optional restored and upscaled copy | H.265 10-bit |
 
-## Roadmap
+## What works today
 
-1. Recording engine: lossless capture, missing-frame log, end-of-tape detection
-2. Master pipeline: trim, FFV1, exact-copy check
-3. [Avalonia](https://github.com/AvaloniaUI/Avalonia) app with live preview and diagnostics
-4. Calibration screen for capture card and VCR settings
-5. Regular and AI Enhanced copies
-6. Multi-pass recording
+- Recording from the card with every frame's timing logged, live picture and sound, and an automatic stop
+- A checked lossless master and Plex copies, made while the tape plays
+- Finding previews and blank ends, and keeping picture and sound together
+- A report of lost frames and places worth checking
+- A library of your tapes, with film data that works offline and VHS editions by barcode
 
-More detail is in the [roadmap](docs/roadmap.md).
+Next is the AI Enhanced copy. More is in the [roadmap](docs/roadmap.md).
 
 ## Building
 
@@ -34,25 +33,16 @@ Needs Windows and the [.NET 10 SDK](https://dotnet.microsoft.com/download).
 
 ```powershell
 dotnet test
-```
-
-## Trying the interface
-
-A mock-up of the Record screen, using a simulated tape:
-
-```powershell
 dotnet run --project src/Tapewright.App
 ```
 
-## Trying the recorder
+The first run offers to download FFmpeg. Choose "Simulated tape" to try recording without a VCR.
 
-Needs FFmpeg 5.1 or later. This records a simulated tape, so no VCR is needed:
+To make a version that runs without installing anything:
 
 ```powershell
-dotnet run --project src/Tapewright.Recorder -- --output test.mkv --simulate-seconds 10 --stop-after-blank-seconds 5
+pwsh tools/package.ps1
 ```
-
-Add `--simulate-faults MissingFrames,RepeatedFrames,SoundGap,SoundDrift` to see it catch problems.
 
 ## Hardware
 

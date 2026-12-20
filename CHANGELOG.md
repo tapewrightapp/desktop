@@ -25,6 +25,8 @@ Based on [Keep a Changelog](https://keepachangelog.com), using [Semantic Version
   how well the copies keep time. "Check again" shows later whether the master has changed.
 - Finds recordings that have not been converted, and can delete a recording once its master has passed every
   check. It asks twice, and never deletes anything by itself.
+- First-run setup that downloads a tested FFmpeg after asking, and refuses any file with another checksum.
+- A script that packages the app with everything it needs, and lists the licences of what it ships.
 - A recording stops safely if the card goes silent or the disk fills up, and one cut short by a crash or
   power cut can still be converted. Tapes that would not fit on the disk are refused before recording.
 - Conversions screen with every step, its speed and the time left, and optional details.

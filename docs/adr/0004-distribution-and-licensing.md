@@ -38,7 +38,7 @@ their own FFmpeg instead.
 
 ## Before the first release
 
-- Generate third-party notices from the packages actually shipped.
+- Third-party notices are generated from the packages actually shipped, by `tools/package.ps1`.
 - Apply to SignPath Foundation for free code signing. It bars proprietary components except
   system libraries. An unsigned app will trigger Windows warnings.
 

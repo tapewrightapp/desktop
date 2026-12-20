@@ -1,0 +1,46 @@
+# Makes a folder and a zip that run on any 64-bit Windows 10 or 11, with nothing to install.
+# Use: pwsh tools/package.ps1 [-Out folder]
+param([string]$Out = "$PSScriptRoot/../artifacts/package")
+$ErrorActionPreference = 'Stop'
+$root = Resolve-Path "$PSScriptRoot/.."
+$version = ([xml](Get-Content "$root/Directory.Build.props")).Project.PropertyGroup.Version
+$name = "Tapewright-$version-win-x64"
+$folder = Join-Path $Out $name
+if (Test-Path $folder) { throw "$folder already exists. Remove it first." }
+
+foreach ($project in 'Tapewright.Recorder', 'Tapewright.App') {
+    dotnet publish "$root/src/$project" -c Release -r win-x64 --self-contained -o $folder --artifacts-path "$Out/build" -p:DebugType=none -p:SatelliteResourceLanguages=en
+    if ($LASTEXITCODE) { throw "$project could not be published" }
+}
+
+if (-not (Test-Path "$folder/movies.db")) { Write-Warning 'The film list is missing. Run tools/build-catalogue.py first.' }
+
+# Lists every package that is really shipped, from the list the build itself made.
+$home_ = $env:NUGET_PACKAGES ? $env:NUGET_PACKAGES : "$HOME/.nuget/packages"
+$shipped = Get-ChildItem $folder -Filter *.deps.json | ForEach-Object { (Get-Content $_ -Raw | ConvertFrom-Json -AsHashtable).libraries.GetEnumerator() } |
+    Where-Object { $_.Value.type -in 'package', 'runtimepack' } | ForEach-Object { $_.Key -replace '^runtimepack\.', '' } | Sort-Object -Unique
+$notices = @("Tapewright is made with the packages below. Their licences follow.", "")
+$texts = [ordered]@{}
+foreach ($package in $shipped) {
+    $id, $number = $package -split '/'
+    $path = "$home_/$($id.ToLower())/$number"
+    $spec = Get-ChildItem $path -Filter *.nuspec -ErrorAction Ignore | Select-Object -First 1
+    if (-not $spec) { throw "No licence found for $package" }
+    $data = ([xml](Get-Content $spec -Raw)).package.metadata
+    $licence = $data.license.'#text' ?? $data.licenseUrl
+    if (-not $licence) { throw "No licence found for $package" }
+    $notices += "$id $number`n  $licence`n  $($data.copyright ?? $data.authors)`n  $($data.projectUrl)"
+    foreach ($file in Get-ChildItem $path -File | Where-Object Name -Match '^(license|notice|third.?party)') {
+        $text = (Get-Content $file -Raw).Trim()
+        if ($texts.Values -notcontains $text) { $texts["$id, $($file.Name)"] = $text }
+    }
+}
+foreach ($entry in $texts.GetEnumerator()) { $notices += "`n$('=' * 80)`n$($entry.Key)`n$('=' * 80)`n$($entry.Value)" }
+Set-Content "$folder/THIRD-PARTY-NOTICES.txt" $notices
+Copy-Item "$root/LICENSE" "$folder/LICENSE.txt"
+
+Remove-Item "$folder/*.pdb"
+$zip = "$folder.zip"
+Compress-Archive $folder $zip -Force
+"{0}  {1}" -f (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower(), (Split-Path $zip -Leaf) | Set-Content "$zip.sha256"
+"$zip  $([math]::Round((Get-Item $zip).Length / 1MB)) MB"
