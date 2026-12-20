@@ -19,6 +19,10 @@ Based on [Keep a Changelog](https://keepachangelog.com), using [Semantic Version
 
 ### Changed
 
+- One switch turns the sound off, for watching and for recording, and the app remembers it. The speaker button beside the
+  volume, the M key and "Play the sound here" all do the same, and the volume is kept. Before, "Listen while recording" did
+  nothing until a recording started, and the recording could then turn it on by itself.
+- Icons on the buttons under the video, the record button, and the buttons that play a copy or show it in its folder.
 - FFmpeg is found by itself. Every copy on the computer is checked, and the one with the most codecs, then the newest, is
   used. A download is only offered if none of them works. Settings shows which one is in use.
 - The FFmpeg that Tapewright offers now has every codec, also the fast AV1 encoder, and is a smaller download. Codecs that

@@ -1,8 +1,10 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Tapewright.Core;
 
@@ -31,6 +33,7 @@ public sealed partial class WatchPanel : UserControl
         PopOut.Click += (_, _) => PopOutWanted?.Invoke();
         BringBack.Click += (_, _) => PopOutWanted?.Invoke();
         PlayStop.Click += (_, _) => PlayOrStop();
+        Mute.Click += (_, _) => Model.IsSoundOn = !Model.IsSoundOn;
         Source.Click += async (_, _) => await Model.RefreshSourcesAsync();
         Card.Click += async (_, _) => await Model.RefreshCardAsync();
         SavePicture.Click += async (_, _) => await SaveAsync();
@@ -103,7 +106,7 @@ public sealed partial class WatchPanel : UserControl
         (_session, DataContext) = (session, model);
         Theater.IsVisible = !isOwnWindow;
         OnTop.IsVisible = isOwnWindow;
-        PopOut.Content = isOwnWindow ? "Back to main window" : "Pop out";
+        Label(PopOut, isOwnWindow ? "PopInIcon" : "PopOutIcon", isOwnWindow ? "Back to main window" : "Pop out", "Pop out: moves the picture to a window of its own.");
         session.Changed += UseSource;
         model.PropertyChanged += OnChoice;
         UseSource();
@@ -122,8 +125,8 @@ public sealed partial class WatchPanel : UserControl
     /// <summary>Says whether the window is in full screen or theater mode.</summary>
     internal void ShowMode(bool isFullScreen, bool isTheater)
     {
-        FullScreen.Content = isFullScreen ? "Leave full screen" : "Full screen";
-        Theater.Content = isTheater ? "Leave theater" : "Theater";
+        Label(FullScreen, isFullScreen ? "LeaveFullScreenIcon" : "FullScreenIcon", isFullScreen ? "Leave full screen" : "Full screen", "Full screen. F does the same, or double-click the picture. Esc leaves it.");
+        Label(Theater, "TheaterIcon", isTheater ? "Leave theater" : "Theater", "Theater: hides everything but the picture, inside this window. T does the same.");
         Picture.HasBackground = isFullScreen || isTheater || !Theater.IsVisible;
         Picture.InvalidateVisual();
     }
@@ -147,13 +150,21 @@ public sealed partial class WatchPanel : UserControl
         {
             case Key.F or Key.F11: FullScreenWanted?.Invoke(); break;
             case Key.T when Theater.IsVisible: TheaterWanted?.Invoke(); break;
-            case Key.M: Model.Volume = Model.Volume > 0 ? 0 : 100; break;
+            case Key.M: Model.IsSoundOn = !Model.IsSoundOn; break;
             case Key.S: _ = SaveAsync(); break;
             default: return false;
         }
 
         ShowControls();
         return true;
+    }
+
+    // The name is for screen readers, and for the tip while it says how to get back.
+    private static void Label(Button button, string icon, string name, string tip)
+    {
+        button.Content = new PathIcon { Data = (Geometry)Application.Current!.FindResource(icon)! };
+        AutomationProperties.SetName(button, name);
+        ToolTip.SetTip(button, name.StartsWith("Leave", StringComparison.Ordinal) || name.StartsWith("Back", StringComparison.Ordinal) ? name : tip);
     }
 
     private async Task SaveAsync()

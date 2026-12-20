@@ -113,11 +113,34 @@ public sealed partial class WatchViewModel(SettingsViewModel settings) : Observa
     public double Volume
     {
         get => Current.Volume;
-        set => Change(Current with { Volume = Math.Clamp(value, 0, 100) });
+        set
+        {
+            // Turning it up also ends the silence. The slider repeats its value at times, which means nothing.
+            double wanted = Math.Clamp(value, 0, 100);
+            if (wanted != Volume)
+            {
+                Change(Current with { Volume = wanted, IsMuted = Current.IsMuted && wanted < Volume });
+            }
+        }
     }
 
+    /// <summary>Gets or sets a value indicating whether the tape can be heard, while watching and while recording.</summary>
+    public bool IsSoundOn
+    {
+        get => !Current.IsMuted && Volume > 0;
+        set
+        {
+            if (value != IsSoundOn)
+            {
+                Change(value ? Current with { IsMuted = false, Volume = Volume > 0 ? Volume : 100 } : Current with { IsMuted = true });
+            }
+        }
+    }
+
+    public string SoundText => IsSoundOn ? "Turn the sound off" : "Turn the sound on";
+
     /// <summary>Gets the volume as the speakers need it. Ears need large steps at the top and small ones at the bottom.</summary>
-    public float Loudness => MathF.Pow((float)Volume / 100, 2);
+    public float Loudness => !IsSoundOn ? 0 : MathF.Pow((float)Volume / 100, 2);
 
     public double PictureDelay
     {

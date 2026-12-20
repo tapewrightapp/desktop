@@ -6,7 +6,7 @@ The order may change. Nothing here is a promise.
 
 - Record a full tape with every frame accounted for, and stop when the tape ends.
 - Keep recording if the app's window freezes or crashes.
-- **Listen while recording.** An optional switch, off by default. Sound comes from a copy with its
+- **Listen while recording.** The same switch as for watching. Sound comes from a copy with its
   own buffer, which drops audio rather than ever making the recording wait. It must pass the
   full-tape test switched on, as well as off.
 - Report three checks separately: whether the card delivered everything, whether the master matches

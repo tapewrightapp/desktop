@@ -143,10 +143,10 @@
                   <TextBlock Classes="soft" Text="Disk space left" />
                   <TextBlock Grid.Column="1" Classes="value" Text="{Binding SpaceLeft}" />
                 </Grid>
-                <Grid ColumnDefinitions="*,Auto">
-                  <TextBlock Classes="soft" Text="Listen while recording" VerticalAlignment="Center" />
-                  <ToggleSwitch Grid.Column="1" IsChecked="{Binding IsListening}" OnContent="" OffContent=""
-                                AutomationProperties.Name="Listen while recording" MinWidth="0" Margin="0,-6,-12,-6" />
+                <Grid x:Name="SoundSwitch" x:DataType="w:WatchViewModel" ColumnDefinitions="*,Auto" Background="Transparent" ToolTip.Tip="Through your speakers, while watching and while recording. Recordings always have the sound, also when this is off.">
+                  <TextBlock Classes="soft" Text="Play the sound here" VerticalAlignment="Center" />
+                  <ToggleSwitch Grid.Column="1" IsChecked="{Binding IsSoundOn}" OnContent="" OffContent=""
+                                AutomationProperties.Name="Play the sound here" MinWidth="0" Margin="0,-6,-12,-6" />
                 </Grid>
                 <Grid ColumnDefinitions="*,Auto" IsEnabled="{Binding CanChoose}" ToolTip.Tip="Turns every extra off: one lossless file, until you press Stop. Choose extras one by one in Settings.">
                   <TextBlock Classes="soft" Text="Just record" VerticalAlignment="Center" />
@@ -173,7 +173,13 @@
                 </Grid>
               </Panel>
             </Panel>
-            <Button Classes="primary" Content="{Binding ButtonText}" Command="{Binding ToggleCommand}" />
+            <Button Classes="primary" Command="{Binding ToggleCommand}" AutomationProperties.Name="{Binding ButtonText}">
+              <StackPanel Classes="label">
+                <PathIcon Data="{StaticResource RecordIcon}" Foreground="{StaticResource Record}" IsVisible="{Binding CanStartNow}" />
+                <PathIcon Data="{StaticResource StopIcon}" IsVisible="{Binding CanStopNow}" />
+                <TextBlock Text="{Binding ButtonText}" />
+              </StackPanel>
+            </Button>
             <TextBlock x:Name="CardWarning" x:DataType="w:WatchViewModel" Classes="attention" Text="{Binding CardWarning}" IsVisible="{Binding CardWarning, Converter={x:Static ObjectConverters.IsNotNull}}" FontSize="13" LineHeight="19" TextWrapping="Wrap" />
             <TextBlock Classes="soft" Text="{Binding Hint}" IsVisible="{Binding ShowsHint}" FontSize="13" LineHeight="19" TextWrapping="Wrap" />
             <Button Content="See how your files are coming along" IsVisible="{Binding HasFinished}" Click="OnSeeFiles" FontSize="13" />

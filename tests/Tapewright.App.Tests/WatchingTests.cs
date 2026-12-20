@@ -7,6 +7,40 @@ namespace Tapewright.App.Tests;
 public class WatchingTests
 {
     [Fact]
+    public void One_switch_turns_the_sound_off_and_keeps_the_volume()
+    {
+        string file = Path.Combine(Path.GetTempPath(), $"tapewright-{Guid.NewGuid():N}.json");
+        try
+        {
+            var screen = new WatchViewModel(new SettingsViewModel(file)) { Volume = 40 };
+            Assert.True(screen.IsSoundOn);
+
+            screen.IsSoundOn = false;
+            screen.Volume = 40; // The slider repeats itself when anything changes.
+            Assert.Equal((false, 0f, 40), (screen.IsSoundOn, screen.Loudness, screen.Volume));
+            Assert.False(new WatchViewModel(new SettingsViewModel(file)).IsSoundOn);
+
+            screen.IsSoundOn = true;
+            Assert.Equal(0.16f, screen.Loudness, 0.001f);
+
+            screen.Volume = 0;
+            Assert.False(screen.IsSoundOn);
+            screen.IsSoundOn = true;
+            Assert.Equal(100, screen.Volume);
+
+            screen.IsSoundOn = false;
+            screen.Volume = 60;
+            Assert.False(screen.IsSoundOn);
+            screen.Volume = 70; // Turning it up means that someone wants to hear it.
+            Assert.True(screen.IsSoundOn);
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [Fact]
     public void SoundComesOutAsItWentIn()
     {
         var ring = new SoundRing();

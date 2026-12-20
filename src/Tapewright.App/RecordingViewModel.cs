@@ -28,12 +28,12 @@ public sealed partial class RecordingViewModel(string liveName, LibraryViewModel
     public partial TimeSpan Position { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ButtonText), nameof(Status), nameof(Hint))]
+    [NotifyPropertyChangedFor(nameof(ButtonText), nameof(Status), nameof(Hint), nameof(CanStartNow), nameof(CanStopNow))]
     [NotifyPropertyChangedFor(nameof(CanChoose), nameof(NeedsName), nameof(HasProgress), nameof(ShowsHint))]
     public partial bool IsRecording { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ButtonText))]
+    [NotifyPropertyChangedFor(nameof(ButtonText), nameof(CanStartNow), nameof(CanStopNow))]
     [NotifyCanExecuteChangedFor(nameof(ToggleCommand))]
     public partial bool IsBusy { get; set; }
 
@@ -51,6 +51,10 @@ public sealed partial class RecordingViewModel(string liveName, LibraryViewModel
     public partial TapeChoice? Choice { get; set; }
 
     public bool CanChoose => !IsRecording;
+
+    public bool CanStartNow => !IsBusy && !IsRecording;
+
+    public bool CanStopNow => !IsBusy && IsRecording;
 
     /// <summary>Gets a value indicating whether there is a recording to show numbers of, running or just ended.</summary>
     public bool HasProgress => IsRecording || Position > TimeSpan.Zero;
@@ -77,10 +81,6 @@ public sealed partial class RecordingViewModel(string liveName, LibraryViewModel
         { Tape: { Minutes: { } minutes } } => $"About {minutes} minutes",
         _ => "Not recorded yet",
     };
-
-    /// <summary>Gets or sets a value indicating whether the tape's sound also plays.</summary>
-    [ObservableProperty]
-    public partial bool IsListening { get; set; }
 
     public bool IsTimeline
     {

@@ -49,6 +49,9 @@ public sealed record WatchSettings
 
     public bool OnTop { get; set; }
 
+    /// <summary>Gets a value indicating whether the sound is off. The volume is kept for when it comes back.</summary>
+    public bool IsMuted { get; set; }
+
     /// <summary>Gets how loud it is, from 0 to 100.</summary>
     public double Volume { get; set; } = 100;
 

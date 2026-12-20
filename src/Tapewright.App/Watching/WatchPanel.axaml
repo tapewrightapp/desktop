@@ -40,20 +40,34 @@
         <Transitions><DoubleTransition Property="Opacity" Duration="0:0:0.2" /></Transitions>
       </Border.Transitions>
       <WrapPanel ItemSpacing="8" LineSpacing="8">
-        <Button x:Name="PlayStop" Classes="bar" Content="{Binding PlayText}" IsEnabled="{Binding CanChangeSource}" ToolTip.Tip="Stop lets other programs use the capture card." />
+        <Button x:Name="PlayStop" Classes="bar" IsEnabled="{Binding CanChangeSource}" AutomationProperties.Name="{Binding PlayText}" ToolTip.Tip="Play or stop. Stop lets other programs use the capture card.">
+          <Panel>
+            <PathIcon Data="{StaticResource PlayIcon}" IsVisible="{Binding !IsPlaying}" />
+            <PathIcon Data="{StaticResource StopIcon}" IsVisible="{Binding IsPlaying}" />
+          </Panel>
+        </Button>
         <StackPanel Orientation="Horizontal" Spacing="7">
-          <Slider Value="{Binding Volume}" Minimum="0" Maximum="100" Width="90" VerticalAlignment="Center" Margin="0,-8" AutomationProperties.Name="Volume" ToolTip.Tip="Volume. M switches the sound off and on. The mouse wheel changes it too." />
+          <Button x:Name="Mute" Classes="bar" AutomationProperties.Name="{Binding SoundText}" ToolTip.Tip="Turns the sound off or on. M does the same. Recordings always have the sound.">
+            <Panel>
+              <PathIcon Data="{StaticResource SoundOnIcon}" IsVisible="{Binding IsSoundOn}" />
+              <PathIcon Data="{StaticResource SoundOffIcon}" IsVisible="{Binding !IsSoundOn}" />
+            </Panel>
+          </Button>
+          <Slider Value="{Binding Volume}" Minimum="0" Maximum="100" Width="90" VerticalAlignment="Center" Margin="0,-8" AutomationProperties.Name="Volume" ToolTip.Tip="Volume. The mouse wheel changes it too." />
         </StackPanel>
         <ComboBox ItemsSource="{x:Static w:WatchViewModel.CleanUps}" SelectedIndex="{Binding CleanUp}" IsEnabled="{Binding CanCleanUp}" FontSize="13" AutomationProperties.Name="Noise reduction"
                   ToolTip.Tip="Gentle is the same as in copies. Cleans up only what you watch. Recordings are never changed, and while one runs it is shown as it is." />
         <ToggleButton Classes="bar" Content="Before/After" IsChecked="{Binding IsComparing}" IsEnabled="{Binding CanCompare}" ToolTip.Tip="Drag the line over the video to compare. Choose a noise reduction first." />
-        <Button x:Name="PictureMenu" Classes="bar" Content="View">
+        <Button x:Name="PictureMenu" Classes="bar" AutomationProperties.Name="View">
+          <StackPanel Classes="label"><PathIcon Data="{StaticResource ViewIcon}" /><TextBlock Text="View" /></StackPanel>
           <Button.Flyout>
             <Flyout Placement="Top">
               <StackPanel Spacing="8" Width="270">
                 <ComboBox ItemsSource="{x:Static w:WatchViewModel.Sizes}" SelectedIndex="{Binding Size}" HorizontalAlignment="Stretch" AutomationProperties.Name="Picture size"
                           ToolTip.Tip="Nothing is ever stretched. Original and Double show the card's own pixels, untouched." />
-                <Button x:Name="SavePicture" Content="Save this frame" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" ToolTip.Tip="Saves a still image. S does the same. It goes to your Pictures folder." />
+                <Button x:Name="SavePicture" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" AutomationProperties.Name="Save this frame" ToolTip.Tip="Saves a still image. S does the same. It goes to your Pictures folder.">
+                  <StackPanel Classes="label"><PathIcon Data="{StaticResource CameraIcon}" /><TextBlock Text="Save this frame" /></StackPanel>
+                </Button>
                 <CheckBox Content="Hide overscan" IsChecked="{Binding HideEdges}" ToolTip.Tip="Leaves out the black sides and the flickering line at the bottom, which TVs used to hide." />
                 <CheckBox Content="Scan lines, as on a CRT" IsChecked="{Binding ScanLines}" ToolTip.Tip="Draws the thin dark lines of an old television. Needs a large enough picture." />
                 <CheckBox Content="Interlaced, not deinterlaced" IsChecked="{Binding OriginalLines}" IsEnabled="{Binding CanChangeSource}"
@@ -69,7 +83,8 @@
             </Flyout>
           </Button.Flyout>
         </Button>
-        <Button x:Name="Source" Classes="bar" Content="Source" IsEnabled="{Binding CanChangeSource}">
+        <Button x:Name="Source" Classes="bar" IsEnabled="{Binding CanChangeSource}" AutomationProperties.Name="Source">
+          <StackPanel Classes="label"><PathIcon Data="{StaticResource SourceIcon}" /><TextBlock Text="Source" /></StackPanel>
           <Button.Flyout>
             <Flyout Placement="Top">
               <StackPanel Spacing="6" Width="300">
@@ -84,7 +99,8 @@
             </Flyout>
           </Button.Flyout>
         </Button>
-        <Button x:Name="Card" Classes="bar" Content="Card" IsEnabled="{Binding CanChangeSource}">
+        <Button x:Name="Card" Classes="bar" IsEnabled="{Binding CanChangeSource}" AutomationProperties.Name="Card">
+          <StackPanel Classes="label"><PathIcon Data="{StaticResource SlidersIcon}" /><TextBlock Text="Card" /></StackPanel>
           <Button.Flyout>
             <Flyout Placement="Top">
               <StackPanel Spacing="6" Width="300">
@@ -109,9 +125,9 @@
             </Flyout>
           </Button.Flyout>
         </Button>
-        <Button x:Name="Theater" Classes="bar" Content="Theater" ToolTip.Tip="Hides everything but the picture, inside this window. T switches it." />
-        <Button x:Name="PopOut" Classes="bar" Content="Pop out" ToolTip.Tip="Moves the picture to a window of its own." />
-        <Button x:Name="FullScreen" Classes="bar" Content="Full screen" ToolTip.Tip="F, or double-click the picture. Esc leaves it." />
+        <Button x:Name="Theater" Classes="bar" />
+        <Button x:Name="PopOut" Classes="bar" />
+        <Button x:Name="FullScreen" Classes="bar" />
       </WrapPanel>
     </Border>
   </Grid>

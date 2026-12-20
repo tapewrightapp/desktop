@@ -98,8 +98,8 @@ public sealed partial class MainWindow : Window
                 Picture.Clear();
             }
         };
-        _watching.PropertyChanged += (_, _) => _player.Volume = _watching.Loudness;
-        _player.Volume = _watching.Loudness;
+        SoundSwitch.DataContext = _watching;
+        _watching.PropertyChanged += (_, _) => Hear();
         KeyDown += OnKey;
         var sampleTimer = new DispatcherTimer(TimeSpan.FromSeconds(1 / 20.0), DispatcherPriority.Background, (_, _) => Sample());
         Opened += (_, _) =>
@@ -110,11 +110,7 @@ public sealed partial class MainWindow : Window
             Model.Client.SoundReceived += ReceiveSound;
             Model.PropertyChanged += (_, e) =>
             {
-                if (e.PropertyName == nameof(Model.IsListening))
-                {
-                    Listen(Model.IsListening);
-                }
-                else if (e.PropertyName == nameof(Model.Choice))
+                if (e.PropertyName == nameof(Model.Choice))
                 {
                     _session.Simulate = Model.Choice?.IsSimulation == true;
                 }
@@ -324,21 +320,22 @@ public sealed partial class MainWindow : Window
         if (!Model.IsRecording && !Model.IsBusy && _watching.IsRecording)
         {
             _isHearing = false;
+            Hear();
             Live.Clear();
-            Model.IsListening = false;
             _session.GoOn();
         }
     }
 
-    private void Listen(bool on)
+    // Plays the sound of a recording, if it is switched on. Without a recording, the watcher does this.
+    private void Hear()
     {
-        if (!on)
+        _player.Volume = _watching.Loudness;
+        if (!_isHearing || !_watching.IsSoundOn)
         {
             _player.Stop();
         }
         else if (!_player.Start())
         {
-            Model.IsListening = false;
             Model.Message = "No speakers or headphones were found.";
         }
     }
@@ -385,10 +382,9 @@ public sealed partial class MainWindow : Window
 
         if (status.Finished is null && !_isHearing)
         {
-            // Goes on with the sound if it was on. The switch beside the picture still works.
             _isHearing = true;
             _watching.IsRecording = true;
-            Model.IsListening |= _watching.IsPlaying && _watching.Volume > 0;
+            Hear();
         }
 
         Model.Show(status, _loudest, _latest?.Darkest ?? 0, _latest?.Brightest ?? 0, _skipped);
