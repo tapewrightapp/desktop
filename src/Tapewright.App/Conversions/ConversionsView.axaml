@@ -31,7 +31,8 @@
                  Text="Nothing yet. Record a tape, or convert a recording you already have." />
 
       <ScrollViewer Grid.Row="1">
-        <ItemsControl ItemsSource="{Binding Jobs}">
+        <StackPanel Spacing="32">
+        <ItemsControl ItemsSource="{Binding Jobs}" IsVisible="{Binding Jobs.Count}">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>
               <StackPanel Spacing="32" Margin="0,0,16,0" />
@@ -51,6 +52,9 @@
                             Command="{Binding $parent[v:ConversionsView].((v:ConversionsViewModel)DataContext).RetryCommand}" CommandParameter="{Binding}" />
                     <Button Content="Check again" IsVisible="{Binding CanCheck}" ToolTip.Tip="Plays the whole master, to see whether it has changed since it was made."
                             Command="{Binding $parent[v:ConversionsView].((v:ConversionsViewModel)DataContext).CheckCommand}" CommandParameter="{Binding}" />
+                    <Button Content="{Binding DeleteText}" IsVisible="{Binding CanDeleteRecording}"
+                            ToolTip.Tip="The master holds the same picture and sound, frame for frame, and is smaller. This cannot be undone."
+                            Command="{Binding $parent[v:ConversionsView].((v:ConversionsViewModel)DataContext).DeleteRecordingCommand}" CommandParameter="{Binding}" />
                     <Button Content="Stop" IsVisible="{Binding IsWorking}" ToolTip.Tip="Stops making files. The recording is kept."
                             Command="{Binding $parent[v:ConversionsView].((v:ConversionsViewModel)DataContext).StopCommand}" CommandParameter="{Binding}" />
                     <Button Content="Clear" IsVisible="{Binding CanClear}" ToolTip.Tip="Takes this off the list. The files stay."
@@ -109,6 +113,24 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
+        <StackPanel Spacing="12" Margin="0,0,16,0" IsVisible="{Binding HasRecordings}">
+          <TextBlock Text="Recordings to convert" FontSize="18" FontWeight="SemiBold" />
+          <ItemsControl ItemsSource="{Binding Recordings}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="v:RecordingItem">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="0,0,0,12">
+                  <StackPanel Spacing="3">
+                    <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
+                    <TextBlock Classes="soft" Text="{Binding Facts}" FontSize="13" TextWrapping="Wrap" />
+                  </StackPanel>
+                  <Button Grid.Column="1" Content="Convert" VerticalAlignment="Center"
+                          Command="{Binding $parent[v:ConversionsView].((v:ConversionsViewModel)DataContext).ConvertFoundCommand}" CommandParameter="{Binding}" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+        </StackPanel>
       </ScrollViewer>
     </Grid>
 

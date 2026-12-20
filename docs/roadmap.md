@@ -27,7 +27,6 @@ The order may change. Nothing here is a promise.
 - Look at the two fields of a frame separately.
 - Copy masters to network storage, verify the copy, and show in the library which tapes are backed up.
   Never delete the original automatically.
-- Find recordings already on disk and suggest which tape each belongs to.
 - Combine several recordings of one tape: align first, then fill in missing frames and repair only
   damaged areas.
 

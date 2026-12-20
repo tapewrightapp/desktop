@@ -44,6 +44,22 @@ public sealed partial class JobItem(string path) : ObservableObject
     /// <summary>Gets the finished master, if this job made one.</summary>
     public string? Master => Status?.Report is null ? null : Status.Files.FirstOrDefault(f => f.EndsWith(".mkv", StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>Gets or sets the recording this came from, while it still exists.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanDeleteRecording), nameof(DeleteText))]
+    public partial string? Recording { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether the user has pressed the delete button once.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DeleteText))]
+    public partial bool IsDeleting { get; set; }
+
+    /// <summary>Gets a value indicating whether a checked master holds everything the recording does.</summary>
+    public bool CanDeleteRecording => Status?.Finished == true && Master is { } master && File.Exists(master) && File.Exists(Recording);
+
+    public string DeleteText => !IsDeleting ? "Delete the recording"
+        : $"Press again to delete {(File.Exists(Recording) ? new FileInfo(Recording).Length / 1e9 : 0).ToString("0.#", System.Globalization.CultureInfo.CurrentCulture)} GB for good";
+
     public bool CanCheck => !IsWorking && Master is not null;
 
     public bool CanRetry => HasProblem && !IsWorking && File.Exists(Path + ".args");
@@ -84,6 +100,7 @@ public sealed partial class JobItem(string path) : ObservableObject
         HasFiles = Files.Count > 0;
         Report ??= status.Report is { } report ? new ReportItem(report) : null;
         OnPropertyChanged(nameof(CanCheck));
+        OnPropertyChanged(nameof(CanDeleteRecording));
         Summary = vanished ? "Stopped unexpectedly. Your recording is safe, and you can try again."
             : status.Problem ?? (status.Finished ? $"Finished in {Length(status.Updated - status.Started)}"
             : status.IsRecording ? "Being made while the tape records"

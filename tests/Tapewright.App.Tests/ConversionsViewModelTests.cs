@@ -105,6 +105,55 @@ public sealed class ConversionsViewModelTests : IDisposable
         Assert.Contains("GB is free", _screen.SpaceProblem(int.MaxValue / 100), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Recordings_nobody_has_converted_are_listed()
+    {
+        string path = Recorded("The Lion King (1994)");
+        File.WriteAllText(Path.Combine(_screen.Folder, "Recordings", "holiday.mkv"), "not ours");
+        _screen.FindRecordings();
+
+        RecordingItem found = Assert.Single(_screen.Recordings);
+        Assert.Equal((path, "The Lion King (1994)"), (found.Path, found.Title));
+        Assert.Contains("matches The Lion King", found.Facts, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_recording_is_deleted_only_after_two_presses_and_with_a_finished_master()
+    {
+        string recording = Recorded("Film"), master = Path.Combine(_home, "Film.mkv");
+        File.WriteAllLines(Path.Combine(_home, "conversions", "1.json.args"), ["--convert", recording]);
+        var report = new TapeReport("1", DateTimeOffset.UtcNow, 10, 0, [], new Dictionary<string, string>(), "ab");
+        JobItem job = Show(Status() with { Finished = true, Files = [master], Report = report });
+
+        _screen.DeleteRecordingCommand.Execute(job);
+        _screen.DeleteRecordingCommand.Execute(job);
+        Assert.True(File.Exists(recording)); // The master is gone.
+
+        File.WriteAllText(master, "frames");
+        _screen.DeleteRecordingCommand.Execute(job);
+        Assert.True(File.Exists(recording));
+        _screen.DeleteRecordingCommand.Execute(job);
+        Assert.False(File.Exists(recording));
+        Assert.True(File.Exists(master));
+    }
+
+    [Fact]
+    public void Settings_missing_from_an_older_file_keep_their_defaults()
+    {
+        string path = Path.Combine(_home, "old.json");
+        File.WriteAllText(path, """{ "ShowDetails": true }""");
+        Assert.Equal(new AppSettings { ShowDetails = true }, AppSettings.Load(path));
+    }
+
+    private string Recorded(string name)
+    {
+        string path = _screen.RecordingPath(name);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, "frames");
+        File.WriteAllText(Path.ChangeExtension(path, ".frames.txt"), "times");
+        return path;
+    }
+
     private static ConversionStatus Status() => new(
         "Film", null, DateTimeOffset.UtcNow.AddMinutes(-2), DateTimeOffset.UtcNow, false, TimeSpan.FromMinutes(100),
         [new StepStatus("Make the lossless master", StepState.Working, TimeSpan.FromMinutes(25), 15, TimeSpan.FromMinutes(2), null)],

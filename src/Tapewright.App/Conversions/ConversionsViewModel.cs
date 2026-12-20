@@ -9,6 +9,9 @@ using Tapewright.Library;
 
 namespace Tapewright.App.Conversions;
 
+/// <summary>A recording that nothing has been made from yet.</summary>
+public sealed record RecordingItem(string Path, string Title, string Facts);
+
 /// <summary>Every conversion, running or finished. Each is its own program that keeps a status file.</summary>
 public sealed partial class ConversionsViewModel : ObservableObject
 {
@@ -29,11 +32,17 @@ public sealed partial class ConversionsViewModel : ObservableObject
         _settings = AppSettings.Load(_settingsPath);
         _library = library;
         Update();
+        FindRecordings();
     }
 
     public ObservableCollection<JobItem> Jobs { get; } = [];
 
-    public bool IsEmpty => Jobs.Count == 0;
+    /// <summary>Gets recordings in the folder that nothing has been made from yet.</summary>
+    public ObservableCollection<RecordingItem> Recordings { get; } = [];
+
+    public bool HasRecordings => Recordings.Count > 0;
+
+    public bool IsEmpty => Jobs.Count == 0 && Recordings.Count == 0;
 
     /// <summary>Gets the name of the tab, with how far the work is.</summary>
     public string TabText => Jobs.FirstOrDefault(j => j.IsWorking) is { } job
@@ -46,7 +55,11 @@ public sealed partial class ConversionsViewModel : ObservableObject
     public string Folder
     {
         get => _settings.Folder;
-        set => Change(_settings with { Folder = value });
+        set
+        {
+            Change(_settings with { Folder = value });
+            FindRecordings();
+        }
     }
 
     public bool WholeTape
@@ -78,7 +91,7 @@ public sealed partial class ConversionsViewModel : ObservableObject
     {
         foreach (string path in Directory.EnumerateFiles(_folder, "*.json").Where(p => Jobs.All(j => j.Path != p)).Order())
         {
-            Jobs.Insert(0, new JobItem(path));
+            Jobs.Insert(0, new JobItem(path) { Recording = RecordingOf(path) });
         }
 
         foreach (JobItem job in Jobs.Where(j => j.IsWorking).ToList())
@@ -128,7 +141,8 @@ public sealed partial class ConversionsViewModel : ObservableObject
         }
 
         File.WriteAllLines(status + ".args", arguments);
-        Launch(new JobItem(status) { Title = name.Split(" {")[0] }, arguments);
+        Launch(new JobItem(status) { Title = name.Split(" {")[0], Recording = recording }, arguments);
+        FindRecordings();
     }
 
     /// <summary>Makes files from a recording that is already finished.</summary>
@@ -137,6 +151,71 @@ public sealed partial class ConversionsViewModel : ObservableObject
         string name = Path.GetFileNameWithoutExtension(recording);
         Tape? tape = _library.FindFor(name);
         Start(recording, FreeName(tape?.PlexName ?? name), tape);
+    }
+
+    /// <summary>Lists Tapewright's recordings that nothing has been made from yet.</summary>
+    [RelayCommand]
+    internal void FindRecordings()
+    {
+        Recordings.Clear();
+        var used = Jobs.Select(j => j.Recording).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            // The recorder always leaves its timing log beside a recording, which tells it from other videos.
+            foreach (string path in new[] { Folder, Path.Combine(Folder, "Recordings") }.Where(Directory.Exists)
+                .SelectMany(f => Directory.EnumerateFiles(f, "*.mkv")).Order(StringComparer.CurrentCultureIgnoreCase)
+                .Where(p => !used.Contains(p) && File.Exists(Path.ChangeExtension(p, ".frames.txt")) && !GrowingFile.IsBeingWritten(p)))
+            {
+                string name = Path.GetFileNameWithoutExtension(path);
+                Tape? tape = _library.FindFor(name);
+                Recordings.Add(new RecordingItem(
+                    path,
+                    name.Split(" {")[0],
+                    $"{new FileInfo(path).Length / 1e9:0.#} GB, {(tape is null ? "not in your library" : $"matches {tape.Title} in your library")}"));
+            }
+        }
+        catch (Exception problem) when (problem is IOException or UnauthorizedAccessException)
+        {
+            Problem = $"{Folder} could not be read. {problem.Message}";
+        }
+
+        OnPropertyChanged(nameof(HasRecordings));
+        OnPropertyChanged(nameof(IsEmpty));
+    }
+
+    [RelayCommand]
+    private void ConvertFound(RecordingItem recording) => Convert(recording.Path);
+
+    /// <summary>Deletes a recording whose master has passed every check. The user must press twice.</summary>
+    [RelayCommand]
+    private void DeleteRecording(JobItem job)
+    {
+        if (!job.IsDeleting)
+        {
+            job.IsDeleting = true;
+            return;
+        }
+
+        job.IsDeleting = false;
+        try
+        {
+            if (job.CanDeleteRecording)
+            {
+                File.Delete(job.Recording!);
+                job.Recording = null;
+            }
+        }
+        catch (Exception problem) when (problem is IOException or UnauthorizedAccessException)
+        {
+            Problem = $"The recording could not be deleted. {problem.Message}";
+        }
+    }
+
+    private static string? RecordingOf(string status)
+    {
+        string[] arguments = File.Exists(status + ".args") ? File.ReadAllLines(status + ".args") : [];
+        int at = Array.IndexOf(arguments, "--convert");
+        return at >= 0 && at + 1 < arguments.Length && File.Exists(arguments[at + 1]) ? arguments[at + 1] : null;
     }
 
     /// <summary>Returns a name that no recording, master or copy has yet.</summary>
@@ -196,7 +275,7 @@ public sealed partial class ConversionsViewModel : ObservableObject
         string[] arguments = File.ReadAllLines(job.Path + ".args");
         Clear(job);
         File.WriteAllLines(job.Path + ".args", arguments);
-        Launch(new JobItem(job.Path) { Title = job.Title }, arguments);
+        Launch(new JobItem(job.Path) { Title = job.Title, Recording = RecordingOf(job.Path) }, arguments);
     }
 
     /// <summary>Takes a conversion off the list. The files it made stay.</summary>
@@ -209,7 +288,7 @@ public sealed partial class ConversionsViewModel : ObservableObject
         }
 
         Jobs.Remove(job);
-        OnPropertyChanged(nameof(IsEmpty));
+        FindRecordings();
     }
 
     private void Launch(JobItem job, IEnumerable<string> arguments)
