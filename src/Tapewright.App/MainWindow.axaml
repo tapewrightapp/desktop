@@ -120,18 +120,18 @@
                        FontFeatures="tnum" Margin="-4,-2,0,0" />
           </StackPanel>
 
-          <Grid Grid.Row="2" Margin="0,12,0,16">
-            <Grid RowDefinitions="Auto,*">
+          <ScrollViewer x:Name="Readings" Grid.Row="2" Margin="0,12,-14,16">
+            <Grid RowDefinitions="Auto,*" Margin="0,0,14,0" MinHeight="{Binding #Readings.Viewport.Height}">
               <StackPanel Spacing="9">
-                <Grid ColumnDefinitions="*,Auto" Background="Transparent" ToolTip.Tip="Whether video is arriving from the VCR.">
+                <Grid ColumnDefinitions="*,Auto" Background="Transparent" IsVisible="{Binding HasProgress}" ToolTip.Tip="Whether video is arriving from the VCR.">
                   <TextBlock Classes="soft" Text="Video signal" />
                   <TextBlock Grid.Column="1" Classes="value" Text="{Binding PictureState}" />
                 </Grid>
-                <Grid ColumnDefinitions="*,Auto" Background="Transparent" ToolTip.Tip="Frames of the tape that did not reach the recording. It should stay at 0.">
+                <Grid ColumnDefinitions="*,Auto" Background="Transparent" IsVisible="{Binding HasProgress}" ToolTip.Tip="Frames of the tape that did not reach the recording. It should stay at 0.">
                   <TextBlock Classes="soft" Text="Dropped frames" />
                   <TextBlock Grid.Column="1" Classes="value" Classes.attention="{Binding HasMissingFrames}" Text="{Binding MissingFrames}" />
                 </Grid>
-                <Grid ColumnDefinitions="*,Auto" Background="Transparent" ToolTip.Tip="How closely audio and video stay together. Nobody notices less than 40 ms.">
+                <Grid ColumnDefinitions="*,Auto" Background="Transparent" IsVisible="{Binding HasProgress}" ToolTip.Tip="How closely audio and video stay together. Nobody notices less than 40 ms.">
                   <TextBlock Classes="soft" Text="A/V sync" />
                   <TextBlock Grid.Column="1" Classes="value" Classes.attention="{Binding HasSoundProblem}" Text="{Binding SoundSync}" />
                 </Grid>
@@ -156,7 +156,7 @@
               </StackPanel>
               <c:BrightnessScope x:Name="Scope" Grid.Row="1" Margin="0,18,0,0" MaxHeight="190" />
             </Grid>
-          </Grid>
+          </ScrollViewer>
 
           <StackPanel Grid.Row="3" Spacing="12">
             <StackPanel Spacing="8" IsVisible="{Binding CanChoose}">
@@ -165,7 +165,7 @@
             </StackPanel>
             <TextBlock Classes="attention" Text="{Binding SoundAdvice}" IsVisible="{Binding SoundAdvice, Converter={x:Static ObjectConverters.IsNotNull}}" FontSize="13" LineHeight="19" TextWrapping="Wrap" />
             <Panel IsVisible="{Binding CanChoose}">
-              <Panel IsVisible="{Binding SoundAdvice, Converter={x:Static ObjectConverters.IsNull}}">
+              <Panel IsVisible="{Binding HasRoomForAdvice}">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" IsVisible="{Binding Settings.ShowNoiseReductionAdvice}"
                       ToolTip.Tip="Often called DNR or 3D DNR. It smooths away fine detail that cannot be brought back, while grain can still be reduced later. A time base corrector (TBC) steadies the video, so leave that on.">
                   <TextBlock Classes="soft" Text="Turn off the VCR's own noise reduction (DNR) for the most detail." FontSize="13" LineHeight="19" TextWrapping="Wrap" />
@@ -175,7 +175,7 @@
             </Panel>
             <Button Classes="primary" Content="{Binding ButtonText}" Command="{Binding ToggleCommand}" />
             <TextBlock x:Name="CardWarning" x:DataType="w:WatchViewModel" Classes="attention" Text="{Binding CardWarning}" IsVisible="{Binding CardWarning, Converter={x:Static ObjectConverters.IsNotNull}}" FontSize="13" LineHeight="19" TextWrapping="Wrap" />
-            <TextBlock Classes="soft" Text="{Binding Hint}" FontSize="13" LineHeight="19" TextWrapping="Wrap" />
+            <TextBlock Classes="soft" Text="{Binding Hint}" IsVisible="{Binding ShowsHint}" FontSize="13" LineHeight="19" TextWrapping="Wrap" />
             <Button Content="See how your files are coming along" IsVisible="{Binding HasFinished}" Click="OnSeeFiles" FontSize="13" />
           </StackPanel>
         </Grid>

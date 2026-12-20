@@ -24,12 +24,12 @@ public sealed partial class RecordingViewModel(string liveName, LibraryViewModel
     private bool StopsByItself => Settings.Current is { JustRecord: false, StopAtEnd: true };
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Clock))]
+    [NotifyPropertyChangedFor(nameof(Clock), nameof(HasProgress))]
     public partial TimeSpan Position { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ButtonText), nameof(Status), nameof(Hint))]
-    [NotifyPropertyChangedFor(nameof(CanChoose), nameof(NeedsName))]
+    [NotifyPropertyChangedFor(nameof(CanChoose), nameof(NeedsName), nameof(HasProgress), nameof(ShowsHint))]
     public partial bool IsRecording { get; set; }
 
     [ObservableProperty]
@@ -38,7 +38,7 @@ public sealed partial class RecordingViewModel(string liveName, LibraryViewModel
     public partial bool IsBusy { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Hint))]
+    [NotifyPropertyChangedFor(nameof(Hint), nameof(ShowsHint))]
     public partial string? Message { get; set; }
 
     /// <summary>Gets the tapes to choose from.</summary>
@@ -51,6 +51,15 @@ public sealed partial class RecordingViewModel(string liveName, LibraryViewModel
     public partial TapeChoice? Choice { get; set; }
 
     public bool CanChoose => !IsRecording;
+
+    /// <summary>Gets a value indicating whether there is a recording to show numbers of, running or just ended.</summary>
+    public bool HasProgress => IsRecording || Position > TimeSpan.Zero;
+
+    /// <summary>Gets a value indicating whether to say what to do next. A problem with the folder comes first.</summary>
+    public bool ShowsHint => IsRecording || Message is not null || FolderProblem is null;
+
+    /// <summary>Gets a value indicating whether nothing more important than a tip needs the room.</summary>
+    public bool HasRoomForAdvice => FolderProblem is null && SoundAdvice is null;
 
     /// <summary>Gets a value indicating whether to help with finding the film, so the files get its name.</summary>
     public bool NeedsName => !IsRecording && Choice is { Tape: null, IsSimulation: false };
@@ -126,6 +135,7 @@ public sealed partial class RecordingViewModel(string liveName, LibraryViewModel
 
     /// <summary>Gets or sets what to do about the sound track, or null if nothing.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasRoomForAdvice))]
     public partial string? SoundAdvice { get; set; }
 
     [ObservableProperty]
@@ -215,6 +225,7 @@ public sealed partial class RecordingViewModel(string liveName, LibraryViewModel
 
     /// <summary>Gets or sets what is wrong with where files go, before a recording starts.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsHint), nameof(HasRoomForAdvice))]
     public partial string? FolderProblem { get; set; }
 
     /// <summary>Gets or sets the button that uses a disk with more room, if there is one.</summary>

@@ -36,6 +36,7 @@ Based on [Keep a Changelog](https://keepachangelog.com), using [Semantic Version
 
 ### Fixed
 
+- The warning about disk space was drawn over the readings on the Record screen.
 - Films with an apostrophe in their title, such as "Simba's Pride", could not be converted.
 - A fade could make the upscaled copy fail its A/V sync check, although it was in sync.
 - FFmpeg went on in the background if a conversion was ended by force.
