@@ -34,6 +34,13 @@
           </StackPanel>
           <ToggleSwitch Grid.Column="1" IsChecked="{Binding StopAtEnd}" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6" VerticalAlignment="Center" AutomationProperties.Name="Stop when the tape ends" />
         </Grid>
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="2" VerticalAlignment="Center">
+            <TextBlock Text="Advice about the VCR" TextWrapping="Wrap" />
+            <TextBlock Classes="soft" Text="Says when the VCR plays mono sound, and mentions its noise reduction." FontSize="12" LineHeight="17" TextWrapping="Wrap" />
+          </StackPanel>
+          <ToggleSwitch Grid.Column="1" IsChecked="{Binding VcrAdvice}" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6" VerticalAlignment="Center" AutomationProperties.Name="Advice about the VCR" />
+        </Grid>
         </StackPanel>
         <StackPanel Spacing="12">
         <TextBlock Text="For each tape, make" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,2" />

@@ -26,7 +26,7 @@ exact, and makes copies that are nice to watch.
 - **Masters** that are compared with the recording, frame by frame
 - **Copies** for Plex: inverse telecine for movies, deinterlacing for everything else, blank ends trimmed, and A/V sync
   checked against the tape
-- **Audio instruments**: loudness to EBU R 128, true peak, waveform, spectrum, phase correlation, clicks and dropouts
+- **Audio instruments**: loudness to EBU R 128, true peak, waveform, spectrum, phase correlation, Hi-Fi or linear sound track, clicks and dropouts
 - **Video instruments**: waveform monitor in IRE, RGB parade, vectorscope, and black, white and average levels
 - **Codecs** with a tested choice marked in every list, and advanced settings for those who want them
 - **Comparing** finished copies with the tape, side by side

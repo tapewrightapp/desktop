@@ -291,6 +291,11 @@ public sealed partial class MainWindow : Window
             _loudest = Math.Max(reading.TruePeak.Left, reading.TruePeak.Right);
             Picture.Show(reading);
             Bottom.Show(sound, reading);
+            Model.ShowSound(reading.Track);
+        }
+        else
+        {
+            Model.ShowSound(SoundTrack.Unknown);
         }
 
         if (_session.Watcher is not { } watcher)

@@ -31,6 +31,9 @@ public sealed class FfmpegSetup(string folder)
     /// <summary>Gets or sets what the program in use can do, or null while that is not known.</summary>
     public InstalledFfmpeg? Current { get; set; }
 
+    /// <summary>Gets a value indicating whether a copy in the project folder counts. Tests turn this off.</summary>
+    public bool UsesProjectCopy { get; init; } = true;
+
     /// <summary>Gets a value indicating whether the recommended edition is the one in use.</summary>
     public bool IsRecommended => _more.Equals(Find(), StringComparison.OrdinalIgnoreCase);
 
@@ -49,7 +52,7 @@ public sealed class FfmpegSetup(string folder)
             return named;
         }
 
-        return Named(_choice) ?? (File.Exists(_more) ? _more : File.Exists(_own) ? _own : InProject() ?? Named(_found));
+        return Named(_choice) ?? (File.Exists(_more) ? _more : File.Exists(_own) ? _own : (UsesProjectCopy ? InProject() : null) ?? Named(_found));
     }
 
     /// <summary>Remembers a copy the user already has.</summary>

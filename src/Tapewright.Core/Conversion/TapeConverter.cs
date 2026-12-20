@@ -451,11 +451,13 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
         {
             IReadOnlyList<Moment> moments = contents is null ? []
                 : await Task.Run(() => TapeReport.Find(tape, MemoryMarshal.Cast<byte, short>(sound), contents), cancel);
+            SoundTrack? track = null;
             if (contents is not null && File.Exists(At("sides.txt")))
             {
-                IEnumerable<Moment> sides = SoundSides.Find(
-                    SoundSides.Read(await File.ReadAllLinesAsync(At("sides.txt"), cancel)), contents.Start.TotalSeconds, contents.End.TotalSeconds);
-                moments = [.. moments.Concat(sides).OrderBy(m => m.At)];
+                string[] levels = await File.ReadAllLinesAsync(At("sides.txt"), cancel);
+                (double start, double end) = (contents.Start.TotalSeconds, contents.End.TotalSeconds);
+                (track, IReadOnlyList<Moment> changes) = SoundTracks.Find(SoundTracks.Read(levels), start, end);
+                moments = [.. moments.Concat(SoundSides.Find(SoundSides.Read(levels), start, end)).Concat(changes).OrderBy(m => m.At)];
             }
 
             var report = new TapeReport(
@@ -469,6 +471,7 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
             {
                 Contents = request.Copies == ViewingCopies.None ? null : contents,
                 Starts = _starts.ToDictionary(),
+                Sound = track,
                 Crop = Has(Extras.Crop) ? new(Encoding.CropLeft, Encoding.CropTop, Encoding.Width, Encoding.Height) : null,
             };
             await SaveReportAsync(master, report);
@@ -620,7 +623,7 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
                 [
                     .. made is null ? Input() : ["-f", "matroska", "-i", "pipe:0"],
                     "-map", "0:a", .. Encoding.AudioArguments(SteadySound), "-f", "matroska", At("sound.mka"),
-                    "-map", "0:a", "-filter:a", $"{SteadySound},{SoundSides.Filter(FilterPath.Escape(At("sides.txt")))}", "-ac", "1", "-ar", SyncRate, "-f", "s16le", At("tape.sound"),
+                    "-map", "0:a", "-filter:a", $"{SteadySound},{SoundTracks.Filter(FilterPath.Escape(At("sides.txt")))}", "-ac", "1", "-ar", SyncRate, "-f", "s16le", At("tape.sound"),
                 ],
                 null,
                 made ?? (_live ? request.Recording : null),

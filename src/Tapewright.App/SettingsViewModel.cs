@@ -76,6 +76,19 @@ public sealed partial class SettingsViewModel(string path) : ObservableObject
         set => Change(Current with { StopAtEnd = value });
     }
 
+    /// <summary>Gets or sets a value indicating whether to say when the VCR could give better sound or video.</summary>
+    public bool VcrAdvice
+    {
+        get => Current.VcrAdvice;
+        set => Change(Current with { VcrAdvice = value, KnowsNoiseReduction = false });
+    }
+
+    /// <summary>Gets a value indicating whether to mention the VCR's own noise reduction.</summary>
+    public bool ShowNoiseReductionAdvice => Current is { VcrAdvice: true, KnowsNoiseReduction: false };
+
+    [RelayCommand]
+    private void HideNoiseReductionAdvice() => Change(Current with { KnowsNoiseReduction = true });
+
     public bool LookUpOnline
     {
         get => Current.LookUpOnline;

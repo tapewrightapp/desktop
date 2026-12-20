@@ -17,7 +17,7 @@ public sealed class SetupViewModelTests : IDisposable
     public async Task Uses_the_best_copy_without_asking()
     {
         InstalledFfmpeg old = Copy("old", "4.3.1", 58), good = Copy("good", "9.1", 63);
-        var setup = new FfmpegSetup(Path.Combine(_folder, "own"));
+        var setup = new FfmpegSetup(Path.Combine(_folder, "own")) { UsesProjectCopy = false };
         SetupViewModel model = Model(setup, old, good);
         int ready = 0;
         model.Ready += () => ready++;
@@ -32,7 +32,7 @@ public sealed class SetupViewModelTests : IDisposable
     [Fact]
     public async Task Explains_why_an_old_copy_is_not_enough()
     {
-        var setup = new FfmpegSetup(Path.Combine(_folder, "own"));
+        var setup = new FfmpegSetup(Path.Combine(_folder, "own")) { UsesProjectCopy = false };
         SetupViewModel model = Model(setup, Copy("old", "4.3.1", 58));
         await model.StartAsync();
 
@@ -47,7 +47,7 @@ public sealed class SetupViewModelTests : IDisposable
     public async Task Keeps_the_working_copy_if_a_worse_one_is_chosen()
     {
         InstalledFfmpeg old = Copy("old", "4.3.1", 58), good = Copy("good", "9.1", 63);
-        var setup = new FfmpegSetup(Path.Combine(_folder, "own"));
+        var setup = new FfmpegSetup(Path.Combine(_folder, "own")) { UsesProjectCopy = false };
         SetupViewModel model = Model(setup, old, good);
         await model.ChooseAsync(good.Program);
         await model.ChooseAsync(old.Program);

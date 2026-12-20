@@ -120,9 +120,9 @@
                        FontFeatures="tnum" Margin="-4,-2,0,0" />
           </StackPanel>
 
-          <Grid Grid.Row="2" Margin="0,12,0,20">
+          <Grid Grid.Row="2" Margin="0,12,0,16">
             <Grid RowDefinitions="Auto,*">
-              <StackPanel Spacing="11">
+              <StackPanel Spacing="9">
                 <Grid ColumnDefinitions="*,Auto" Background="Transparent" ToolTip.Tip="Whether video is arriving from the VCR.">
                   <TextBlock Classes="soft" Text="Video signal" />
                   <TextBlock Grid.Column="1" Classes="value" Text="{Binding PictureState}" />
@@ -134,6 +134,10 @@
                 <Grid ColumnDefinitions="*,Auto" Background="Transparent" ToolTip.Tip="How closely audio and video stay together. Nobody notices less than 40 ms.">
                   <TextBlock Classes="soft" Text="A/V sync" />
                   <TextBlock Grid.Column="1" Classes="value" Classes.attention="{Binding HasSoundProblem}" Text="{Binding SoundSync}" />
+                </Grid>
+                <Grid ColumnDefinitions="*,Auto" Background="Transparent" ToolTip.Tip="Which of the tape's sound tracks the VCR plays. Hi-Fi is stereo and nearly as clear as a CD. The linear track is mono and hisses. It takes ten seconds of sound to tell.">
+                  <TextBlock Classes="soft" Text="Sound track" />
+                  <TextBlock Grid.Column="1" Classes="value" Classes.attention="{Binding SoundAdvice, Converter={x:Static ObjectConverters.IsNotNull}}" Text="{Binding SoundTrackText}" />
                 </Grid>
                 <Grid ColumnDefinitions="*,Auto" Background="Transparent" ToolTip.Tip="Hours of tape that still fit, with the master and copies that are made from them.">
                   <TextBlock Classes="soft" Text="Disk space left" />
@@ -159,6 +163,16 @@
               <TextBlock Classes="attention" Text="{Binding FolderProblem}" FontSize="13" LineHeight="19" TextWrapping="Wrap" IsVisible="{Binding FolderProblem, Converter={x:Static ObjectConverters.IsNotNull}}" />
               <Button Content="{Binding RoomierText}" Command="{Binding UseRoomierFolderCommand}" FontSize="13" IsVisible="{Binding RoomierText, Converter={x:Static ObjectConverters.IsNotNull}}" />
             </StackPanel>
+            <TextBlock Classes="attention" Text="{Binding SoundAdvice}" IsVisible="{Binding SoundAdvice, Converter={x:Static ObjectConverters.IsNotNull}}" FontSize="13" LineHeight="19" TextWrapping="Wrap" />
+            <Panel IsVisible="{Binding CanChoose}">
+              <Panel IsVisible="{Binding SoundAdvice, Converter={x:Static ObjectConverters.IsNull}}">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" IsVisible="{Binding Settings.ShowNoiseReductionAdvice}"
+                      ToolTip.Tip="Often called DNR or 3D DNR. It smooths away fine detail that cannot be brought back, while grain can still be reduced later. A time base corrector (TBC) steadies the video, so leave that on.">
+                  <TextBlock Classes="soft" Text="Turn off the VCR's own noise reduction (DNR) for the most detail." FontSize="13" LineHeight="19" TextWrapping="Wrap" />
+                  <Button Grid.Column="1" Content="Got it" Command="{Binding Settings.HideNoiseReductionAdviceCommand}" FontSize="13" VerticalAlignment="Center" />
+                </Grid>
+              </Panel>
+            </Panel>
             <Button Classes="primary" Content="{Binding ButtonText}" Command="{Binding ToggleCommand}" />
             <TextBlock x:Name="CardWarning" x:DataType="w:WatchViewModel" Classes="attention" Text="{Binding CardWarning}" IsVisible="{Binding CardWarning, Converter={x:Static ObjectConverters.IsNotNull}}" FontSize="13" LineHeight="19" TextWrapping="Wrap" />
             <TextBlock Classes="soft" Text="{Binding Hint}" FontSize="13" LineHeight="19" TextWrapping="Wrap" />

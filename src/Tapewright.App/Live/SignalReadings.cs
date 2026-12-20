@@ -11,6 +11,7 @@ internal sealed class AudioReadings
     private readonly Reading _integrated = new("Integrated", "How loud everything so far is on average, leaving out quiet parts. European television aims for −23 LUFS.");
     private readonly Reading _range = new("Loudness range (LRA)", "The distance between quiet and loud passages. Movies often have more than 15 LU.");
     private readonly Reading _truePeak = new("Max true peak", "The highest point of the wave so far, also between samples. Above 0 dBTP it can distort when played.");
+    private readonly Reading _track = new("Sound track", "Which of the tape's sound tracks the VCR seems to play. Hi-Fi tracks are stereo and nearly as clear as a CD. The linear track is mono and hisses. An estimate.");
     private readonly Reading _correlation = new("Phase correlation", "+1 is mono, 0 is wide stereo. Steadily below 0, the sides cancel each other out on a single speaker.");
     private readonly Reading _offset = new("DC offset", "How far the wave sits from the middle. It should be close to 0%. Much more points to a fault in the card or its power.");
     private readonly Reading _clipped = new("Clipped samples", "Samples at the very top of the scale, where the wave was probably cut off. Turn the VCR's output down if there are many.");
@@ -22,7 +23,7 @@ internal sealed class AudioReadings
         Groups =
         [
             new("Loudness, EBU R 128", [_momentary, _shortTerm, _integrated, _range, _truePeak]),
-            new("Signal", [_correlation, _offset, _clipped, _clicks, _dropouts]),
+            new("Signal", [_track, _correlation, _offset, _clipped, _clicks, _dropouts]),
         ];
     }
 
@@ -37,12 +38,22 @@ internal sealed class AudioReadings
         _integrated.Set(Level(sound.Integrated, "LUFS"));
         _range.Set(sound.Range.ToString("0.0", c) + " LU");
         _truePeak.Set(Level(peak, "dBTP"), peak > -0.1);
+        _track.Set(NameOf(sound.Track), sound.Track is SoundTrack.SameOnBoth or SoundTrack.Linear);
         _correlation.Set(sound.Correlation.ToString("+0.00;−0.00;0.00", c), sound.Correlation < -0.3);
         _offset.Set(sound.Offset.ToString("+0.00;−0.00;0.00", c) + "%", Math.Abs(sound.Offset) > 1);
         _clipped.Set(sound.Clipped.ToString("N0", c), sound.Clipped > 0);
         _clicks.Set(sound.Clicks.ToString("N0", c));
         _dropouts.Set(sound.Gaps.ToString("N0", c), sound.Gaps > 0);
     }
+
+    /// <summary>Names a sound track in few words.</summary>
+    public static string NameOf(SoundTrack track) => track switch
+    {
+        SoundTrack.Stereo => "Hi-Fi stereo",
+        SoundTrack.SameOnBoth => "Same on both sides",
+        SoundTrack.Linear => "Linear, mono",
+        _ => "–",
+    };
 
     private static string Level(double value, string unit) =>
         value <= SoundReading.Floor ? $"−∞ {unit}" : $"{value.ToString("0.0;−0.0", CultureInfo.CurrentCulture)} {unit}";

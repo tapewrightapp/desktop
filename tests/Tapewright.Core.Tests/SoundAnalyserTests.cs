@@ -107,6 +107,18 @@ public class SoundAnalyserTests
     }
 
     [Fact]
+    public void Tells_the_sound_tracks_apart()
+    {
+        // As measured on a tape: Hi-Fi sides differ a little, and only the linear track hisses at the top.
+        static double Voice(double t) => Sine(t, 400, -20) + Sine(t, 13500, -70);
+        Assert.Equal(SoundTrack.Stereo, Measure(12, t => Voice(t) + Sine(t, 900, -42), Voice).Track);
+        Assert.Equal(SoundTrack.SameOnBoth, Measure(12, Voice, Voice).Track);
+        Assert.Equal(SoundTrack.Linear, Measure(12, t => Voice(t) + Sine(t, 19000, -60), t => Voice(t) + Sine(t, 19000, -60)).Track);
+        Assert.Equal(SoundTrack.Unknown, Measure(5, Voice, Voice).Track);
+        Assert.Equal(SoundTrack.Unknown, Measure(12, t => Sine(t, 400, -60), t => Sine(t, 400, -60)).Track);
+    }
+
+    [Fact]
     public void ResetForgetsEverything()
     {
         var analyser = new SoundAnalyser();

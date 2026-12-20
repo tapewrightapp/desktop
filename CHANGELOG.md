@@ -6,6 +6,10 @@ Based on [Keep a Changelog](https://keepachangelog.com), using [Semantic Version
 
 ### Added
 
+- The Record screen shows which sound track the VCR plays: Hi-Fi stereo, one sound on both sides, or the mono linear track.
+  It says what to do about mono sound, and when a recording falls from stereo to mono. The report of each tape names its
+  sound track and the places where it changes.
+- A reminder to turn off the VCR's own noise reduction. One switch in Settings turns all advice about the VCR off.
 - A Microsoft Store package, built, installed and checked for every version. It is not in the Store yet.
 - Licences, the privacy policy and the source code can be opened from Settings.
 - A privacy policy.

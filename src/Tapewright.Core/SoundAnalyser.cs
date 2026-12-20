@@ -58,6 +58,9 @@ public sealed record SoundReading
 
     public required int Gaps { get; init; }
 
+    /// <summary>Gets which of the tape's sound tracks seems to play.</summary>
+    public required SoundTrack Track { get; init; }
+
     /// <summary>Gets how much sound was measured.</summary>
     public required TimeSpan Length { get; init; }
 }
@@ -99,6 +102,7 @@ public sealed class SoundAnalyser
     private int _clicks, _gaps, _quiet;
     private long _lastClick = long.MinValue / 2;
     private double _sounding;
+    private Bands _bands = new();
 
     /// <summary>Forgets everything.</summary>
     public void Reset()
@@ -116,6 +120,7 @@ public sealed class SoundAnalyser
             _marks = SoundMarks.None;
             (_samples, _stepCount, _columnCount, _clipped, _product) = (0, 0, 0, 0, 0);
             (_clicks, _gaps, _quiet, _lastClick, _sounding) = (0, 0, 0, long.MinValue / 2, 0);
+            _bands = new Bands();
         }
     }
 
@@ -153,6 +158,7 @@ public sealed class SoundAnalyser
                 Clipped = _clipped,
                 Clicks = _clicks,
                 Gaps = _gaps,
+                Track = _bands.Detector.Track,
                 Length = TimeSpan.FromSeconds(_samples / (double)SampleRate),
             };
             (left.Peak, right.Peak) = (0, 0);
@@ -218,6 +224,7 @@ public sealed class SoundAnalyser
         (_recent[place], _recent[place + 1]) = ((float)left, (float)right);
         bool jumps = _channels[0].Add(left) | _channels[1].Add(right);
         _product += left * right;
+        _bands.Add(left, right);
 
         int cut = (IsFull(leftSample) ? 1 : 0) + (IsFull(rightSample) ? 1 : 0);
         if (cut > 0)
@@ -247,6 +254,11 @@ public sealed class SoundAnalyser
         if (_samples % StepSamples == 0)
         {
             EndStep();
+        }
+
+        if (_samples % SampleRate == 0)
+        {
+            _bands.EndSecond();
         }
     }
 
@@ -365,6 +377,64 @@ public sealed class SoundAnalyser
                     (real[a], imaginary[a]) = (real[a] + x, imaginary[a] + y);
                 }
             }
+        }
+    }
+
+    /// <summary>Measures what tells one sound track from another.</summary>
+    private sealed class Bands
+    {
+        private readonly Filter[] _high = [new(12000, true), new(12000, true), new(15000, false), new(15000, false)];
+        private readonly Filter[] _top = [new(17000, true), new(17000, true)];
+        private double _middle, _side, _highs, _tops;
+
+        public SoundTrackDetector Detector { get; } = new();
+
+        public void Add(double left, double right)
+        {
+            double middle = (left + right) / 2, side = (left - right) / 2, high = middle, top = middle;
+            foreach (Filter filter in _high)
+            {
+                high = filter.Next(high);
+            }
+
+            foreach (Filter filter in _top)
+            {
+                top = filter.Next(top);
+            }
+
+            _middle += middle * middle;
+            _side += side * side;
+            _highs += high * high;
+            _tops += top * top;
+        }
+
+        public void EndSecond()
+        {
+            Detector.Add(new(Power(_middle / SampleRate), Power(_side / SampleRate), Power(_highs / SampleRate), Power(_tops / SampleRate)));
+            (_middle, _side, _highs, _tops) = (0, 0, 0, 0);
+        }
+    }
+
+    /// <summary>Keeps what is above or below a frequency.</summary>
+    private sealed class Filter
+    {
+        private readonly double _b0, _b1, _a1, _a2;
+        private double _x1, _x2, _y1, _y2;
+
+        public Filter(double frequency, bool isHigh)
+        {
+            (double sin, double cos) = Math.SinCos(2 * Math.PI * frequency / SampleRate);
+            double alpha = sin / Math.Sqrt(2), all = 1 + alpha;
+            _b1 = (isHigh ? -(1 + cos) : 1 - cos) / all;
+            _b0 = Math.Abs(_b1) / 2;
+            (_a1, _a2) = (-2 * cos / all, (1 - alpha) / all);
+        }
+
+        public double Next(double x)
+        {
+            double y = (_b0 * (x + _x2)) + (_b1 * _x1) - (_a1 * _y1) - (_a2 * _y2);
+            (_x2, _x1, _y2, _y1) = (_x1, x, _y1, y);
+            return y;
         }
     }
 

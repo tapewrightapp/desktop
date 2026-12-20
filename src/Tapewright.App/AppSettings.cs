@@ -42,6 +42,12 @@ public sealed record AppSettings
     /// <summary>Gets a value indicating whether recording stops by itself when the tape ends.</summary>
     public bool StopAtEnd { get; set; } = true;
 
+    /// <summary>Gets a value indicating whether to say when the VCR could give better sound or video.</summary>
+    public bool VcrAdvice { get; set; } = true;
+
+    /// <summary>Gets a value indicating whether the advice about the VCR's noise reduction has been read.</summary>
+    public bool KnowsNoiseReduction { get; set; }
+
     /// <summary>Gets a value indicating whether to look up editions and barcodes online.</summary>
     public bool LookUpOnline { get; set; } = true;
 

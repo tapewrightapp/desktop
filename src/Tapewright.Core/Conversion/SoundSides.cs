@@ -10,13 +10,7 @@ internal static class SoundSides
 
     private const int Shortest = 10;
 
-    /// <summary>Gets a filter that writes how loud each side is, once a second.</summary>
-    /// <param name="file">The file to write, as filters need it.</param>
-    /// <remarks>If the output is mono, ffmpeg would mix both sides together before this unless it asks for stereo.</remarks>
-    public static string Filter(string file) =>
-        $"aformat=channel_layouts=stereo,asetnsamples=48000:p=0,astats=metadata=1:reset=1:measure_perchannel=RMS_level:measure_overall=none,ametadata=print:file={file}";
-
-    /// <summary>Reads what the filter wrote, in decibels. Silence is -100.</summary>
+    /// <summary>Reads what <see cref="SoundTracks.Filter"/> wrote, in decibels. Silence is -100.</summary>
     public static IReadOnlyList<(double Left, double Right)> Read(IEnumerable<string> lines)
     {
         const string Start = "lavfi.astats.";

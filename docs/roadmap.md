@@ -27,9 +27,8 @@ The order may change. Nothing here is a promise.
 - Combine several recordings of one tape: align first, then fill in missing frames and repair only
   damaged areas.
 - Mark likely scene changes on home movies, to review and turn into chapters or separate files. The master stays whole.
-- Save closed captions as subtitles. The GV-USB2 offers lines 10 to 21 on a separate output. Whether captions from a tape
-  arrive there has to be tried.
-- Say whether a tape plays its Hi-Fi or its linear sound, and point out a change from one to the other.
+- Save closed captions as subtitles. The GV-USB2 offers lines 10 to 21 on a separate output, but nothing has come out of it
+  yet. See `docs/cards/gv-usb2.md`.
 - Make viewing copies on AMD and Intel graphics hardware. NVIDIA is supported now; the others need testers.
 
 ## More hardware

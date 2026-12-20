@@ -41,6 +41,9 @@ public sealed record TapeReport(
     /// <summary>Gets what the copies show of the picture, or null for the usual part.</summary>
     public CropArea? Crop { get; init; }
 
+    /// <summary>Gets which of the tape's sound tracks was recorded, or null if that was not checked.</summary>
+    public SoundTrack? Sound { get; init; }
+
     private const double LongestBlank = 6, LongestSilence = 20, LongestFreeze = 1;
 
     // A quiet tape still hisses louder than this.

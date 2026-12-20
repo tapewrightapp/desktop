@@ -120,6 +120,14 @@ public sealed partial class RecordingViewModel(string liveName, LibraryViewModel
     [ObservableProperty]
     public partial bool HasSoundProblem { get; set; }
 
+    /// <summary>Gets or sets which of the tape's sound tracks is playing, in words.</summary>
+    [ObservableProperty]
+    public partial string SoundTrackText { get; set; } = "–";
+
+    /// <summary>Gets or sets what to do about the sound track, or null if nothing.</summary>
+    [ObservableProperty]
+    public partial string? SoundAdvice { get; set; }
+
     [ObservableProperty]
     public partial string SpaceLeft { get; set; } = "–";
 
@@ -175,6 +183,34 @@ public sealed partial class RecordingViewModel(string liveName, LibraryViewModel
         HasSoundProblem = status.SoundGaps > 0 || offset > 40;
         ShowSpace(status.FreeBytes);
         _readings.Update(status, loudest, darkest, brightest, skipped);
+    }
+
+    private bool _hadStereo;
+    private TimeSpan? _stereoLost;
+
+    /// <summary>Shows which sound track plays, and what to do if a better one may be there.</summary>
+    internal void ShowSound(SoundTrack track)
+    {
+        if (!IsRecording)
+        {
+            (_hadStereo, _stereoLost) = (false, null);
+        }
+        else if (track == SoundTrack.Stereo)
+        {
+            (_hadStereo, _stereoLost) = (true, null);
+        }
+        else if (track != SoundTrack.Unknown && _hadStereo)
+        {
+            _stereoLost ??= Position;
+        }
+
+        SoundTrackText = AudioReadings.NameOf(track);
+        SoundAdvice = !Settings.Current.VcrAdvice || track is SoundTrack.Unknown or SoundTrack.Stereo ? null
+            : _stereoLost is { } lost
+                ? $"The sound changed from stereo to mono at about {lost:h\\:mm\\:ss}. Check the VCR's audio button and tracking. Its heads may need cleaning."
+            : track == SoundTrack.Linear
+                ? "This is the tape's mono sound track. If the box says Hi-Fi or Stereo, press the VCR's audio button until left and right are both on."
+                : "Both sides sound the same. Unless the film is mono, press the VCR's audio button until left and right are both on.";
     }
 
     /// <summary>Gets or sets what is wrong with where files go, before a recording starts.</summary>
