@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace Tapewright.Core.Conversion;
 
 /// <summary>How the picture of a viewing copy is made.</summary>
@@ -34,39 +32,22 @@ public static class PlexVideo
     /// </summary>
     private const string ByTheClock = Whole + ",fps=24000/1001";
 
-    /// <summary>Shows each half of a frame in turn, for anything not made on film.</summary>
-    private const string Smooth = FillGaps + ",setfield=tff,bwdif=mode=send_field:parity=tff";
-
     private const string Whole = FillGaps + ",setfield=tff,fieldmatch=order=tff:combmatch=full,yadif=deint=interlaced";
 
-    // A whole frame every two seconds, so a copy can be cut without encoding it again.
-    private static readonly string[] Cuttable = ["-g", "48"];
+    private static readonly EncodingOptions Tested = new();
 
     /// <summary>Returns the filters that make a copy's picture.</summary>
     /// <param name="extras">What to do to it.</param>
     /// <param name="byTheClock">For when the usual way fails its check.</param>
-    public static string Picture(Extras extras, bool byTheClock = false) => string.Join(',', new[]
+    /// <param name="encoding">How to do it, or null for the tested way.</param>
+    public static string Picture(Extras extras, bool byTheClock = false, EncodingOptions? encoding = null) => string.Join(',', new[]
     {
-        !extras.HasFlag(Extras.Film) ? Smooth : byTheClock ? ByTheClock : Film,
-        extras.HasFlag(Extras.Crop) ? Crop : null,
-        extras.HasFlag(Extras.CleanUp) ? CalmNoise : null,
-        "setsar=10/11,format=yuv420p",
+        !extras.HasFlag(Extras.Film) ? $"{FillGaps},setfield=tff,{(encoding ?? Tested).DeinterlaceFilter()}" : byTheClock ? ByTheClock : Film,
+        extras.HasFlag(Extras.Crop) ? (encoding ?? Tested).Crop : null,
+        extras.HasFlag(Extras.CleanUp) ? (encoding ?? Tested).Denoise : null,
+        $"setsar=10/11,setparams=range=tv:color_primaries=smpte170m:color_trc=smpte170m:colorspace=smpte170m,format={(encoding ?? Tested).PixelFormat}",
     }.OfType<string>());
 
     /// <summary>Returns frames a second, as ffmpeg writes it.</summary>
     public static string Rate(Extras extras) => extras.HasFlag(Extras.Film) ? "24000/1001" : "60000/1001";
-
-    /// <summary>Encodes on the processor. Looks very slightly better and works everywhere.</summary>
-    public static IReadOnlyList<string> Processor(int? threads = null) =>
-    [
-        "-c:v", "libx264", "-preset", "slow", "-crf", "18", .. Cuttable,
-        .. threads is { } t ? ["-threads:v", t.ToString(CultureInfo.InvariantCulture)] : (string[])[],
-    ];
-
-    /// <summary>Encodes on an NVIDIA card. Nearly the same picture, several times sooner.</summary>
-    public static IReadOnlyList<string> Nvidia() =>
-    [
-        "-c:v", "h264_nvenc", "-preset", "p7", "-tune", "hq", "-rc", "vbr", "-cq", "19", "-b:v", "0",
-        "-spatial-aq", "1", "-temporal-aq", "1", "-rc-lookahead", "32", "-bf", "3", "-forced-idr", "1", .. Cuttable,
-    ];
 }

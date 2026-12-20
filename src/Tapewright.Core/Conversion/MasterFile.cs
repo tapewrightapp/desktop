@@ -10,19 +10,20 @@ public static class MasterFile
     /// <summary>Output arguments for the master itself.</summary>
     /// <param name="master">The file to make.</param>
     /// <param name="threads">How many processor threads it may use, or null for all of them.</param>
-    public static IReadOnlyList<string> Output(string master, string? threads = null) =>
+    /// <param name="encoding">Which lossless codecs to use, or null for the tested ones.</param>
+    public static IReadOnlyList<string> Output(string master, string? threads = null, EncodingOptions? encoding = null) =>
     [
         "-map", "0:v", "-map", "0:a", "-fps_mode:v", "passthrough", "-enc_time_base:v", "1/90000",
         "-filter:v", Labels,
-        "-c:v", "ffv1", "-level", "3", "-coder", "1", "-context", "0", "-g", "1", "-slices", "12", "-slicecrc", "1", "-field_order", "tt",
+        .. EncodingOptions.Lossless(encoding?.MasterVideo ?? LosslessVideo.Recommended, forRecording: false), "-field_order", "tt",
         .. threads is null ? (string[])[] : ["-threads:v", threads],
-        "-c:a", "flac", "-f", "matroska", master,
+        .. EncodingOptions.Lossless(encoding?.MasterAudio ?? LosslessAudio.Flac), "-f", "matroska", master,
     ];
 
     /// <summary>Output arguments that fingerprint every frame with its time, and the whole sound.</summary>
     public static IReadOnlyList<string> Hashes(string pictures, string sound) =>
     [
-        "-map", "0:v", "-fps_mode:v", "passthrough", "-enc_time_base:v", "1/1000", "-f", "framemd5", pictures,
+        "-map", "0:v", "-fps_mode:v", "passthrough", "-enc_time_base:v", "1/1000", "-pix_fmt", "yuv422p", "-f", "framemd5", pictures,
         "-map", "0:a", "-c:a", "pcm_s16le", "-f", "streamhash", "-hash", "md5", sound,
     ];
 

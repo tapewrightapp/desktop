@@ -148,7 +148,7 @@ public class TapeAnalysisTests
         IReadOnlyList<Moment> moments = TapeReport.Find(tape, sound, new TapeContents(TimeSpan.Zero, TimeSpan.FromSeconds(120), null));
 
         Assert.Equal(
-            [(5, "No sound for 21 seconds"), (30, "No picture for 8 seconds"), (50, "The picture stands still for 2 seconds"), (70, "3 frames lost"), (100, "1 frame lost")],
+            [(5, "No sound for 21 seconds"), (30, "No video for 8 seconds"), (50, "The video stands still for 2 seconds"), (70, "3 frames lost"), (100, "1 frame lost")],
             moments.Select(m => ((int)Math.Round(m.At.TotalSeconds), m.Text)));
         Assert.Equal(4, TapeReport.CountLost(tape.Times));
     }

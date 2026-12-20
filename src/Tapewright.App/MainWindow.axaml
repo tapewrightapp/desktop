@@ -35,7 +35,7 @@
           </Canvas>
         </Viewbox>
         <TextBlock Text="Tapewright" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
-        <TextBlock Classes="soft" Text="Early version" FontSize="13" Margin="8,1,0,0" VerticalAlignment="Center" />
+        <TextBlock Classes="soft" Text="{x:Static app:AppInfo.Version}" FontSize="13" Margin="8,1,0,0" VerticalAlignment="Center" />
       </StackPanel>
       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
         <RadioButton x:Name="RecordTab" Classes="nav" GroupName="nav" Content="Record" IsChecked="True" />
@@ -117,20 +117,20 @@
           <Grid Grid.Row="2" Margin="0,12,0,20">
             <Grid RowDefinitions="Auto,*">
               <StackPanel Spacing="11">
-                <Grid ColumnDefinitions="*,Auto">
-                  <TextBlock Classes="soft" Text="Picture" />
+                <Grid ColumnDefinitions="*,Auto" Background="Transparent" ToolTip.Tip="Whether video is arriving from the VCR.">
+                  <TextBlock Classes="soft" Text="Video signal" />
                   <TextBlock Grid.Column="1" Classes="value" Text="{Binding PictureState}" />
                 </Grid>
-                <Grid ColumnDefinitions="*,Auto">
-                  <TextBlock Classes="soft" Text="Missing frames" />
+                <Grid ColumnDefinitions="*,Auto" Background="Transparent" ToolTip.Tip="Frames of the tape that did not reach the recording. It should stay at 0.">
+                  <TextBlock Classes="soft" Text="Dropped frames" />
                   <TextBlock Grid.Column="1" Classes="value" Classes.attention="{Binding HasMissingFrames}" Text="{Binding MissingFrames}" />
                 </Grid>
-                <Grid ColumnDefinitions="*,Auto">
-                  <TextBlock Classes="soft" Text="Sound sync" />
+                <Grid ColumnDefinitions="*,Auto" Background="Transparent" ToolTip.Tip="How closely audio and video stay together. Nobody notices less than 40 ms.">
+                  <TextBlock Classes="soft" Text="A/V sync" />
                   <TextBlock Grid.Column="1" Classes="value" Classes.attention="{Binding HasSoundProblem}" Text="{Binding SoundSync}" />
                 </Grid>
                 <Grid ColumnDefinitions="*,Auto">
-                  <TextBlock Classes="soft" Text="Space left" />
+                  <TextBlock Classes="soft" Text="Disk space left" />
                   <TextBlock Grid.Column="1" Classes="value" Text="{Binding SpaceLeft}" />
                 </Grid>
                 <Grid ColumnDefinitions="*,Auto">
@@ -142,11 +142,6 @@
                   <TextBlock Classes="soft" Text="Just record" VerticalAlignment="Center" />
                   <ToggleSwitch Grid.Column="1" IsChecked="{Binding Settings.JustRecord}" OnContent="" OffContent=""
                                 AutomationProperties.Name="Just record" MinWidth="0" Margin="0,-6,-12,-6" />
-                </Grid>
-                <Grid ColumnDefinitions="*,Auto">
-                  <TextBlock Classes="soft" Text="Show diagnostics" VerticalAlignment="Center" />
-                  <ToggleSwitch Grid.Column="1" IsChecked="{Binding IsDiagnostics}" OnContent="" OffContent=""
-                                AutomationProperties.Name="Show diagnostics" MinWidth="0" Margin="0,-6,-12,-6" />
                 </Grid>
               </StackPanel>
               <c:BrightnessScope x:Name="Scope" Grid.Row="1" Margin="0,18,0,0" MaxHeight="190" />
@@ -161,43 +156,7 @@
         </Grid>
       </Grid>
 
-      <Panel x:Name="Bottom" Grid.Row="1">
-      <c:TapeTimeline x:Name="Timeline" Height="166" Margin="24,0,32,16" Position="{Binding Position}"
-                      IsVisible="{Binding !IsDiagnostics}" />
-
-      <Grid Height="166" Margin="24,0,32,16" ColumnDefinitions="1.2*,4*" ColumnSpacing="28"
-            IsVisible="{Binding IsDiagnostics}">
-        <Grid RowDefinitions="24,*">
-          <TextBlock Text="Frame timing" FontWeight="SemiBold" />
-          <c:FrameTimingGraph x:Name="Timing" Grid.Row="1" />
-        </Grid>
-        <ItemsControl Grid.Column="1" ItemsSource="{Binding Diagnostics}">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate>
-              <UniformGrid Rows="1" ColumnSpacing="28" />
-            </ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="app:ReadingGroup">
-              <StackPanel>
-                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Height="24" />
-                <ItemsControl ItemsSource="{Binding Readings}">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="app:Reading">
-                      <Grid ColumnDefinitions="*,Auto" Height="20" Background="Transparent" ToolTip.Tip="{Binding Help}">
-                        <TextBlock Classes="soft" Text="{Binding Name}" FontSize="13" VerticalAlignment="Center" />
-                        <TextBlock Grid.Column="1" Classes="value" Classes.attention="{Binding NeedsAttention}"
-                                   Text="{Binding Value}" FontSize="13" VerticalAlignment="Center" />
-                      </Grid>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-              </StackPanel>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </Grid>
-      </Panel>
+      <c:Instruments x:Name="Bottom" Grid.Row="1" Height="204" Margin="24,0,32,16" />
     </Grid>
   </Grid>
 </Window>

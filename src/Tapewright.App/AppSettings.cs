@@ -4,6 +4,16 @@ using Tapewright.Core.Conversion;
 
 namespace Tapewright.App;
 
+/// <summary>What the strip below the picture can show.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<Instrument>))]
+public enum Instrument
+{
+    Timeline,
+    Audio,
+    Video,
+    Diagnostics,
+}
+
 /// <summary>What the user has chosen, kept between visits.</summary>
 /// <remarks>The JSON reader gives "init" properties missing from the file no default, so these use "set".</remarks>
 public sealed record AppSettings
@@ -60,6 +70,15 @@ public sealed record AppSettings
     /// <summary>Gets a value indicating whether to show technical details of conversions.</summary>
     public bool ShowDetails { get; set; }
 
+    /// <summary>Gets a value indicating whether the advanced encoder settings are in view.</summary>
+    public bool ShowAdvanced { get; set; }
+
+    /// <summary>Gets the codecs and how they are tuned.</summary>
+    public EncodingOptions Encoding { get; set; } = new();
+
+    /// <summary>Gets what the strip below the picture shows.</summary>
+    public Instrument Instrument { get; set; }
+
     /// <summary>Gets how the user likes to watch.</summary>
     public Watching.WatchSettings Watch { get; set; } = new();
 
@@ -92,6 +111,6 @@ public sealed record AppSettings
     }
 }
 
-[JsonSourceGenerationOptions(WriteIndented = true)]
+[JsonSourceGenerationOptions(WriteIndented = true, UseStringEnumConverter = true)]
 [JsonSerializable(typeof(AppSettings))]
 internal sealed partial class AppSettingsJson : JsonSerializerContext;

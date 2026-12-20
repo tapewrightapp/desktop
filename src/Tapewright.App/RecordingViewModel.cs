@@ -69,8 +69,37 @@ public sealed partial class RecordingViewModel(string liveName, LibraryViewModel
     [ObservableProperty]
     public partial bool IsListening { get; set; }
 
-    [ObservableProperty]
-    public partial bool IsDiagnostics { get; set; }
+    public bool IsTimeline
+    {
+        get => Is(Instrument.Timeline);
+        set => Open(Instrument.Timeline, value);
+    }
+
+    public bool IsAudio
+    {
+        get => Is(Instrument.Audio);
+        set => Open(Instrument.Audio, value);
+    }
+
+    public bool IsVideo
+    {
+        get => Is(Instrument.Video);
+        set => Open(Instrument.Video, value);
+    }
+
+    public bool IsDiagnostics
+    {
+        get => Is(Instrument.Diagnostics);
+        set => Open(Instrument.Diagnostics, value);
+    }
+
+    public string InstrumentHelp => Settings.Instrument switch
+    {
+        Instrument.Audio => "Loudness, waveform and frequencies. Point at anything for a plain explanation.",
+        Instrument.Video => "Brightness and color of the live frame. Point at anything for a plain explanation.",
+        Instrument.Diagnostics => "How well the recording is going. Point at anything for a plain explanation.",
+        _ => "The whole tape at a glance",
+    };
 
     [ObservableProperty]
     public partial string PictureState { get; set; } = "–";
@@ -125,7 +154,7 @@ public sealed partial class RecordingViewModel(string liveName, LibraryViewModel
             ? $"{status.SoundGaps} {(status.SoundGaps == 1 ? "gap" : "gaps")}"
             : $"Within {Math.Max(1, Math.Ceiling(offset)).ToString("0", c)} ms";
         HasSoundProblem = status.SoundGaps > 0 || offset > 40;
-        SpaceLeft = $"About {(status.FreeBytes / BytesPerHour).ToString("0", c)} hours";
+        SpaceLeft = $"About {(status.FreeBytes / BytesPerHour / Core.Conversion.EncodingOptions.RelativeSize(Settings.Encoding.Recording, forRecording: true)).ToString("0", c)} hours";
         _readings.Update(status, loudest, darkest, brightest, skipped);
     }
 
@@ -151,7 +180,35 @@ public sealed partial class RecordingViewModel(string liveName, LibraryViewModel
     }
 
     [RelayCommand]
-    private void ToggleDiagnostics() => IsDiagnostics = !IsDiagnostics;
+    private void ToggleDiagnostics()
+    {
+        if (IsDiagnostics)
+        {
+            IsTimeline = true;
+        }
+        else
+        {
+            IsDiagnostics = true;
+        }
+    }
+
+    private bool Is(Instrument instrument) => Settings.Instrument == instrument;
+
+    // The button that is left also reports, as no longer chosen. Only the new one counts.
+    private void Open(Instrument instrument, bool isChosen)
+    {
+        if (!isChosen || Is(instrument))
+        {
+            return;
+        }
+
+        Settings.Instrument = instrument;
+        OnPropertyChanged(nameof(IsTimeline));
+        OnPropertyChanged(nameof(IsAudio));
+        OnPropertyChanged(nameof(IsVideo));
+        OnPropertyChanged(nameof(IsDiagnostics));
+        OnPropertyChanged(nameof(InstrumentHelp));
+    }
 
     private bool CanToggle() => !IsBusy;
 
@@ -187,8 +244,9 @@ public sealed partial class RecordingViewModel(string liveName, LibraryViewModel
                 (CaptureProfile source, _) = await Watching.CaptureSources.FindAsync(Settings.Watch.Source);
                 string name = conversions.FreeName(Choice?.Tape?.PlexName ?? $"Tape {DateTime.Now:yyyy-MM-dd HH.mm}");
                 string recording = conversions.RecordingPath(name);
+                _readings.Codec = EncodingViewModel.RecordingName(Settings.Encoding);
                 Directory.CreateDirectory(Path.GetDirectoryName(recording)!);
-                using System.Diagnostics.Process recorder = RecorderLauncher.StartRecording(liveName, source, recording, StopsByItself);
+                using System.Diagnostics.Process recorder = RecorderLauncher.StartRecording(liveName, source, recording, StopsByItself, Settings.Encoding);
                 for (int i = 0; i < 40 && !File.Exists(recording) && !recorder.HasExited; i++)
                 {
                     await Task.Delay(250);

@@ -14,9 +14,10 @@ internal static class RecorderLauncher
     /// <param name="source">Which card to record from.</param>
     /// <param name="output">The new recording.</param>
     /// <param name="stopAtEnd">Whether to stop when the tape ends. A full disk or a silent card always stops it.</param>
-    public static Process StartRecording(string liveName, CaptureProfile source, string output, bool stopAtEnd) =>
+    /// <param name="encoding">Which lossless codec to use.</param>
+    public static Process StartRecording(string liveName, CaptureProfile source, string output, bool stopAtEnd, Core.Conversion.EncodingOptions encoding) =>
         Start([
-            "--output", output, "--live", liveName,
+            "--output", output, "--live", liveName, "--encoding", encoding.ToJson(),
             "--video", source.VideoDevice, "--sound", source.AudioDevice, "--pixel-format", source.PixelFormat,
             .. source.Socket is { } pin ? ["--socket", pin.ToString(CultureInfo.InvariantCulture)] : (string[])[],
             .. stopAtEnd ? (string[])[] : ["--stop-after-blank-seconds", "0", "--max-minutes", "0"],

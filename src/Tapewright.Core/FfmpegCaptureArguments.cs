@@ -36,7 +36,7 @@ public static class FfmpegCaptureArguments
     /// Records <paramref name="input"/> to <paramref name="outputPath"/>, logs every frame's timing
     /// to <paramref name="timingLogPath"/>, and sends small monitoring pictures to standard output.
     /// With addresses for them, also sends full pictures and sound for watching live.
-    /// The card's settings, if given, are noted inside the recording.
+    /// The card's settings, if given, are noted inside the recording. Every codec is lossless.
     /// </summary>
     public static IReadOnlyList<string> Build(
         IReadOnlyList<string> input,
@@ -44,7 +44,8 @@ public static class FfmpegCaptureArguments
         string timingLogPath,
         string? livePicture = null,
         string? liveSound = null,
-        string? cardSettings = null)
+        string? cardSettings = null,
+        Conversion.LosslessVideo codec = Conversion.LosslessVideo.Recommended)
     {
         ArgumentNullException.ThrowIfNull(input);
         ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
@@ -75,7 +76,7 @@ public static class FfmpegCaptureArguments
             // 1. The recording. No filters here, ever.
             "-map", "0:v", "-map", "0:a",
             .. KeepCardTiming,
-            "-c:v", "utvideo", "-pred", "median", "-pix_fmt", "yuv422p",
+            .. Conversion.EncodingOptions.Lossless(codec, forRecording: true),
             "-c:a", "pcm_s16le",
             .. cardSettings is null ? (string[])[] : ["-metadata", $"CAPTURE_SETTINGS={cardSettings}"],
             outputPath,

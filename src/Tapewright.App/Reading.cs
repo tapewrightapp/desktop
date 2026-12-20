@@ -15,6 +15,9 @@ public sealed partial class Reading(string name, string help) : ObservableObject
 
     [ObservableProperty]
     public partial bool NeedsAttention { get; set; }
+
+    /// <summary>Shows a new value.</summary>
+    public void Set(string value, bool attention = false) => (Value, NeedsAttention) = (value, attention);
 }
 
 /// <summary>Measurements that belong together.</summary>

@@ -1,0 +1,86 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="using:Tapewright.App"
+             xmlns:c="using:Tapewright.App.Controls"
+             x:Class="Tapewright.App.Controls.Instruments"
+             x:DataType="app:RecordingViewModel">
+  <UserControl.Styles>
+    <Style Selector="ToggleButton.small, Button.small">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="Padding" Value="9,3" />
+    </Style>
+  </UserControl.Styles>
+  <UserControl.DataTemplates>
+    <DataTemplate x:DataType="app:ReadingGroup">
+      <StackPanel>
+        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Height="24" TextTrimming="CharacterEllipsis" />
+        <ItemsControl ItemsSource="{Binding Readings}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="app:Reading">
+              <Grid ColumnDefinitions="*,Auto" Height="20" Background="Transparent" ToolTip.Tip="{Binding Help}">
+                <TextBlock Classes="soft" Text="{Binding Name}" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="1" Classes="value" Classes.attention="{Binding NeedsAttention}"
+                           Text="{Binding Value}" FontSize="13" VerticalAlignment="Center" />
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+
+  <Grid RowDefinitions="34,*">
+    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
+      <StackPanel Orientation="Horizontal" Spacing="2" Margin="-14,0,0,0">
+        <RadioButton Classes="nav" GroupName="instruments" Content="Timeline" IsChecked="{Binding IsTimeline}" />
+        <RadioButton Classes="nav" GroupName="instruments" Content="Audio" IsChecked="{Binding IsAudio}" />
+        <RadioButton Classes="nav" GroupName="instruments" Content="Video" IsChecked="{Binding IsVideo}" />
+        <RadioButton Classes="nav" GroupName="instruments" Content="Diagnostics" IsChecked="{Binding IsDiagnostics}" />
+      </StackPanel>
+      <TextBlock Grid.Column="1" Classes="soft" Text="{Binding InstrumentHelp}" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+        <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsAudio}">
+          <ComboBox x:Name="Span" Classes="small" SelectedIndex="0" FontSize="12" MinHeight="0" Height="26" Padding="9,2" AutomationProperties.Name="Waveform length">
+            <ComboBoxItem Content="10 s" />
+            <ComboBoxItem Content="30 s" />
+            <ComboBoxItem Content="2 min" />
+          </ComboBox>
+          <ToggleButton x:Name="Hold" Classes="small" Content="Hold" ToolTip.Tip="Keeps the waveform and spectrum still, to look closely. The numbers go on." />
+          <Button x:Name="Restart" Classes="small" Content="Reset" ToolTip.Tip="Starts the audio measurements again from now." />
+        </StackPanel>
+        <ToggleButton x:Name="Parade" Classes="small" Content="RGB parade" IsVisible="{Binding IsVideo}" ToolTip.Tip="Shows red, green and blue separately, to see a colour cast." />
+        <Button x:Name="Copy" Classes="small" Content="Copy values" IsVisible="{Binding !IsTimeline}" ToolTip.Tip="Copies these measurements as text." />
+      </StackPanel>
+    </Grid>
+
+    <c:TapeTimeline x:Name="Timeline" Grid.Row="1" Position="{Binding Position}" IsVisible="{Binding IsTimeline}" />
+
+    <Grid Grid.Row="1" ColumnDefinitions="2*,1.5*,1.9*" ColumnSpacing="20" Margin="0,6,0,0" IsVisible="{Binding IsAudio}">
+      <c:WaveformView x:Name="Waveform" ToolTip.Tip="The newest sound is on the right. Red ends mark clipping, yellow lines clicks and blue bars dropouts." ToolTip.ShowDelay="900" />
+      <c:SpectrumView x:Name="Spectrum" Grid.Column="1" ToolTip.Tip="Deep sounds are on the left. The dashed line is at 15.7 kHz, the whistle of NTSC television." ToolTip.ShowDelay="900" />
+      <ItemsControl x:Name="AudioValues" Grid.Column="2">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" ColumnSpacing="24" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+      </ItemsControl>
+    </Grid>
+
+    <Grid Grid.Row="1" ColumnDefinitions="2.4*,180,2.2*" ColumnSpacing="20" Margin="0,6,0,0" IsVisible="{Binding IsVideo}">
+      <c:WaveformMonitor x:Name="Monitor" ToolTip.Tip="Waveform monitor: brightness in IRE, from the left of the frame to the right. 0 is black and 100 is white." ToolTip.ShowDelay="900" />
+      <c:Vectorscope x:Name="Vector" Grid.Column="1" ToolTip.Tip="Vectorscope: direction is hue, distance from the middle is saturation. Skin lies near the line to the upper left." ToolTip.ShowDelay="900" />
+      <ItemsControl x:Name="VideoValues" Grid.Column="2">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" ColumnSpacing="24" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+      </ItemsControl>
+    </Grid>
+
+    <Grid Grid.Row="1" ColumnDefinitions="1.2*,4*" ColumnSpacing="28" Margin="0,6,0,0" IsVisible="{Binding IsDiagnostics}">
+      <Grid RowDefinitions="24,*">
+        <TextBlock Text="Frame timing (jitter)" FontWeight="SemiBold" />
+        <c:FrameTimingGraph x:Name="Timing" Grid.Row="1" />
+      </Grid>
+      <ItemsControl Grid.Column="1" ItemsSource="{Binding Diagnostics}" Margin="0,0,8,0" ClipToBounds="False">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" ColumnSpacing="28" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+      </ItemsControl>
+    </Grid>
+  </Grid>
+</UserControl>

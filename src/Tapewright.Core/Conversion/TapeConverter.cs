@@ -36,6 +36,9 @@ public sealed record ConversionRequest(string Recording, string Folder, string N
 
     public Extras Extras { get; init; } = Extras.All;
 
+    /// <summary>Gets the codecs and how they are tuned.</summary>
+    public EncodingOptions Encoding { get; init; } = new();
+
     /// <summary>Gets how long the movie runs, for finding where it starts.</summary>
     public int? MovieMinutes { get; init; }
 
@@ -83,9 +86,9 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
         string master = Path.Combine(request.Folder, ConversionRequest.MastersFolder, request.Name + ".mkv");
         string plex = Path.Combine(request.Folder, ConversionRequest.PlexFolder, request.Name);
         string whole = Path.Combine(plex, request.Name
-            + (request.Copies == (ViewingCopies.WholeTape | ViewingCopies.MovieOnly) ? " {edition-With Previews}" : string.Empty) + ".mp4");
-        string movie = Path.Combine(plex, request.Name + ".mp4");
-        string large = Path.Combine(plex, request.Name + " {edition-Upscaled}.mp4");
+            + (request.Copies == (ViewingCopies.WholeTape | ViewingCopies.MovieOnly) ? " {edition-With Previews}" : string.Empty) + request.Encoding.Extension);
+        string movie = Path.Combine(plex, request.Name + request.Encoding.Extension);
+        string large = Path.Combine(plex, request.Name + " {edition-Upscaled}" + request.Encoding.Extension);
         if (request.Copies == ViewingCopies.None && !request.Extras.HasFlag(Extras.Master))
         {
             throw new InvalidDataException("There is nothing to make. Choose a master or a copy.");
@@ -165,7 +168,7 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
                         await File.WriteAllTextAsync(TapeReport.PathFor(master), progress.Report.ToJson(), cancel);
                     }
 
-                    return $"movie from {start:h\\:mm\\:ss}, with every picture and sound unchanged";
+                    return $"movie from {start:h\\:mm\\:ss}, with every frame and all audio unchanged";
                 }),
                 cancel);
             return;
@@ -264,9 +267,19 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
         private TimeSpan _cutAt;
         private List<Task> _tasks = [];
         private Extras _extras = request.Extras;
-        private bool _nvidia;
+        private bool _nvidia, _hasSvt;
+
+        private EncodingOptions Encoding => request.Encoding;
+
+        private string Copy => At("copy" + Encoding.Extension);
+
+        // The part of the frame that a copy and the tape both have, for comparing them.
+        private string Shared => Has(Extras.Crop) ? Encoding.Crop : PlexVideo.Crop;
 
         private static string Rate(Extras extras) => PlexVideo.Rate(extras);
+
+        private IReadOnlyList<string> VideoCodec(int? threads = null) =>
+            Encoding.VideoArguments(Encoding.Encoder(_nvidia, _hasSvt), Has(Extras.Film) ? 24 : 60, threads);
 
         private bool Has(Extras extra) => _extras.HasFlag(extra);
 
@@ -289,11 +302,11 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
             ConversionStep making = progress.Add(Has(Extras.Master) ? "Make the lossless master" : "Read the tape");
             ConversionStep? checking = Has(Extras.Master) ? progress.Add("Check every frame of the master") : null;
             bool first = times.Length > 0; // Otherwise the tape's length is not known yet.
-            ConversionStep? telling = copies && first && Has(Extras.Film) ? progress.Add("Tell film from video") : null;
+            ConversionStep? telling = copies && first && Has(Extras.Film) ? progress.Add("Detect film or video (telecine)") : null;
             ConversionStep? picture = copies ? progress.Add("Make the viewing copy") : null;
-            telling ??= copies && Has(Extras.Film) ? progress.Add("Tell film from video") : null;
+            telling ??= copies && Has(Extras.Film) ? progress.Add("Detect film or video (telecine)") : null;
             ConversionStep? contents = copies ? progress.Add("Find previews and blank ends") : null;
-            ConversionStep? finishing = copies ? progress.Add(Has(Extras.CheckTiming) ? "Check picture and sound together" : "Join picture and sound") : null;
+            ConversionStep? finishing = copies ? progress.Add(Has(Extras.CheckTiming) ? "Check A/V sync" : "Join video and audio") : null;
             ConversionStep looking = progress.Add("Look for places worth checking");
             ConversionStep? upscaling = copies && Has(Extras.Upscale) && upscaler is not null ? progress.Add("Make the upscaled copy") : null;
 
@@ -325,7 +338,7 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
                     string result = await TellFilmAsync(tape.Times[^1]);
                     if (!Has(Extras.Film))
                     {
-                        progress.Log("This is video, so the copy is being made again with smooth motion.");
+                        progress.Log("This is interlaced video, so the copy is being made again at 59.94 fps.");
                         await MakePictureAgainAsync(byTheClock: false, telling);
                     }
 
@@ -383,11 +396,11 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
             }));
             if (!FilmCheck.IsVideo(places))
             {
-                return "film, 24 pictures a second";
+                return "film, inverse telecine to 23.976 fps";
             }
 
             _extras &= ~Extras.Film;
-            return "video, 59.94 pictures a second";
+            return "interlaced video, deinterlaced to 59.94 fps";
         }
 
         // Filters give ":" a meaning of its own.
@@ -399,8 +412,8 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
             await _ffmpeg.RunAsync(
                 "Making the viewing copy again",
                 [
-                    "-i", request.Recording, "-map", "0:v", "-filter:v", PlexVideo.Picture(_extras, byTheClock), "-fps_mode:v", "cfr", "-r", Rate(_extras),
-                    .. _nvidia ? PlexVideo.Nvidia() : PlexVideo.Processor(), At("picture.mkv"),
+                    "-i", request.Recording, "-map", "0:v", "-filter:v", PlexVideo.Picture(_extras, byTheClock, Encoding), "-fps_mode:v", "cfr", "-r", Rate(_extras),
+                    .. VideoCodec(), At("picture.mkv"),
                 ],
                 step.Report,
                 cancel: cancel);
@@ -437,6 +450,7 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
             {
                 Contents = request.Copies == ViewingCopies.None ? null : contents,
                 Starts = _starts.ToDictionary(),
+                Crop = Has(Extras.Crop) ? new(Encoding.CropLeft, Encoding.CropTop, Encoding.Width, Encoding.Height) : null,
             };
             await SaveReportAsync(master, report);
 
@@ -526,7 +540,7 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
                 "Making the master",
                 [
                     .. reading is null ? Input() : ["-f", "matroska", "-i", "pipe:0"],
-                    .. MasterFile.Output(made, _gentle ? "4" : null),
+                    .. MasterFile.Output(made, _gentle ? "4" : null, Encoding),
                     .. MasterFile.Hashes(At("before.txt"), At("before-sound.txt")),
                 ],
                 done =>
@@ -571,7 +585,7 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
         }
 
         private string[] GrayOutput() =>
-            ["-map", "0:v", "-fps_mode:v", "passthrough", "-enc_time_base:v", "1/90000", "-filter:v", $"{PlexVideo.Crop},{Fingerprints.Filter}", "-f", "rawvideo", At("tape.gray")];
+            ["-map", "0:v", "-fps_mode:v", "passthrough", "-enc_time_base:v", "1/90000", "-filter:v", $"{Shared},{Fingerprints.Filter}", "-f", "rawvideo", At("tape.gray")];
 
         // ffmpeg 9.1 can freeze when one command makes pictures and several kinds of sound, so this is on its
         // own. Following the new master is quicker than reading the recording from the disk again.
@@ -586,7 +600,7 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
                 "Making the sound",
                 [
                     .. made is null ? Input() : ["-f", "matroska", "-i", "pipe:0"],
-                    "-map", "0:a", "-filter:a", SteadySound, "-c:a", "aac", "-b:a", "192k", "-f", "matroska", At("sound.mka"),
+                    "-map", "0:a", .. Encoding.AudioArguments(SteadySound), "-f", "matroska", At("sound.mka"),
                     "-map", "0:a", "-filter:a", $"{SteadySound},{SoundSides.Filter(ForFilter(At("sides.txt")))}", "-ac", "1", "-ar", SyncRate, "-f", "s16le", At("tape.sound"),
                 ],
                 null,
@@ -636,23 +650,19 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
         private async Task<string> MakePictureAsync(double[] times, SharedReading? reading, ConversionStep step)
         {
             int[] places = FrameGrid.Places(times);
-            if (places.Length == 0)
+            _hasSvt = Encoding.Video == CopyVideo.Av1 && await _ffmpeg.HasEncoderAsync("libsvtav1", cancel);
+            _nvidia = request.UseNvidia && Encoding.Video != CopyVideo.DnxHr && await HasNvidiaAsync();
+            if (places.Length == 0 || !Has(Extras.Film))
             {
+                // Pieces are cut where film frames line up. Anything else is made whole, and so is a tape that is still playing.
                 await EncodeInOneGoAsync(step);
-                return "made on the processor";
-            }
-
-            _nvidia = request.UseNvidia && await HasNvidiaAsync();
-            if (!Has(Extras.Film))
-            {
-                await EncodeInOneGoAsync(step); // Pieces are cut where film frames line up, so this is made whole.
-                return _nvidia ? "made on the graphics card" : "made on the processor";
+                return Where();
             }
 
             try
             {
-                await EncodeInPiecesAsync(times, places, reading, _nvidia ? PlexVideo.Nvidia() : PlexVideo.Processor(3), step);
-                return _nvidia ? "made on the graphics card" : "made on the processor";
+                await EncodeInPiecesAsync(times, places, reading, VideoCodec(_nvidia ? null : 3), step);
+                return Where();
             }
             catch (Exception problem) when (problem is InvalidDataException or FrozenException && (_nvidia || reading is not null))
             {
@@ -660,9 +670,11 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
                 _nvidia = false;
             }
 
-            await EncodeInPiecesAsync(times, places, null, PlexVideo.Processor(3), step);
-            return "made on the processor";
+            await EncodeInPiecesAsync(times, places, null, VideoCodec(3), step);
+            return Where();
         }
+
+        private string Where() => $"{EncodingOptions.NameOf(Encoding.Encoder(_nvidia, _hasSvt))}, made on the {(_nvidia ? "graphics card" : "processor")}";
 
         private async Task<bool> HasNvidiaAsync()
         {
@@ -671,7 +683,7 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
                 using IDisposable seat = await EncoderSeats.TakeAsync(cancel);
                 await _ffmpeg.RunAsync(
                     "Trying the graphics card",
-                    ["-f", "lavfi", "-i", "color=s=720x480:d=0.5", .. PlexVideo.Nvidia(), "-f", "null", "-"],
+                    ["-f", "lavfi", "-i", "color=s=720x480:d=0.5", "-vf", $"format={Encoding.PixelFormat}", .. Encoding.VideoArguments(Encoding.Encoder(nvidia: true, hasSvt: false), 24), "-f", "null", "-"],
                     cancel: cancel);
                 return true;
             }
@@ -681,16 +693,29 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
             }
         }
 
-        private Task EncodeInOneGoAsync(ConversionStep step) => _ffmpeg.RunAsync(
-            "Making the viewing copy",
-            [
-                .. Input(), "-map", "0:v", "-filter:v", PlexVideo.Picture(_extras), "-fps_mode:v", "cfr", "-r", Rate(_extras),
-                .. _nvidia ? PlexVideo.Nvidia() : PlexVideo.Processor(_live ? 4 : null), "-f", "matroska", At("picture.mkv"),
-            ],
-            step.Report,
-            _live ? request.Recording : null,
-            _live,
-            cancel: cancel);
+        private async Task EncodeInOneGoAsync(ConversionStep step)
+        {
+            try
+            {
+                using IDisposable? seat = _nvidia ? await EncoderSeats.TakeAsync(cancel) : null;
+                await _ffmpeg.RunAsync(
+                    "Making the viewing copy",
+                    [
+                        .. Input(), "-map", "0:v", "-filter:v", PlexVideo.Picture(_extras, encoding: Encoding), "-fps_mode:v", "cfr", "-r", Rate(_extras),
+                        .. VideoCodec(_live && !_nvidia ? 4 : null), "-f", "matroska", At("picture.mkv"),
+                    ],
+                    step.Report,
+                    _live ? request.Recording : null,
+                    _live,
+                    cancel: cancel);
+            }
+            catch (Exception problem) when (_nvidia && (problem is InvalidDataException or FrozenException))
+            {
+                progress.Log($"The graphics card could not do it, so it is being made again on the processor. {problem.Message}");
+                _nvidia = false;
+                await EncodeInOneGoAsync(step);
+            }
+        }
 
         // Pieces start and end on whole groups of five recorded frames, which become four film frames, so
         // they join without a missing or extra frame.
@@ -753,7 +778,7 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
                         "Making the viewing copy",
                         [
                             .. input, "-map", "0:v", "-filter_threads", "1",
-                            "-filter:v", $"{cut}{PlexVideo.Picture(_extras)},trim=start_frame={skip},setpts=PTS-STARTPTS,tpad=stop=48:stop_mode=clone",
+                            "-filter:v", $"{cut}{PlexVideo.Picture(_extras, encoding: Encoding)},trim=start_frame={skip},setpts=PTS-STARTPTS,tpad=stop=48:stop_mode=clone",
                             "-fps_mode:v", "cfr", "-r", Rate(_extras), "-frames:v", frames.ToString(CultureInfo.InvariantCulture),
                             .. encoder, At($"piece{n}.mkv"),
                         ],
@@ -795,7 +820,7 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
             await finding.RunAsync(() => Task.Run(() =>
             {
                 contents = TapeContents.Find(tape, request.MovieMinutes)
-                    ?? throw new InvalidDataException("There is no picture on this recording. The master was kept.");
+                    ?? throw new InvalidDataException("There is no video on this recording. The master was kept.");
                 contents = contents with { Movie = request.MovieStart ?? contents.Movie };
                 if (!Has(Extras.TrimEnds))
                 {
@@ -820,17 +845,17 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
                 {
                     bool onlyMovie = copy == movie && movieOnly;
                     TimeSpan from = onlyMovie ? contents.Movie!.Value : contents.Start;
-                    string made = At("copy.mp4");
+                    string made = Copy;
                     SyncResult sync = await CutAndCheckAsync(made, from, contents, !onlyMovie, 0, tape, sound, checking);
                     if (!sync.IsGood && sync.IsSteady)
                     {
-                        progress.Log($"The picture is {sync.PictureMs:+0;-0} ms off all the way through, so the sound is being moved to match.");
+                        progress.Log($"The video is {sync.PictureMs:+0;-0} ms off all the way through, so the audio is being moved to match.");
                         sync = await CutAndCheckAsync(made, from, contents, !onlyMovie, -sync.PictureMs / 1000, tape, sound, checking);
                     }
 
                     if (!sync.IsGood && !remade && sync.Places > 0 && Has(Extras.Film))
                     {
-                        progress.Log("Picture and sound drift apart, so the copy is being made again strictly by the clock.");
+                        progress.Log("Audio and video drift apart, so the copy is being made again strictly by the clock.");
                         remade = true;
                         await MakePictureAgainAsync(byTheClock: true, checking);
                         sync = await CutAndCheckAsync(made, from, contents, !onlyMovie, 0, tape, sound, checking);
@@ -839,7 +864,7 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
                     if (!sync.IsGood && sync.Places > 0)
                     {
                         throw new InvalidDataException(
-                            $"Picture and sound do not stay together in {Path.GetFileName(copy)} ({Describe(sync)}), so it was not kept. The master is fine.");
+                            $"Audio and video do not stay in sync in {Path.GetFileName(copy)} ({Describe(sync)}), so it was not kept. The master is fine.");
                     }
 
                     Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
@@ -864,13 +889,13 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
                     bool onlyMovie = request.Copies == ViewingCopies.MovieOnly && contents.Movie is not null;
                     TimeSpan from = onlyMovie ? contents.Movie!.Value : contents.Start;
                     await UpscaleAsync(from, contents.End, step);
-                    SyncResult sync = await CutAndCheckAsync(At("copy.mp4"), from, contents, !onlyMovie, 0, tape, sound, step, "large.mkv");
+                    SyncResult sync = await CutAndCheckAsync(Copy, from, contents, !onlyMovie, 0, tape, sound, step, "large.mkv");
                     if (!sync.IsGood && sync.Places > 0)
                     {
-                        throw new InvalidDataException($"Picture and sound do not stay together ({Describe(sync)}), so it was not kept.");
+                        throw new InvalidDataException($"Audio and video do not stay in sync ({Describe(sync)}), so it was not kept.");
                     }
 
-                    File.Move(At("copy.mp4"), large, request.Replace);
+                    File.Move(Copy, large, request.Replace);
                     progress.AddFile(large);
                     _starts[Path.GetFileName(large)] = _cutAt;
                     return _copies[Path.GetFileName(large)] = sync.Places > 0 ? Describe(sync) : Has(Extras.CheckTiming) ? "too little movement to measure" : "not checked";
@@ -885,7 +910,7 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
         // One ffmpeg reads the tape, and another encodes what the upscaler makes of it.
         private async Task UpscaleAsync(TimeSpan from, TimeSpan to, ConversionStep step)
         {
-            (int width, int height) = Has(Extras.Crop) ? (700, 474) : (720, 480);
+            (int width, int height) = Has(Extras.Crop) ? (Encoding.Width, Encoding.Height) : (720, 480);
             string fill = string.Empty;
             if (Has(Extras.FillWidescreen))
             {
@@ -901,7 +926,7 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
             var start = new ProcessStartInfo(ffmpeg,
             [
                 "-hide_banner", "-nostats", "-loglevel", "error", "-nostdin", "-t", Seconds(to.TotalSeconds + 1), "-i", request.Recording, "-map", "0:v",
-                "-filter:v", PlexVideo.Picture(_extras) + fill + ",scale=in_color_matrix=smpte170m:in_range=tv,format=rgb24",
+                "-filter:v", PlexVideo.Picture(_extras, encoding: Encoding) + fill + ",scale=in_color_matrix=smpte170m:in_range=tv,format=rgb24",
                 "-fps_mode:v", "cfr", "-r", Rate(_extras), "-f", "rawvideo", "pipe:1",
             ])
             {
@@ -920,8 +945,8 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
                     "Encoding the upscaled copy",
                     [
                         "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", $"{width * 2}x{height * 2}", "-r", Rate(_extras), "-i", "pipe:0",
-                        "-filter:v", "scale=out_color_matrix=smpte170m:out_range=tv,format=yuv420p,setsar=10/11,setparams=range=tv:color_primaries=smpte170m:color_trc=smpte170m:colorspace=smpte170m",
-                        .. _nvidia ? PlexVideo.Nvidia() : PlexVideo.Processor(), "-f", "matroska", At("large.mkv"),
+                        "-filter:v", "scale=out_color_matrix=smpte170m:out_range=tv,format=" + Encoding.PixelFormat + ",setsar=10/11,setparams=range=tv:color_primaries=smpte170m:color_trc=smpte170m:colorspace=smpte170m",
+                        .. VideoCodec(), "-f", "matroska", At("large.mkv"),
                     ],
                     step.Report,
                     tries: 1,
@@ -973,8 +998,12 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
             }
         }
 
+        // "hvc1" is the mark that Apple's players look for.
+        private string[] Muxing() => Encoding.RealContainer == CopyContainer.Mkv ? []
+            : ["-movflags", "+faststart", .. Encoding.Video == CopyVideo.H265 ? ["-tag:v", "hvc1"] : (string[])[]];
+
         private static string Describe(SyncResult sync) =>
-            $"picture within {Math.Max(Math.Abs(sync.EarliestMs), Math.Abs(sync.LatestMs)):0} ms of the sound at {sync.Places} places";
+            $"A/V sync within {Math.Max(Math.Abs(sync.EarliestMs), Math.Abs(sync.LatestMs)):0} ms at {sync.Places} places";
 
         // Cuts on a whole frame, so nothing is encoded twice, then plays the result from start to end.
         private async Task<SyncResult> CutAndCheckAsync(
@@ -1012,7 +1041,7 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
                     .. moveSound == 0 ? (string[])[] : ["-itsoffset", Seconds(moveSound)],
                     "-seek_timestamp", "1", "-ss", Seconds(start), "-t", length, "-i", At("sound.mka"),
                     .. marks, "-map", "0:v", "-map", "1:a", "-c", "copy", "-copypriorss:a", "0",
-                    "-output_ts_offset", Seconds(-start), "-movflags", "+faststart", made,
+                    "-output_ts_offset", Seconds(-start), .. Muxing(), made,
                 ],
                 cancel: cancel);
             if (!Has(Extras.CheckTiming))
@@ -1024,7 +1053,7 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
             bool large = picture != "picture.mkv", filled = large && Has(Extras.FillWidescreen);
             string small = string.Join(',', new[]
             {
-                filled ? $"pad=iw:{(Has(Extras.Crop) ? 948 : 960)}:0:(oh-ih)/2" : null,
+                filled ? $"pad=iw:{(Has(Extras.Crop) ? Encoding.Height * 2 : 960)}:0:(oh-ih)/2" : null,
                 Has(Extras.Crop) ? null : large ? "crop=1400:948:20:0" : PlexVideo.Crop,
                 Fingerprints.Filter,
             }.OfType<string>());
@@ -1047,7 +1076,7 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
             SyncResult sync = await Task.Run(() => SyncCheck.Compare(tape, tapeSound, copy, copySound, TimeSpan.FromSeconds(start)), cancel);
             progress.Log(string.Create(
                 CultureInfo.InvariantCulture,
-                $"Cut at {start:0.000} s. {copy.Count} frames. Picture {sync.PictureMs:+0;-0;0} ms ({sync.EarliestMs:+0;-0;0} to {sync.LatestMs:+0;-0;0}), sound {sync.SoundMs:+0.0;-0.0;0} ms, {sync.Places} places."));
+                $"Cut at {start:0.000} s. {copy.Count} frames. Video {sync.PictureMs:+0;-0;0} ms ({sync.EarliestMs:+0;-0;0} to {sync.LatestMs:+0;-0;0}), audio {sync.SoundMs:+0.0;-0.0;0} ms, {sync.Places} places."));
             return sync;
         }
     }

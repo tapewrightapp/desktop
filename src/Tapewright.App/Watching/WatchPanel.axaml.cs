@@ -158,7 +158,7 @@ public sealed partial class WatchPanel : UserControl
 
     private async Task SaveAsync()
     {
-        string text = "There is no picture to save.";
+        string text = "There is no frame to save.";
         try
         {
             if (await Picture.TakePngAsync() is { } png)
@@ -287,7 +287,7 @@ public sealed partial class WatchPanel : UserControl
         (_shownBefore, _measuredAt) = (shown, Stopwatch.GetTimestamp());
         if (_session?.Watcher is not { } watcher)
         {
-            Model.Performance = Model.IsRecording ? $"Recording. {rate:0.0} pictures a second shown here.\nThe recording itself has all of them." : "Not playing";
+            Model.Performance = Model.IsRecording ? $"Recording. {rate:0.0} fps shown here.\nThe recording itself has every frame." : "Not playing";
             return;
         }
 
@@ -310,12 +310,12 @@ public sealed partial class WatchPanel : UserControl
         {
             _session.Simulate ? "Simulated tape" : Model.UsedSource,
             _session.Simulate ? null : _signal,
-            $"{rate:0.0} pictures a second, {watcher.Pictures.Skipped} skipped",
-            $"{watcher.Repeated} left out by the card",
-            $"{behind * 1000:0} ms from card to screen and speakers",
-            $"{watcher.Sound.Gaps} gaps in the sound, speed corrected by {watcher.Sound.Correction * 100:+0.00;-0.00;0.00}%",
-            $"{gap:0} ms longest wait for the screen",
-            $"{load:P1} of the processor for the picture",
+            $"{rate:0.0} fps shown, {watcher.Pictures.Skipped} frames skipped here",
+            $"{watcher.Repeated} frames dropped by the card",
+            $"{behind * 1000:0} ms latency from card to screen and speakers",
+            $"{watcher.Sound.Gaps} audio underruns, resampled by {watcher.Sound.Correction * 100:+0.00;-0.00;0.00}%",
+            $"{gap:0} ms longest frame time",
+            $"{load:P1} CPU for decoding and deinterlacing",
         }.Where(l => !string.IsNullOrEmpty(l)));
     }
 

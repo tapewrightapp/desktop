@@ -66,7 +66,7 @@ internal sealed class StartCorrection(Ffmpeg ffmpeg, string work, CancellationTo
         var made = new List<(string From, string To, TimeSpan Start)>();
         foreach (Target target in targets)
         {
-            string file = Path.Combine(work, $"moved{made.Count}.mp4");
+            string file = Path.Combine(work, $"moved{made.Count}{Path.GetExtension(target.Source)}");
             TimeSpan from = starts[target.Source];
             if (target.OnlyMovie)
             {
@@ -127,7 +127,7 @@ internal sealed class StartCorrection(Ffmpeg ffmpeg, string work, CancellationTo
                 "-copyts", "-seek_timestamp", "1", "-ss", Number(start + 0.14), "-i", source,
                 "-seek_timestamp", "1", "-ss", Number(start), "-i", source,
                 "-map", "0:v", "-map", "1:a", "-map_chapters", "-1", "-c", "copy", "-copypriorss:a", "0",
-                "-output_ts_offset", Number(-start), "-movflags", "+faststart", file,
+                "-output_ts_offset", Number(-start), .. Muxing(file), file,
             ],
             cancel: cancel);
         await ProveAsync(source, file, start);
@@ -146,10 +146,12 @@ internal sealed class StartCorrection(Ffmpeg ffmpeg, string work, CancellationTo
 
         await ffmpeg.RunAsync(
             "Moving the chapter mark",
-            ["-i", source, .. marks, "-map", "0:v", "-map", "0:a", "-c", "copy", "-movflags", "+faststart", file],
+            ["-i", source, .. marks, "-map", "0:v", "-map", "0:a", "-c", "copy", .. Muxing(file), file],
             cancel: cancel);
         await ProveAsync(source, file, 0);
     }
+
+    private static string[] Muxing(string file) => file.EndsWith(".mkv", StringComparison.OrdinalIgnoreCase) ? [] : ["-movflags", "+faststart"];
 
     private async Task ProveAsync(string source, string file, double cut)
     {

@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Tapewright.App.Live;
+using Tapewright.Core;
 
 namespace Tapewright.App.Controls;
 
@@ -10,34 +11,46 @@ namespace Tapewright.App.Controls;
 internal sealed class Stage : Control
 {
     /// <summary>Room for the sound levels, to the right of the picture.</summary>
-    public const double MeterSpace = 52;
+    public const double MeterSpace = 84;
 
     private static readonly IBrush Base = new SolidColorBrush(Color.Parse("#131417"));
     private static readonly IBrush Shade = new SolidColorBrush(Color.Parse("#0D0E10"), 0.42);
-    private static readonly IBrush Off = new SolidColorBrush(Colors.White, 0.13);
-    private static readonly IBrush On = new SolidColorBrush(Color.Parse("#F8F1E0"));
+    private static readonly IBrush Off = new SolidColorBrush(Colors.White, 0.1);
     private static readonly IBrush Hot = new SolidColorBrush(Color.Parse("#FF5414"));
+    private static readonly int[] Scale = [0, -6, -12, -18, -24, -36, -48, -60];
     private static readonly RenderOptions Smooth = new() { BitmapInterpolationMode = BitmapInterpolationMode.HighQuality };
 
     private readonly PixelSurface _glow = new(LivePicture.GlowWidth, LivePicture.GlowHeight);
     private bool _hasPicture;
-    private readonly double[] _level = new double[2];
-    private readonly double[] _peak = new double[2];
+    private readonly double[] _peak = [SoundReading.Floor, SoundReading.Floor];
+    private readonly double[] _average = [SoundReading.Floor, SoundReading.Floor];
+    private readonly double[] _held = [SoundReading.Floor, SoundReading.Floor];
+    private readonly int[] _heldFor = new int[2];
+    private long _clipped;
 
-    public void Show(LivePicture picture, double left, double right)
+    public void Show(LivePicture picture)
     {
         _hasPicture = true;
         _glow.Write(picture.Glow);
-        Follow(0, left);
-        Follow(1, right);
+        InvalidateVisual();
+    }
+
+    /// <summary>Moves the meters. Call twenty times a second.</summary>
+    public void Show(SoundReading sound)
+    {
+        Follow(0, sound.Peak.Left, sound.Average.Left);
+        Follow(1, sound.Peak.Right, sound.Average.Right);
+        _clipped = sound.Clipped;
         InvalidateVisual();
     }
 
     public void Clear()
     {
         _hasPicture = false;
-        Array.Clear(_level);
-        Array.Clear(_peak);
+        _peak.AsSpan().Fill(SoundReading.Floor);
+        _average.AsSpan().Fill(SoundReading.Floor);
+        _held.AsSpan().Fill(SoundReading.Floor);
+        _clipped = 0;
         InvalidateVisual();
     }
 
@@ -64,27 +77,59 @@ internal sealed class Stage : Control
         DrawMeters(context, area.Deflate(new Thickness(0, 14, MeterSpace, 14)));
     }
 
-    private void Follow(int channel, double value)
+    // Rises at once and falls 20 dB in 1.5 seconds. The line above waits a second and a half before it falls.
+    private void Follow(int side, double peak, double average)
     {
-        double level = _level[channel];
-        _level[channel] = value > level ? value : level + ((value - level) * 0.22);
-        _peak[channel] = Math.Max(_level[channel], _peak[channel] - 0.006);
+        _peak[side] = Math.Max(peak, _peak[side] - 0.67);
+        _average[side] = average;
+        _heldFor[side]++;
+        if (_peak[side] >= _held[side])
+        {
+            (_held[side], _heldFor[side]) = (_peak[side], 0);
+        }
+        else if (_heldFor[side] > 30)
+        {
+            _held[side] -= 1;
+        }
     }
 
     private void DrawMeters(DrawingContext context, Rect screen)
     {
-        const int steps = 48;
-        double pitch = screen.Height / steps;
-        for (int channel = 0; channel < 2; channel++)
+        double top = screen.Top + 12, height = screen.Height - 12, left = screen.Right + 12;
+        for (int side = 0; side < 2; side++)
         {
-            double x = screen.Right + 10 + (channel * 14);
-            int lit = (int)(_level[channel] * steps), peak = (int)(_peak[channel] * steps);
-            for (int i = 0; i < steps; i++)
+            double x = left + (side * 15);
+            context.DrawRectangle(Off, null, new Rect(x, top, 11, height), 2, 2);
+            Fill(x, _peak[side], Plot.Good, -18, SoundReading.Floor, 0.45);
+            Fill(x, _peak[side], Plot.Warn, -6, -18, 0.45);
+            Fill(x, _peak[side], Hot, 0, -6, 0.6);
+            Fill(x, _average[side], Plot.Good, -18, SoundReading.Floor, 1);
+            Fill(x, _average[side], Plot.Warn, -6, -18, 1);
+            Fill(x, _average[side], Hot, 0, -6, 1);
+            if (_held[side] > -60)
             {
-                bool shown = i < lit || i == peak;
-                IBrush brush = !shown ? Off : i >= steps - 5 ? Hot : On;
-                var bar = new Rect(x, screen.Bottom - ((i + 1) * pitch) + 1, 9, pitch - 2.5);
-                context.DrawRectangle(brush, null, bar, 1.5, 1.5);
+                context.FillRectangle(_held[side] > -6 ? Hot : Plot.Text, new Rect(x, Y(_held[side]) - 1, 11, 2));
+            }
+
+            // Stays on, so that clipping is noticed later too.
+            context.DrawRectangle(_clipped > 0 ? Hot : Off, null, new Rect(x, screen.Top, 11, 7), 2, 2);
+        }
+
+        foreach (int level in Scale)
+        {
+            Plot.Write(context, level.ToString(), new(left + 33, Math.Min(Y(level) - 7, screen.Bottom - 12)), size: 10);
+        }
+
+        double Y(double level) => top + (height * -Math.Clamp(level, -60, 0) / 60);
+
+        void Fill(double x, double level, IBrush brush, double most, double least, double strength)
+        {
+            if (Math.Min(level, most) is double end && end > Math.Max(least, -60))
+            {
+                using (context.PushOpacity(strength))
+                {
+                    context.FillRectangle(brush, new Rect(x, Y(end), 11, Y(least) - Y(end)));
+                }
             }
         }
     }

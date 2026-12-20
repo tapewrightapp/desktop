@@ -18,6 +18,27 @@ public sealed partial class SettingsViewModel(string path) : ObservableObject
         set => Change(Current with { Folder = value });
     }
 
+    /// <summary>Gets or sets a value indicating whether the advanced encoder settings are in view.</summary>
+    public bool ShowAdvanced
+    {
+        get => Current.ShowAdvanced;
+        set => Change(Current with { ShowAdvanced = value });
+    }
+
+    /// <summary>Gets or sets the codecs and how they are tuned.</summary>
+    public Core.Conversion.EncodingOptions Encoding
+    {
+        get => Current.Encoding;
+        set => Change(Current with { Encoding = value });
+    }
+
+    /// <summary>Gets or sets what the strip below the picture shows.</summary>
+    public Instrument Instrument
+    {
+        get => Current.Instrument;
+        set => Change(Current with { Instrument = value });
+    }
+
     /// <summary>Gets or sets how the user likes to watch.</summary>
     public Watching.WatchSettings Watch
     {

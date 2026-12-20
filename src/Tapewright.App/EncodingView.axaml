@@ -1,0 +1,196 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="using:Tapewright.App"
+             x:Class="Tapewright.App.EncodingView"
+             x:DataType="app:EncodingViewModel">
+  <UserControl.DataTemplates>
+    <DataTemplate x:DataType="app:CodecChoice">
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <TextBlock Text="{Binding Name}" />
+        <TextBlock Text="{Binding Star}" Foreground="{StaticResource Brand}" FontSize="12" VerticalAlignment="Center" IsVisible="{Binding Star, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+  <StackPanel Spacing="18">
+    <StackPanel Spacing="4">
+      <TextBlock Text="Codecs" FontSize="16" FontWeight="SemiBold" />
+      <TextBlock Classes="soft" Text="How video and audio are stored. If you are not sure, keep the ones marked as recommended." TextWrapping="Wrap" />
+    </StackPanel>
+    <UniformGrid Columns="2" ColumnSpacing="44" RowSpacing="16">
+      <Grid ColumnDefinitions="*,252" ColumnSpacing="16">
+        <StackPanel Spacing="2" VerticalAlignment="Center">
+          <TextBlock Text="Video in copies" />
+          <TextBlock Classes="soft" Text="{Binding VideoHelp}" FontSize="12" LineHeight="17" TextWrapping="Wrap" />
+        </StackPanel>
+        <ComboBox Grid.Column="1" ItemsSource="{x:Static app:EncodingViewModel.Videos}" SelectedIndex="{Binding Video}" HorizontalAlignment="Stretch" VerticalAlignment="Center" AutomationProperties.Name="Video in copies" />
+      </Grid>
+      <Grid ColumnDefinitions="*,252" ColumnSpacing="16">
+        <StackPanel Spacing="2" VerticalAlignment="Center">
+          <TextBlock Text="Video in masters" />
+          <TextBlock Classes="soft" Text="{Binding MasterVideoHelp}" FontSize="12" LineHeight="17" TextWrapping="Wrap" />
+        </StackPanel>
+        <ComboBox Grid.Column="1" ItemsSource="{x:Static app:EncodingViewModel.MasterVideos}" SelectedIndex="{Binding MasterVideo}" HorizontalAlignment="Stretch" VerticalAlignment="Center" AutomationProperties.Name="Video in masters" />
+      </Grid>
+      <Grid ColumnDefinitions="*,252" ColumnSpacing="16">
+        <StackPanel Spacing="2" VerticalAlignment="Center">
+          <TextBlock Text="Audio in copies" />
+          <TextBlock Classes="soft" Text="{Binding AudioHelp}" FontSize="12" LineHeight="17" TextWrapping="Wrap" />
+        </StackPanel>
+        <ComboBox Grid.Column="1" ItemsSource="{x:Static app:EncodingViewModel.Audios}" SelectedIndex="{Binding Audio}" HorizontalAlignment="Stretch" VerticalAlignment="Center" AutomationProperties.Name="Audio in copies" />
+      </Grid>
+      <Grid ColumnDefinitions="*,252" ColumnSpacing="16">
+        <StackPanel Spacing="2" VerticalAlignment="Center">
+          <TextBlock Text="Audio in masters" />
+          <TextBlock Classes="soft" Text="{Binding MasterAudioHelp}" FontSize="12" LineHeight="17" TextWrapping="Wrap" />
+        </StackPanel>
+        <ComboBox Grid.Column="1" ItemsSource="{x:Static app:EncodingViewModel.MasterAudios}" SelectedIndex="{Binding MasterAudio}" HorizontalAlignment="Stretch" VerticalAlignment="Center" AutomationProperties.Name="Audio in masters" />
+      </Grid>
+      <Grid ColumnDefinitions="*,252" ColumnSpacing="16" IsEnabled="{Binding CanChooseContainer}">
+        <StackPanel Spacing="2" VerticalAlignment="Center">
+          <TextBlock Text="File type of copies (container)" />
+          <TextBlock Classes="soft" Text="{Binding ContainerHelp}" FontSize="12" LineHeight="17" TextWrapping="Wrap" />
+        </StackPanel>
+        <ComboBox Grid.Column="1" ItemsSource="{x:Static app:EncodingViewModel.Containers}" SelectedIndex="{Binding Container}" HorizontalAlignment="Stretch" VerticalAlignment="Center" AutomationProperties.Name="File type of copies (container)" />
+      </Grid>
+      <Grid ColumnDefinitions="*,252" ColumnSpacing="16">
+        <StackPanel Spacing="2" VerticalAlignment="Center">
+          <TextBlock Text="Video while recording" />
+          <TextBlock Classes="soft" Text="{Binding RecordingHelp}" FontSize="12" LineHeight="17" TextWrapping="Wrap" />
+        </StackPanel>
+        <ComboBox Grid.Column="1" ItemsSource="{x:Static app:EncodingViewModel.Recordings}" SelectedIndex="{Binding Recording}" HorizontalAlignment="Stretch" VerticalAlignment="Center" AutomationProperties.Name="Video while recording" />
+      </Grid>
+    </UniformGrid>
+
+    <Border Background="#16181B" CornerRadius="12" Padding="20,14" IsVisible="{Binding IsMissingFastAv1}">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
+        <StackPanel Spacing="8" VerticalAlignment="Center">
+          <TextBlock Text="AV1 works now, but is slow to make on the processor. A faster encoder, SVT-AV1, comes with a larger edition of FFmpeg from the same publisher. It is free, and checked before it is used." TextWrapping="Wrap" />
+          <ProgressBar Value="{Binding Percent}" IsVisible="{Binding IsInstalling}" Foreground="{StaticResource Brand}" AutomationProperties.Name="Download" />
+        </StackPanel>
+        <Button Grid.Column="1" Content="{x:Static app:EncodingViewModel.InstallText}" Command="{Binding InstallCommand}" IsEnabled="{Binding CanInstall}" VerticalAlignment="Center" />
+      </Grid>
+    </Border>
+    <TextBlock Classes="attention" Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" TextWrapping="Wrap" />
+
+    <Grid ColumnDefinitions="*,Auto">
+      <StackPanel Spacing="2">
+        <TextBlock Text="Advanced encoder settings" />
+        <TextBlock Classes="soft" Text="Rate control, presets, filters and channels. Point at a name to read what it does." FontSize="12" TextWrapping="Wrap" />
+      </StackPanel>
+      <ToggleSwitch Grid.Column="1" IsChecked="{Binding IsAdvanced}" OnContent="" OffContent="" MinWidth="0" Margin="0,0,-12,0" AutomationProperties.Name="Advanced encoder settings" />
+    </Grid>
+
+    <StackPanel Spacing="18" IsVisible="{Binding IsAdvanced}">
+      <Grid ColumnDefinitions="*,*,*" ColumnSpacing="36">
+        <StackPanel Spacing="8" IsEnabled="{Binding HasEncoderSettings}">
+          <TextBlock Text="Video encoder" FontWeight="SemiBold" Margin="0,0,0,2" />
+          <Grid ColumnDefinitions="*,148" ColumnSpacing="10" Background="Transparent" ToolTip.Tip="Constant quality gives hard scenes more space and easy ones less. Average bitrate makes the file size predictable.">
+            <TextBlock Text="Rate control" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" />
+            <ComboBox Grid.Column="1" ItemsSource="{x:Static app:EncodingViewModel.Rates}" SelectedIndex="{Binding Rate}" FontSize="13" HorizontalAlignment="Stretch" AutomationProperties.Name="Rate control" />
+          </Grid>
+          <Grid ColumnDefinitions="*,148" ColumnSpacing="10" Background="Transparent" ToolTip.Tip="Lower is better and larger. Each codec has its own scale, so leave it empty for the tested value." IsVisible="{Binding IsConstantQuality}">
+            <TextBlock Text="Quality (CRF / CQ)" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" />
+            <NumericUpDown Grid.Column="1" Value="{Binding Quality}" Minimum="0" Maximum="63" PlaceholderText="{Binding QualityHint}" FontSize="13" MinHeight="30" AutomationProperties.Name="Quality" />
+          </Grid>
+          <Grid ColumnDefinitions="*,148" ColumnSpacing="10" Background="Transparent" ToolTip.Tip="The average size of the video." IsVisible="{Binding !IsConstantQuality}">
+            <TextBlock Text="Bitrate (kbps)" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" />
+            <NumericUpDown Grid.Column="1" Value="{Binding VideoKbps}" Minimum="100" Maximum="200000" Increment="100" PlaceholderText="" FontSize="13" MinHeight="30" AutomationProperties.Name="Bitrate (kbps)" />
+          </Grid>
+          <Grid ColumnDefinitions="*,148" ColumnSpacing="10" Background="Transparent" ToolTip.Tip="Slower finds smaller files at about the same quality.">
+            <TextBlock Text="Preset" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" />
+            <ComboBox Grid.Column="1" ItemsSource="{x:Static app:EncodingViewModel.Speeds}" SelectedIndex="{Binding Speed}" FontSize="13" HorizontalAlignment="Stretch" AutomationProperties.Name="Preset" />
+          </Grid>
+          <Grid ColumnDefinitions="*,148" ColumnSpacing="10" Background="Transparent" ToolTip.Tip="Prepares the encoder for a kind of picture. Grain keeps tape noise, in larger files. Not used with an NVIDIA card." IsEnabled="{Binding IsX26}">
+            <TextBlock Text="Tune" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" />
+            <ComboBox Grid.Column="1" ItemsSource="{x:Static app:EncodingViewModel.Tunes}" SelectedIndex="{Binding Tune}" FontSize="13" HorizontalAlignment="Stretch" AutomationProperties.Name="Tune" />
+          </Grid>
+          <Grid ColumnDefinitions="*,148" ColumnSpacing="10" Background="Transparent" ToolTip.Tip="Smoother gradients, such as skies. Tapes are recorded in 8-bit, so it helps only a little, and older devices may not play it.">
+            <TextBlock Text="10-bit color" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" />
+            <CheckBox Grid.Column="1" IsChecked="{Binding TenBit}" MinHeight="30" AutomationProperties.Name="10-bit color" />
+          </Grid>
+          <Grid ColumnDefinitions="*,148" ColumnSpacing="10" Background="Transparent" ToolTip.Tip="How often a whole frame is stored. Shorter makes skipping quicker and files larger.">
+            <TextBlock Text="Keyframe interval (s)" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" />
+            <NumericUpDown Grid.Column="1" Value="{Binding KeyframeSeconds}" Minimum="1" Maximum="10" Increment="1" PlaceholderText="" FontSize="13" MinHeight="30" AutomationProperties.Name="Keyframe interval (s)" />
+          </Grid>
+          <Grid ColumnDefinitions="*,148" ColumnSpacing="10" Background="Transparent" ToolTip.Tip="Frames described by those before and after them. More can make smaller files. Not used for AV1 on the processor.">
+            <TextBlock Text="B-frames" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" />
+            <NumericUpDown Grid.Column="1" Value="{Binding BFrames}" Minimum="0" Maximum="16" Increment="1" PlaceholderText="Auto" FontSize="13" MinHeight="30" AutomationProperties.Name="B-frames" />
+          </Grid>
+          <Grid ColumnDefinitions="*,148" ColumnSpacing="10" Background="Transparent" ToolTip.Tip="How far ahead the encoder looks before it spends bits.">
+            <TextBlock Text="Lookahead (frames)" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" />
+            <NumericUpDown Grid.Column="1" Value="{Binding Lookahead}" Minimum="0" Maximum="60" Increment="1" PlaceholderText="Auto" FontSize="13" MinHeight="30" AutomationProperties.Name="Lookahead (frames)" />
+          </Grid>
+          <Grid ColumnDefinitions="*,148" ColumnSpacing="10" Background="Transparent" ToolTip.Tip="Adaptive quantization: how much detail goes to flat areas, such as walls and skies." IsEnabled="{Binding IsX26}">
+            <TextBlock Text="AQ strength" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" />
+            <NumericUpDown Grid.Column="1" Value="{Binding AqStrength}" Minimum="0" Maximum="3" Increment="0.1" PlaceholderText="Auto" FontSize="13" MinHeight="30" AutomationProperties.Name="AQ strength" />
+          </Grid>
+          <TextBlock Text="Encoder parameters" FontSize="13" Background="Transparent" ToolTip.Tip="For x264, x265, SVT-AV1 and libaom. Not used with an NVIDIA card." />
+          <TextBox Text="{Binding Parameters, UpdateSourceTrigger=LostFocus}" PlaceholderText="name=value:name=value" FontSize="13" AutomationProperties.Name="Encoder parameters" />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Spacing="8">
+          <TextBlock Text="Video filters" FontWeight="SemiBold" Margin="0,0,0,2" />
+          <Grid ColumnDefinitions="*,148" ColumnSpacing="10" Background="Transparent" ToolTip.Tip="Makes whole frames out of fields. Used for camcorder tapes and television, not for movies.">
+            <TextBlock Text="Deinterlacer" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" />
+            <ComboBox Grid.Column="1" ItemsSource="{x:Static app:EncodingViewModel.Deinterlacers}" SelectedIndex="{Binding Deinterlacer}" FontSize="13" HorizontalAlignment="Stretch" AutomationProperties.Name="Deinterlacer" />
+          </Grid>
+          <Grid ColumnDefinitions="*,148" ColumnSpacing="10" Background="Transparent" ToolTip.Tip="Noise reduction for brightness within a frame. More looks cleaner and softer.">
+            <TextBlock Text="Denoise, luma" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" />
+            <NumericUpDown Grid.Column="1" Value="{Binding NoiseLuma}" Minimum="0" Maximum="30" Increment="0.5" PlaceholderText="" FontSize="13" MinHeight="30" AutomationProperties.Name="Denoise, luma" />
+          </Grid>
+          <Grid ColumnDefinitions="*,148" ColumnSpacing="10" Background="Transparent" ToolTip.Tip="Noise reduction for color within a frame.">
+            <TextBlock Text="Denoise, chroma" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" />
+            <NumericUpDown Grid.Column="1" Value="{Binding NoiseChroma}" Minimum="0" Maximum="30" Increment="0.5" PlaceholderText="" FontSize="13" MinHeight="30" AutomationProperties.Name="Denoise, chroma" />
+          </Grid>
+          <Grid ColumnDefinitions="*,148" ColumnSpacing="10" Background="Transparent" ToolTip.Tip="Compares each frame with the ones before. Too much leaves trails behind movement.">
+            <TextBlock Text="Denoise, luma over time" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" />
+            <NumericUpDown Grid.Column="1" Value="{Binding NoiseLumaTime}" Minimum="0" Maximum="30" Increment="0.5" PlaceholderText="" FontSize="13" MinHeight="30" AutomationProperties.Name="Denoise, luma over time" />
+          </Grid>
+          <Grid ColumnDefinitions="*,148" ColumnSpacing="10" Background="Transparent" ToolTip.Tip="The same for color.">
+            <TextBlock Text="Denoise, chroma over time" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" />
+            <NumericUpDown Grid.Column="1" Value="{Binding NoiseChromaTime}" Minimum="0" Maximum="30" Increment="0.5" PlaceholderText="" FontSize="13" MinHeight="30" AutomationProperties.Name="Denoise, chroma over time" />
+          </Grid>
+          <Grid ColumnDefinitions="*,148" ColumnSpacing="10" Background="Transparent" ToolTip.Tip="Pixels cut from the left of the 720 × 480 frame.">
+            <TextBlock Text="Crop left (px)" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" />
+            <NumericUpDown Grid.Column="1" Value="{Binding CropLeft}" Minimum="0" Maximum="160" Increment="2" PlaceholderText="" FontSize="13" MinHeight="30" AutomationProperties.Name="Crop left (px)" />
+          </Grid>
+          <Grid ColumnDefinitions="*,148" ColumnSpacing="10" Background="Transparent" ToolTip.Tip="Pixels cut from the right.">
+            <TextBlock Text="Crop right (px)" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" />
+            <NumericUpDown Grid.Column="1" Value="{Binding CropRight}" Minimum="0" Maximum="160" Increment="2" PlaceholderText="" FontSize="13" MinHeight="30" AutomationProperties.Name="Crop right (px)" />
+          </Grid>
+          <Grid ColumnDefinitions="*,148" ColumnSpacing="10" Background="Transparent" ToolTip.Tip="Lines cut from the top.">
+            <TextBlock Text="Crop top (px)" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" />
+            <NumericUpDown Grid.Column="1" Value="{Binding CropTop}" Minimum="0" Maximum="160" Increment="2" PlaceholderText="" FontSize="13" MinHeight="30" AutomationProperties.Name="Crop top (px)" />
+          </Grid>
+          <Grid ColumnDefinitions="*,148" ColumnSpacing="10" Background="Transparent" ToolTip.Tip="Lines cut from the bottom, where the VCR switches heads.">
+            <TextBlock Text="Crop bottom (px)" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" />
+            <NumericUpDown Grid.Column="1" Value="{Binding CropBottom}" Minimum="0" Maximum="160" Increment="2" PlaceholderText="" FontSize="13" MinHeight="30" AutomationProperties.Name="Crop bottom (px)" />
+          </Grid>
+          <TextBlock Classes="soft" Text="Denoise and crop count only while Noise reduction and Crop overscan are on." FontSize="12" TextWrapping="Wrap" />
+        </StackPanel>
+        <StackPanel Grid.Column="2" Spacing="8">
+          <TextBlock Text="Audio" FontWeight="SemiBold" Margin="0,0,0,2" />
+          <Grid ColumnDefinitions="*,148" ColumnSpacing="10" Background="Transparent" ToolTip.Tip="Lossless codecs do not use it." IsEnabled="{Binding HasAudioBitrate}">
+            <TextBlock Text="Audio bitrate (kbps)" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" />
+            <NumericUpDown Grid.Column="1" Value="{Binding AudioKbps}" Minimum="64" Maximum="640" Increment="32" PlaceholderText="" FontSize="13" MinHeight="30" AutomationProperties.Name="Audio bitrate (kbps)" />
+          </Grid>
+          <Grid ColumnDefinitions="*,148" ColumnSpacing="10" Background="Transparent" ToolTip.Tip="Left or right to both repairs a tape with sound on one side only.">
+            <TextBlock Text="Channels" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" />
+            <ComboBox Grid.Column="1" ItemsSource="{x:Static app:EncodingViewModel.Channels}" SelectedIndex="{Binding Channel}" FontSize="13" HorizontalAlignment="Stretch" AutomationProperties.Name="Channels" />
+          </Grid>
+          <Grid ColumnDefinitions="*,148" ColumnSpacing="10" Background="Transparent" ToolTip.Tip="Makes everything louder or quieter by the same amount. Watch the true peak: above 0 dBTP it can distort.">
+            <TextBlock Text="Gain (dB)" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" />
+            <NumericUpDown Grid.Column="1" Value="{Binding GainDb}" Minimum="-30" Maximum="30" Increment="0.5" PlaceholderText="" FontSize="13" MinHeight="30" AutomationProperties.Name="Gain (dB)" />
+          </Grid>
+          <TextBlock Classes="soft" Text="These change only the copies. Masters always keep the tape as it is." FontSize="12" TextWrapping="Wrap" />
+          <Button Content="Reset to recommended" Command="{Binding ResetCommand}" Margin="0,12,0,0" />
+        </StackPanel>
+      </Grid>
+      <StackPanel Spacing="6">
+        <TextBlock Text="FFmpeg arguments for a movie" FontSize="13" />
+        <Border Background="#16181B" CornerRadius="8" Padding="12,9">
+          <SelectableTextBlock Text="{Binding Command}" FontFamily="Cascadia Mono, Consolas" FontSize="12" LineHeight="18" TextWrapping="Wrap" Foreground="{StaticResource TextSoft}" />
+        </Border>
+      </StackPanel>
+    </StackPanel>
+  </StackPanel>
+</UserControl>

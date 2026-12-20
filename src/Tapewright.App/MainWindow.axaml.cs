@@ -20,7 +20,9 @@ public sealed partial class MainWindow : Window
     private Task _showing = Task.CompletedTask;
     private int _next;
     private int _skipped;
-    private double _left, _right, _loudest;
+    private readonly SoundAnalyser _recorded = new();
+    private double _peak = SoundReading.Floor, _loudest = SoundReading.Floor;
+    private int _dropped;
     private LivePicture? _latest;
     private readonly byte[] _sample = new byte[LiveFeed.PictureBytes];
     private readonly WatchViewModel _watching;
@@ -30,13 +32,15 @@ public sealed partial class MainWindow : Window
     private GridLength _sideWidth;
     private bool _isTheater, _isHearing, _isClosing, _isClosed;
 
-    public MainWindow(LibraryViewModel library, ConversionsViewModel conversions, SetupViewModel setup)
+    public MainWindow(LibraryViewModel library, ConversionsViewModel conversions, SetupViewModel setup, EncodingViewModel encoding)
     {
         InitializeComponent();
         Library.DataContext = library;
         Conversions.DataContext = conversions;
         Setup.DataContext = setup;
         Settings.DataContext = conversions.Settings;
+        Settings.Encoding.DataContext = encoding;
+        _ = encoding.LookForEncoderAsync();
         ChooseFfmpeg.Click += async (_, _) =>
         {
             IReadOnlyList<IStorageFile> files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
@@ -217,22 +221,36 @@ public sealed partial class MainWindow : Window
     // Feeds the meters and the light around the picture while only watching.
     private void Sample()
     {
-        if (_session.Watcher is not { } watcher || RecordTab.IsChecked != true || !Side.IsVisible)
+        if (RecordTab.IsChecked != true || !Side.IsVisible)
+        {
+            return;
+        }
+
+        if ((_session.Watcher?.Analyser ?? (Model.IsRecording ? _recorded : null)) is { } sound)
+        {
+            SoundReading reading = sound.Read();
+            _peak = Math.Max(reading.Peak.Left, reading.Peak.Right);
+            _loudest = Math.Max(reading.TruePeak.Left, reading.TruePeak.Right);
+            Picture.Show(reading);
+            Bottom.Show(sound, reading);
+        }
+
+        if (_session.Watcher is not { } watcher)
         {
             return;
         }
 
         if (_showing.IsCompleted && watcher.TrySample(_sample))
         {
-            (_left, _right) = watcher.Levels();
             LivePicture picture = _pictures[_next++ % 2];
             _showing = SampleAsync();
 
             async Task SampleAsync()
             {
                 await Task.Run(() => picture.Load(_sample));
-                Picture.Show(picture, Level(_left), Level(_right));
+                Picture.Show(picture);
                 Scope.Show(picture);
+                Bottom.Show(picture, watcher.Repeated);
             }
         }
     }
@@ -276,8 +294,9 @@ public sealed partial class MainWindow : Window
         _showing = Dispatcher.UIThread.InvokeAsync(() =>
         {
             _latest = picture;
-            Picture.Show(picture, Level(_left), Level(_right));
+            Picture.Show(picture);
             Scope.Show(picture);
+            Bottom.Show(picture, _dropped);
             Live.ShowRecording(picture.Pixels);
             _watch?.ShowRecording(picture.Pixels);
         }).GetTask();
@@ -286,17 +305,7 @@ public sealed partial class MainWindow : Window
     // Runs on a background thread.
     private void ReceiveSound(byte[] block)
     {
-        int left = 0, right = 0;
-        ReadOnlySpan<short> samples = MemoryMarshal.Cast<byte, short>(block);
-        for (int i = 0; i < samples.Length; i += 2)
-        {
-            left = Math.Max(left, Math.Abs((int)samples[i]));
-            right = Math.Max(right, Math.Abs((int)samples[i + 1]));
-        }
-
-        _left = left / 32768.0;
-        _right = right / 32768.0;
-        _loudest = Math.Max(_loudest, Math.Max(_left, _right));
+        _recorded.Add(MemoryMarshal.Cast<byte, short>(block));
         _player.Play(block);
     }
 
@@ -305,9 +314,9 @@ public sealed partial class MainWindow : Window
         if (status.Position < Model.Position)
         {
             // A new recording.
-            Timeline.Clear();
-            Timing.Clear();
-            _loudest = 0;
+            Bottom.Tape.Clear();
+            Bottom.Jitter.Clear();
+            _recorded.Reset();
             _skipped = 0;
         }
 
@@ -320,11 +329,12 @@ public sealed partial class MainWindow : Window
         }
 
         Model.Show(status, _loudest, _latest?.Darkest ?? 0, _latest?.Brightest ?? 0, _skipped);
-        Timing.Show(status.JitterMs);
-        Timeline.Problems = status.Problems;
+        _dropped = status.MissingFrames;
+        Bottom.Jitter.Show(status.JitterMs);
+        Bottom.Tape.Problems = status.Problems;
         if (_latest is not null && status.Finished is null)
         {
-            Timeline.Add(status.Position, _latest, Level(Math.Max(_left, _right)));
+            Bottom.Tape.Add(status.Position, _latest, Math.Clamp(1 + (_peak / 60), 0, 1));
         }
 
         if (status.Finished is not null)
@@ -333,7 +343,4 @@ public sealed partial class MainWindow : Window
             WatchAgain();
         }
     }
-
-    // Ears hear loudness in decibels. The meter covers the top 60.
-    private static double Level(double peak) => peak <= 0 ? 0 : Math.Clamp(1 + (20 * Math.Log10(peak) / 60), 0, 1);
 }

@@ -12,6 +12,9 @@ namespace Tapewright.Core.Conversion;
 /// <param name="Text">What was noticed.</param>
 public sealed record Moment(TimeSpan At, string Text);
 
+/// <summary>The part of the tape's picture that its copies show.</summary>
+public sealed record CropArea(int Left, int Top, int Width, int Height);
+
 /// <summary>What was checked about a tape's files, kept beside the master as evidence.</summary>
 /// <param name="Version">The version of Tapewright that checked it.</param>
 /// <param name="Made">When.</param>
@@ -34,6 +37,9 @@ public sealed record TapeReport(
 
     /// <summary>Gets where on the tape each viewing copy starts, by file name.</summary>
     public IReadOnlyDictionary<string, TimeSpan>? Starts { get; init; }
+
+    /// <summary>Gets what the copies show of the picture, or null for the usual part.</summary>
+    public CropArea? Crop { get; init; }
 
     private const double LongestBlank = 6, LongestSilence = 20, LongestFreeze = 1;
 
@@ -111,8 +117,8 @@ public sealed record TapeReport(
         double start = contents.Start.TotalSeconds, end = contents.End.TotalSeconds;
         var found = new List<(double At, string Text)>();
         int[] places = FrameGrid.Places(tape.Times);
-        var blank = new Stretch(LongestBlank, (at, length) => found.Add((at, $"No picture for {length:0} seconds")));
-        var frozen = new Stretch(LongestFreeze, (at, length) => found.Add((at, $"The picture stands still for {length:0.#} seconds")));
+        var blank = new Stretch(LongestBlank, (at, length) => found.Add((at, $"No video for {length:0} seconds")));
+        var frozen = new Stretch(LongestFreeze, (at, length) => found.Add((at, $"The video stands still for {length:0.#} seconds")));
         (double At, int Frames) lost = (double.NegativeInfinity, 0);
         for (int i = 1; i < tape.Count; i++)
         {

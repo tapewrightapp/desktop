@@ -27,44 +27,67 @@
        <StackPanel Spacing="28">
         <StackPanel Spacing="12">
         <TextBlock Text="While recording" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,2" />
-        <Grid ColumnDefinitions="*,Auto" ToolTip.Tip="After three minutes without a picture.">
-          <TextBlock Text="Stop when the tape ends" VerticalAlignment="Center" TextWrapping="Wrap" />
-          <ToggleSwitch Grid.Column="1" IsChecked="{Binding StopAtEnd}" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6" AutomationProperties.Name="Stop when the tape ends" />
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="2" VerticalAlignment="Center">
+            <TextBlock Text="Stop when the tape ends" TextWrapping="Wrap" />
+            <TextBlock Classes="soft" Text="After three minutes without a video signal." FontSize="12" LineHeight="17" TextWrapping="Wrap" />
+          </StackPanel>
+          <ToggleSwitch Grid.Column="1" IsChecked="{Binding StopAtEnd}" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6" VerticalAlignment="Center" AutomationProperties.Name="Stop when the tape ends" />
         </Grid>
         </StackPanel>
         <StackPanel Spacing="12">
         <TextBlock Text="For each tape, make" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,2" />
-        <Grid ColumnDefinitions="*,Auto" ToolTip.Tip="Smaller than the recording, with the same picture and sound, checked frame by frame.">
-          <TextBlock Text="Lossless master" VerticalAlignment="Center" TextWrapping="Wrap" />
-          <ToggleSwitch Grid.Column="1" IsChecked="{Binding Master}" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6" AutomationProperties.Name="Lossless master" />
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="2" VerticalAlignment="Center">
+            <TextBlock Text="Lossless master" TextWrapping="Wrap" />
+            <TextBlock Classes="soft" Text="An exact archive copy, checked frame by frame." FontSize="12" LineHeight="17" TextWrapping="Wrap" />
+          </StackPanel>
+          <ToggleSwitch Grid.Column="1" IsChecked="{Binding Master}" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6" VerticalAlignment="Center" AutomationProperties.Name="Lossless master" />
         </Grid>
         <Grid ColumnDefinitions="*,Auto">
-          <TextBlock Text="Copy with the previews" VerticalAlignment="Center" TextWrapping="Wrap" />
-          <ToggleSwitch Grid.Column="1" IsChecked="{Binding WholeTape}" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6" AutomationProperties.Name="Copy with the previews" />
+          <StackPanel Spacing="2" VerticalAlignment="Center">
+            <TextBlock Text="Copy with the previews" TextWrapping="Wrap" />
+            <TextBlock Classes="soft" Text="The whole tape, for Plex, with chapter marks." FontSize="12" LineHeight="17" TextWrapping="Wrap" />
+          </StackPanel>
+          <ToggleSwitch Grid.Column="1" IsChecked="{Binding WholeTape}" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6" VerticalAlignment="Center" AutomationProperties.Name="Copy with the previews" />
         </Grid>
-        <Grid ColumnDefinitions="*,Auto" ToolTip.Tip="Needs the running time, which your library knows for most films.">
-          <TextBlock Text="Copy of only the movie" VerticalAlignment="Center" TextWrapping="Wrap" />
-          <ToggleSwitch Grid.Column="1" IsChecked="{Binding MovieOnly}" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6" AutomationProperties.Name="Copy of only the movie" />
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="2" VerticalAlignment="Center">
+            <TextBlock Text="Copy of only the movie" TextWrapping="Wrap" />
+            <TextBlock Classes="soft" Text="Needs the running time, which your library knows for most films." FontSize="12" LineHeight="17" TextWrapping="Wrap" />
+          </StackPanel>
+          <ToggleSwitch Grid.Column="1" IsChecked="{Binding MovieOnly}" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6" VerticalAlignment="Center" AutomationProperties.Name="Copy of only the movie" />
         </Grid>
-        <Grid ColumnDefinitions="*,Auto" IsEnabled="{Binding HasCopies}" ToolTip.Tip="For large TVs. Needs a graphics card, and takes about as long as the movie.">
-          <TextBlock Text="Upscaled copy" VerticalAlignment="Center" TextWrapping="Wrap" />
-          <ToggleSwitch Grid.Column="1" IsChecked="{Binding Upscale}" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6" AutomationProperties.Name="Upscaled copy" />
+        <Grid ColumnDefinitions="*,Auto" IsEnabled="{Binding HasCopies}">
+          <StackPanel Spacing="2" VerticalAlignment="Center">
+            <TextBlock Text="Upscaled copy (2×)" TextWrapping="Wrap" />
+            <TextBlock Classes="soft" Text="For large TVs. Needs a graphics card and a lot of time." FontSize="12" LineHeight="17" TextWrapping="Wrap" />
+          </StackPanel>
+          <ToggleSwitch Grid.Column="1" IsChecked="{Binding Upscale}" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6" VerticalAlignment="Center" AutomationProperties.Name="Upscaled copy (2×)" />
         </Grid>
         <Grid ColumnDefinitions="*,Auto" IsEnabled="{Binding CanFill}">
-          <TextBlock Text="Fill a widescreen TV" VerticalAlignment="Center" TextWrapping="Wrap" />
-          <ToggleSwitch Grid.Column="1" IsChecked="{Binding FillWidescreen}" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6" AutomationProperties.Name="Fill a widescreen TV" />
+          <StackPanel Spacing="2" VerticalAlignment="Center">
+            <TextBlock Text="Fill 16:9 screens" TextWrapping="Wrap" />
+            <TextBlock Classes="soft" Text="Only the upscaled copy. Nothing is stretched, but a 4:3 picture loses a quarter of its height." FontSize="12" LineHeight="17" TextWrapping="Wrap" />
+          </StackPanel>
+          <ToggleSwitch Grid.Column="1" IsChecked="{Binding FillWidescreen}" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6" VerticalAlignment="Center" AutomationProperties.Name="Fill 16:9 screens" />
         </Grid>
-        <TextBlock Classes="soft" Text="Filling a widescreen TV changes only the upscaled copy. Nothing is stretched, but a 4:3 picture loses a quarter of its height. Black bars that are part of the tape go first." FontSize="13" LineHeight="19" TextWrapping="Wrap" />
         </StackPanel>
         <StackPanel Spacing="12">
         <TextBlock Text="Library" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,2" />
-        <Grid ColumnDefinitions="*,Auto" ToolTip.Tip="Sends only the title or barcode. Never your files.">
-          <TextBlock Text="Look up editions and barcodes online" VerticalAlignment="Center" TextWrapping="Wrap" />
-          <ToggleSwitch Grid.Column="1" IsChecked="{Binding LookUpOnline}" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6" AutomationProperties.Name="Look up editions and barcodes online" />
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="2" VerticalAlignment="Center">
+            <TextBlock Text="Look up editions and barcodes online" TextWrapping="Wrap" />
+            <TextBlock Classes="soft" Text="Sends only the title or barcode, never your files." FontSize="12" LineHeight="17" TextWrapping="Wrap" />
+          </StackPanel>
+          <ToggleSwitch Grid.Column="1" IsChecked="{Binding LookUpOnline}" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6" VerticalAlignment="Center" AutomationProperties.Name="Look up editions and barcodes online" />
         </Grid>
         <Grid ColumnDefinitions="*,Auto" IsEnabled="{Binding LookUpOnline}">
-          <TextBlock Text="Include tapes sold outside the US" VerticalAlignment="Center" TextWrapping="Wrap" />
-          <ToggleSwitch Grid.Column="1" IsChecked="{Binding SearchAbroad}" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6" AutomationProperties.Name="Include tapes sold outside the US" />
+          <StackPanel Spacing="2" VerticalAlignment="Center">
+            <TextBlock Text="Include tapes sold outside the US" TextWrapping="Wrap" />
+            <TextBlock Classes="soft" Text="Also searches sources outside the US." FontSize="12" LineHeight="17" TextWrapping="Wrap" />
+          </StackPanel>
+          <ToggleSwitch Grid.Column="1" IsChecked="{Binding SearchAbroad}" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6" VerticalAlignment="Center" AutomationProperties.Name="Include tapes sold outside the US" />
         </Grid>
         </StackPanel>
        </StackPanel>
@@ -73,37 +96,56 @@
         <StackPanel Spacing="12" IsEnabled="{Binding HasCopies}">
         <TextBlock Text="In the copies" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,2" />
         <Grid ColumnDefinitions="*,Auto">
-          <TextBlock Text="Calm tape noise" VerticalAlignment="Center" TextWrapping="Wrap" />
-          <ToggleSwitch Grid.Column="1" IsChecked="{Binding CleanUp}" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6" AutomationProperties.Name="Calm tape noise" />
-        </Grid>
-        <Grid ColumnDefinitions="*,Auto" ToolTip.Tip="A few lines at each side, and the noise at the bottom.">
-          <TextBlock Text="Cut off black edges" VerticalAlignment="Center" TextWrapping="Wrap" />
-          <ToggleSwitch Grid.Column="1" IsChecked="{Binding Crop}" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6" AutomationProperties.Name="Cut off black edges" />
+          <StackPanel Spacing="2" VerticalAlignment="Center">
+            <TextBlock Text="Noise reduction" TextWrapping="Wrap" />
+            <TextBlock Classes="soft" Text="Calms tape noise while keeping lines sharp." FontSize="12" LineHeight="17" TextWrapping="Wrap" />
+          </StackPanel>
+          <ToggleSwitch Grid.Column="1" IsChecked="{Binding CleanUp}" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6" VerticalAlignment="Center" AutomationProperties.Name="Noise reduction" />
         </Grid>
         <Grid ColumnDefinitions="*,Auto">
-          <TextBlock Text="Leave out blank ends" VerticalAlignment="Center" TextWrapping="Wrap" />
-          <ToggleSwitch Grid.Column="1" IsChecked="{Binding TrimEnds}" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6" AutomationProperties.Name="Leave out blank ends" />
+          <StackPanel Spacing="2" VerticalAlignment="Center">
+            <TextBlock Text="Crop overscan" TextWrapping="Wrap" />
+            <TextBlock Classes="soft" Text="Cuts off the black sides and the head-switching noise at the bottom, which old TVs used to hide." FontSize="12" LineHeight="17" TextWrapping="Wrap" />
+          </StackPanel>
+          <ToggleSwitch Grid.Column="1" IsChecked="{Binding Crop}" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6" VerticalAlignment="Center" AutomationProperties.Name="Crop overscan" />
         </Grid>
-        <Grid ColumnDefinitions="*,Auto" ToolTip.Tip="Rebuilds the 24 pictures a second of a film. Camcorder tapes and television are recognised, and keep their smooth motion.">
-          <TextBlock Text="Film motion for movies" VerticalAlignment="Center" TextWrapping="Wrap" />
-          <ToggleSwitch Grid.Column="1" IsChecked="{Binding Film}" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6" AutomationProperties.Name="Film motion for movies" />
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="2" VerticalAlignment="Center">
+            <TextBlock Text="Trim blank ends" TextWrapping="Wrap" />
+            <TextBlock Classes="soft" Text="Leaves out the blue or black screen before and after." FontSize="12" LineHeight="17" TextWrapping="Wrap" />
+          </StackPanel>
+          <ToggleSwitch Grid.Column="1" IsChecked="{Binding TrimEnds}" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6" VerticalAlignment="Center" AutomationProperties.Name="Trim blank ends" />
         </Grid>
-        <TextBlock Classes="soft" Text="Movies get back their 24 pictures a second. Camcorder tapes and television are recognised and stay smooth." FontSize="13" LineHeight="19" TextWrapping="Wrap" />
-        <Grid ColumnDefinitions="*,Auto" ToolTip.Tip="Compares each copy with the tape, and corrects it if needed.">
-          <TextBlock Text="Check that sound and picture match" VerticalAlignment="Center" TextWrapping="Wrap" />
-          <ToggleSwitch Grid.Column="1" IsChecked="{Binding CheckTiming}" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6" AutomationProperties.Name="Check that sound and picture match" />
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="2" VerticalAlignment="Center">
+            <TextBlock Text="Inverse telecine for movies" TextWrapping="Wrap" />
+            <TextBlock Classes="soft" Text="Rebuilds the 24 frames a second of film. Camcorder tapes and television are recognized and stay at 59.94." FontSize="12" LineHeight="17" TextWrapping="Wrap" />
+          </StackPanel>
+          <ToggleSwitch Grid.Column="1" IsChecked="{Binding Film}" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6" VerticalAlignment="Center" AutomationProperties.Name="Inverse telecine for movies" />
+        </Grid>
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="2" VerticalAlignment="Center">
+            <TextBlock Text="Check A/V sync" TextWrapping="Wrap" />
+            <TextBlock Classes="soft" Text="Compares each copy with the tape in many places, and corrects it if needed." FontSize="12" LineHeight="17" TextWrapping="Wrap" />
+          </StackPanel>
+          <ToggleSwitch Grid.Column="1" IsChecked="{Binding CheckTiming}" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6" VerticalAlignment="Center" AutomationProperties.Name="Check A/V sync" />
         </Grid>
         <TextBlock Classes="soft" Text="The master and the recording are never changed by any of these." FontSize="13" LineHeight="19" TextWrapping="Wrap" />
         </StackPanel>
         <StackPanel Spacing="12">
         <TextBlock Text="Speed" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,2" />
-        <Grid ColumnDefinitions="*,Auto" ToolTip.Tip="Several times faster for recordings you already have.">
-          <TextBlock Text="Use an NVIDIA card" VerticalAlignment="Center" TextWrapping="Wrap" />
-          <ToggleSwitch Grid.Column="1" IsChecked="{Binding UseNvidia}" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6" AutomationProperties.Name="Use an NVIDIA card" />
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="2" VerticalAlignment="Center">
+            <TextBlock Text="NVIDIA hardware encoding (NVENC)" TextWrapping="Wrap" />
+            <TextBlock Classes="soft" Text="Many times faster, at nearly the same quality." FontSize="12" LineHeight="17" TextWrapping="Wrap" />
+          </StackPanel>
+          <ToggleSwitch Grid.Column="1" IsChecked="{Binding UseNvidia}" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6" VerticalAlignment="Center" AutomationProperties.Name="NVIDIA hardware encoding (NVENC)" />
         </Grid>
         </StackPanel>
        </StackPanel>
       </Grid>
+
+      <app:EncodingView x:Name="Encoding" />
 
       <StackPanel Spacing="10">
         <TextBlock Text="Save to" FontSize="16" FontWeight="SemiBold" />

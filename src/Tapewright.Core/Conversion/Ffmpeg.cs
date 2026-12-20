@@ -63,6 +63,22 @@ public sealed class Ffmpeg(string program, Action<string>? say = null)
         }
     }
 
+    /// <summary>Returns whether this ffmpeg has an encoder. Builds differ.</summary>
+    public async Task<bool> HasEncoderAsync(string encoder, CancellationToken cancel = default)
+    {
+        using Process asking = Process.Start(new ProcessStartInfo(program, ["-hide_banner", "-encoders"])
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        }) ?? throw new InvalidOperationException("ffmpeg did not start.");
+        _ = asking.StandardError.ReadToEndAsync(cancel);
+        string all = await asking.StandardOutput.ReadToEndAsync(cancel);
+        await asking.WaitForExitAsync(cancel);
+        return all.Contains($" {encoder} ", StringComparison.Ordinal);
+    }
+
     // Returns false if ffmpeg froze.
     private async Task<bool> TryAsync(
         string step, string[] arguments, Action<TimeSpan>? progress, Feeder? feeder, bool idle, CancellationToken cancel)
@@ -78,6 +94,7 @@ public sealed class Ffmpeg(string program, Action<string>? say = null)
                 CreateNoWindow = true,
             },
         };
+        process.StartInfo.Environment["SVT_LOG"] = "1"; // This encoder would otherwise chat, and all it says counts as a problem.
         process.Start();
         using var feeding = CancellationTokenSource.CreateLinkedTokenSource(cancel);
         bool waiting = false, froze = false;

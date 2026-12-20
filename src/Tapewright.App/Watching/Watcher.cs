@@ -21,7 +21,6 @@ internal sealed partial class Watcher : IAsyncDisposable
     private readonly Task _reading;
     private readonly int _pictureBytes;
     private readonly byte[] _sample = new byte[WatchArguments.PictureBytes];
-    private double _left, _right;
     private int _repeats = -1, _sampling = Wanted;
 
     /// <param name="input">The card, or a simulated tape.</param>
@@ -114,13 +113,8 @@ internal sealed partial class Watcher : IAsyncDisposable
     /// <summary>Gets a value indicating whether nothing more will come.</summary>
     public bool HasEnded => _reading.IsCompleted;
 
-    /// <summary>Returns the loudest moment on each side since the last call, from 0 to 1.</summary>
-    public (double Left, double Right) Levels()
-    {
-        (double left, double right) = (_left, _right);
-        (_left, _right) = (0, 0);
-        return (left, right);
-    }
+    /// <summary>Gets the measurements of the sound.</summary>
+    public SoundAnalyser Analyser { get; } = new();
 
     public async ValueTask DisposeAsync()
     {
@@ -215,15 +209,8 @@ internal sealed partial class Watcher : IAsyncDisposable
             while (await _soundPipe.ReadAtLeastAsync(block, block.Length, throwOnEndOfStream: false) == block.Length)
             {
                 ReadOnlySpan<short> samples = MemoryMarshal.Cast<byte, short>(block);
-                int left = 0, right = 0;
-                for (int i = 0; i < samples.Length; i += 2)
-                {
-                    left = Math.Max(left, Math.Abs((int)samples[i]));
-                    right = Math.Max(right, Math.Abs((int)samples[i + 1]));
-                }
-
-                (_left, _right) = (Math.Max(_left, left / 32768.0), Math.Max(_right, right / 32768.0));
                 _ring.Write(samples);
+                Analyser.Add(samples);
             }
         }
         catch (Exception problem) when (problem is IOException or OperationCanceledException)

@@ -16,7 +16,7 @@ public sealed record RecordingItem(string Path, string Title, string Facts);
 public sealed partial class ConversionsViewModel : ObservableObject
 {
     // Measured on real tapes: 26 GB for the recording, 22 GB for the master and 1 GB for each copy.
-    private const double RecordingBytesPerHour = 26e9, MasterBytesPerHour = 22e9, CopyBytesPerHour = 1e9;
+    private const double RecordingBytesPerHour = 26e9, CopyBytesPerHour = 1e9;
 
     private readonly string _folder;
     private readonly LibraryViewModel _library;
@@ -122,7 +122,7 @@ public sealed partial class ConversionsViewModel : ObservableObject
         var arguments = new List<string>
         {
             "--convert", recording, "--output", Path.Combine(Folder, name),
-            "--copies", copies.ToString(), "--extras", choices.Extras.ToString(), "--nvidia", choices.UseNvidia.ToString(), "--status", status,
+            "--copies", copies.ToString(), "--extras", choices.Extras.ToString(), "--nvidia", choices.UseNvidia.ToString(), "--encoding", choices.Encoding.ToJson(), "--status", status,
         };
         if (tape?.Minutes is { } minutes)
         {
@@ -231,8 +231,8 @@ public sealed partial class ConversionsViewModel : ObservableObject
     {
         // Previews add up to a quarter of an hour. Everything that will be made needs room.
         AppSettings choices = Settings.Current;
-        double perHour = RecordingBytesPerHour + (!choices.MakesFiles ? 0
-            : (choices.Master ? MasterBytesPerHour : 0) + (choices.WholeTape || choices.MovieOnly ? CopyBytesPerHour * (choices.Upscale ? 6 : 2) : 0));
+        double perHour = (RecordingBytesPerHour * EncodingOptions.RelativeSize(choices.Encoding.Recording, forRecording: true)) + (!choices.MakesFiles ? 0
+            : (choices.Master ? RecordingBytesPerHour * EncodingOptions.RelativeSize(choices.Encoding.MasterVideo, forRecording: false) : 0) + (choices.WholeTape || choices.MovieOnly ? CopyBytesPerHour * (choices.Upscale ? 6 : 2) : 0));
         double needed = ((minutes ?? 120) + 15) / 60.0 * perHour, free;
         try
         {
@@ -324,7 +324,7 @@ public sealed partial class ConversionsViewModel : ObservableObject
         }
         else if (job.Status?.Report?.Contents is { } contents && job.CanCompare)
         {
-            job.Comparison = new CopyComparison(job.Tape!, [.. job.Copies.Select(c => new ComparedCopy(c.Path, c.Start))], contents.Movie ?? contents.Start, contents.End);
+            job.Comparison = new CopyComparison(job.Tape!, [.. job.Copies.Select(c => new ComparedCopy(c.Path, c.Start))], contents.Movie ?? contents.Start, contents.End, job.Status.Report.Crop);
         }
     }
 

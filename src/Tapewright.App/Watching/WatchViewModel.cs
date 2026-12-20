@@ -58,7 +58,7 @@ public sealed partial class WatchViewModel(SettingsViewModel settings) : Observa
 
     public static IReadOnlyList<string> Sizes { get; } = ["Fit", "Fill, cutting edges", "Original size", "Double size"];
 
-    public static IReadOnlyList<string> CleanUps { get; } = ["No clean-up", "Gentle clean-up", "Strong clean-up"];
+    public static IReadOnlyList<string> CleanUps { get; } = ["No noise reduction", "Light noise reduction", "Strong noise reduction"];
 
     public WatchSettings Current => settings.Watch;
 
@@ -125,7 +125,7 @@ public sealed partial class WatchViewModel(SettingsViewModel settings) : Observa
         set => Change(Current with { PictureDelay = Math.Clamp(Math.Round(value / 10) * 10, -200, 300) });
     }
 
-    public string PictureDelayText => PictureDelay == 0 ? "Sound and picture together" : $"Picture {Math.Abs(PictureDelay):0} ms {(PictureDelay > 0 ? "later" : "earlier")}";
+    public string PictureDelayText => PictureDelay == 0 ? "A/V offset: none" : $"A/V offset: video {Math.Abs(PictureDelay):0} ms {(PictureDelay > 0 ? "later" : "earlier")}";
 
     public ObservableCollection<SourceItem> Videos { get; } = [Automatic];
 

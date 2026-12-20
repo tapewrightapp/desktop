@@ -30,7 +30,7 @@ public sealed class App : Application
             var conversions = new ConversionsViewModel(home, settings, library);
             var download = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
             var setup = new SetupViewModel(Live.RecorderLauncher.Ffmpeg, download, FfmpegPackage.Tested);
-            desktop.MainWindow = new MainWindow(library, conversions, setup)
+            desktop.MainWindow = new MainWindow(library, conversions, setup, new EncodingViewModel(settings, Live.RecorderLauncher.Ffmpeg, download))
             {
                 DataContext = new RecordingViewModel(Option(desktop.Args, "--live") ?? LiveFeed.DefaultName, library, conversions),
             };

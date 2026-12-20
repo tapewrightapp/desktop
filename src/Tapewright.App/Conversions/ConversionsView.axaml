@@ -58,7 +58,7 @@
                     <Button Content="Back up" IsVisible="{Binding CanCheck}" ToolTip.Tip="Copies the master to the folder chosen in Settings, then reads the copy back to check it."
                             Command="{Binding $parent[v:ConversionsView].((v:ConversionsViewModel)DataContext).BackUpCommand}" CommandParameter="{Binding}" />
                     <Button Content="{Binding DeleteText}" IsVisible="{Binding CanDeleteRecording}"
-                            ToolTip.Tip="The master holds the same picture and sound, frame for frame, and is smaller. This cannot be undone."
+                            ToolTip.Tip="The master holds the same video and audio, frame for frame, and is smaller. This cannot be undone."
                             Command="{Binding $parent[v:ConversionsView].((v:ConversionsViewModel)DataContext).DeleteRecordingCommand}" CommandParameter="{Binding}" />
                     <Button Content="Stop" IsVisible="{Binding IsWorking}" ToolTip.Tip="Stops making files. The recording is kept."
                             Command="{Binding $parent[v:ConversionsView].((v:ConversionsViewModel)DataContext).StopCommand}" CommandParameter="{Binding}" />
@@ -116,9 +116,9 @@
                       <TextBlock Text="{Binding Time}" Width="84" TextAlignment="Center" FontFeatures="tnum" VerticalAlignment="Center" />
                       <Button Content="+1 s" Command="{Binding MoveCommand}" CommandParameter="1" />
                       <Button Content="+10 s" Command="{Binding MoveCommand}" CommandParameter="10" />
-                      <Button Content="Whole picture" Command="{Binding LookCommand}" CommandParameter="1" />
-                      <Button Content="2× closer" Command="{Binding LookCommand}" CommandParameter="2" />
-                      <Button Content="4× closer" Command="{Binding LookCommand}" CommandParameter="4" />
+                      <Button Content="Fit" Command="{Binding LookCommand}" CommandParameter="1" />
+                      <Button Content="Zoom 2×" Command="{Binding LookCommand}" CommandParameter="2" />
+                      <Button Content="Zoom 4×" Command="{Binding LookCommand}" CommandParameter="4" />
                     </WrapPanel>
                     <TextBlock Classes="attention" Text="{Binding Problem}" FontSize="13" HorizontalAlignment="Center" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
                   </StackPanel>

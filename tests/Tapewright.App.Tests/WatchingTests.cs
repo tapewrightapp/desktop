@@ -127,6 +127,10 @@ public class WatchingTests
         Assert.Equal(new PixelRect(x, y, partWidth, partHeight), Conversions.CopyComparison.PartOfTape(new PixelSize(width, height)));
 
     [Fact]
+    public void ComparisonsFollowAChosenCrop() =>
+        Assert.Equal(new PixelRect(16, 2, 692, 470), Conversions.CopyComparison.PartOfTape(new PixelSize(1384, 940), new Core.Conversion.CropArea(16, 2, 692, 470)));
+
+    [Fact]
     public void ComparesTheSameMoment() => Assert.Equal(1, Conversions.CopyComparison.MostAlike([[0, 0, 9], [5, 5, 5], [9, 9, 9]], [5, 6, 4]));
 
     private static double ToneAt(double sample) => 20000 * Math.Sin(sample * 2 * Math.PI * 1000 / 48000);

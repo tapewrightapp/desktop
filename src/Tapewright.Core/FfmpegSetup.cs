@@ -7,8 +7,18 @@ namespace Tapewright.Core;
 /// <param name="Address">Where its publisher keeps it.</param>
 /// <param name="Sha256">The checksum of that file. Anything else is refused.</param>
 /// <param name="Megabytes">How much there is to download.</param>
-public sealed record FfmpegPackage(Uri Address, string Sha256, int Megabytes)
+/// <param name="HasLibraries">Whether the program needs the libraries that come beside it.</param>
+public sealed record FfmpegPackage(Uri Address, string Sha256, int Megabytes, bool HasLibraries = false)
 {
+    /// <summary>
+    /// Gets the same version with more codecs, such as SVT-AV1. It is also smaller, because its parts share libraries.
+    /// </summary>
+    public static FfmpegPackage MoreCodecs { get; } = new(
+        new Uri("https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-full_build-shared.zip"),
+        "d010a19b78d5eae62dca8d4c7f195acd56dae8ed6fb85f72821edd9437da2898",
+        105,
+        HasLibraries: true);
+
     public static FfmpegPackage Tested { get; } = new(
         new Uri("https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip"),
         "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd",
@@ -20,11 +30,12 @@ public sealed record FfmpegPackage(Uri Address, string Sha256, int Megabytes)
 public sealed class FfmpegSetup(string folder)
 {
     private readonly string _own = Path.Combine(folder, "ffmpeg.exe");
+    private readonly string _more = Path.Combine(folder, "more", "ffmpeg.exe");
     private readonly string _choice = Path.Combine(folder, "chosen.txt");
 
     /// <summary>Returns the program to use, or null if there is none.</summary>
     /// <remarks>
-    /// A copy named in TAPEWRIGHT_FFMPEG wins, then the one the user chose, Tapewright's own, and the one in
+    /// A copy named in TAPEWRIGHT_FFMPEG wins, then the one the user chose, Tapewright's own with more codecs or without, and the one in
     /// the project folder for developers. Whatever else Windows can find may be far too old.
     /// </remarks>
     public string? Find()
@@ -39,7 +50,7 @@ public sealed class FfmpegSetup(string folder)
             return chosen;
         }
 
-        return File.Exists(_own) ? _own : InProject();
+        return File.Exists(_more) ? _more : File.Exists(_own) ? _own : InProject();
     }
 
     /// <summary>Remembers a copy the user already has.</summary>
@@ -87,11 +98,24 @@ public sealed class FfmpegSetup(string folder)
             }
 
             using ZipArchive zip = ZipFile.OpenRead(download);
-            zip.Entries.FirstOrDefault(e => e.Name == "LICENSE")?.ExtractToFile(Path.Combine(folder, "LICENSE"), overwrite: true);
             ZipArchiveEntry program = zip.Entries.FirstOrDefault(e => e.Name == "ffmpeg.exe")
                 ?? throw new InvalidDataException("The download does not contain FFmpeg.");
-            program.ExtractToFile(_own + ".new", overwrite: true);
-            File.Move(_own + ".new", _own, overwrite: true);
+            string target = Path.GetDirectoryName(package.HasLibraries ? _more : _own)!;
+            Directory.CreateDirectory(target);
+            zip.Entries.FirstOrDefault(e => e.Name == "LICENSE")?.ExtractToFile(Path.Combine(target, "LICENSE"), overwrite: true);
+            foreach (ZipArchiveEntry library in zip.Entries.Where(e => package.HasLibraries && e.Name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)))
+            {
+                library.ExtractToFile(Path.Combine(target, library.Name), overwrite: true);
+            }
+
+            // The program comes last, because it is what Find looks for.
+            string own = Path.Combine(target, "ffmpeg.exe");
+            program.ExtractToFile(own + ".new", overwrite: true);
+            File.Move(own + ".new", own, overwrite: true);
+            if (package.HasLibraries)
+            {
+                File.Delete(_choice); // Whoever asks for more codecs wants to use them.
+            }
         }
         finally
         {

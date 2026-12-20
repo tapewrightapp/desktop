@@ -34,6 +34,19 @@ public sealed class FfmpegSetupTests : IDisposable
     }
 
     [Fact]
+    public async Task The_edition_with_more_codecs_wins_and_brings_its_libraries()
+    {
+        byte[] zip = Zip();
+        File.WriteAllText(Own, string.Empty);
+        new FfmpegSetup(_folder).Choose(Own);
+        await new FfmpegSetup(_folder).InstallAsync(new HttpClient(new Web(zip)), Package(zip) with { HasLibraries = true });
+
+        string more = Path.Combine(_folder, "more");
+        Assert.Equal(["LICENSE", "avcodec.dll", "ffmpeg.exe"], Directory.GetFiles(more).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+        Assert.Equal(Path.Combine(more, "ffmpeg.exe"), new FfmpegSetup(_folder).Find());
+    }
+
+    [Fact]
     public void A_chosen_copy_comes_first()
     {
         string mine = Path.Combine(_folder, "mine.exe");
@@ -53,7 +66,7 @@ public sealed class FfmpegSetupTests : IDisposable
         using var file = new MemoryStream();
         using (var zip = new ZipArchive(file, ZipArchiveMode.Create))
         {
-            foreach ((string name, string text) in new[] { ("a/bin/ffmpeg.exe", "program"), ("a/bin/ffplay.exe", "other"), ("a/LICENSE", "GPL") })
+            foreach ((string name, string text) in new[] { ("a/bin/ffmpeg.exe", "program"), ("a/bin/ffplay.exe", "other"), ("a/bin/avcodec.dll", "library"), ("a/LICENSE", "GPL") })
             {
                 using var writer = new StreamWriter(zip.CreateEntry(name).Open());
                 writer.Write(text);

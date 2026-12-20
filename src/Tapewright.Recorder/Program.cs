@@ -14,6 +14,7 @@ int? movieMinutes = null;
 long? tapeId = null;
 var copies = ViewingCopies.WholeTape;
 var extras = Extras.All;
+var encoding = new EncodingOptions();
 bool useNvidia = true, replace = false;
 var faults = TapeFaults.None;
 CaptureProfile source = CaptureProfile.GvUsb2Ntsc;
@@ -74,6 +75,7 @@ try
             case "--backup": backup = Path.GetFullPath(value); break;
             case "--copies": copies = Enum.Parse<ViewingCopies>(value, ignoreCase: true); break;
             case "--extras": extras = Enum.Parse<Extras>(value, ignoreCase: true); break;
+            case "--encoding": encoding = EncodingOptions.FromJson(value); break;
             case "--movie-minutes": movieMinutes = int.Parse(value, CultureInfo.InvariantCulture); break;
             case "--movie-from": movieStart = TimeSpan.Parse(value, CultureInfo.InvariantCulture); break;
             case "--replace": replace = bool.Parse(value); break;
@@ -94,7 +96,7 @@ catch (Exception problem) when (problem is FormatException or ArgumentException)
         "[--max-minutes 300] [--live name] [--simulate-seconds 10] " +
         "[--simulate-faults MissingFrames,RepeatedFrames,SoundGap,SoundDrift] [--video name] [--sound name] [--pixel-format yuyv422] [--socket pin]\n" +
         "   or: tapewright-recorder --convert tape.mkv --output \"folder/The Movie (1994)\" [--copies WholeTape,MovieOnly] " +
-        "[--movie-minutes 88] [--movie-from 00:11:00 [--replace true]] [--extras All|None|Master,TrimEnds,CheckTiming,CleanUp,Crop,Film,Upscale] [--nvidia false] [--status file.json] [--ffmpeg path]\n" +
+        "[--movie-minutes 88] [--movie-from 00:11:00 [--replace true]] [--extras All|None|Master,TrimEnds,CheckTiming,CleanUp,Crop,Film,Upscale] [--nvidia false] [--encoding json] [--status file.json] [--ffmpeg path]\n" +
         "   or: tapewright-recorder --check master.mkv [--status file.json] [--ffmpeg path]\n" +
         "   or: tapewright-recorder --backup master.mkv --output folder [--status file.json]");
     return 2;
@@ -117,6 +119,7 @@ if (recording is not null)
         {
             Copies = copies,
             Extras = extras,
+            Encoding = encoding,
             MovieMinutes = movieMinutes,
             MovieStart = movieStart,
             Replace = replace,
@@ -163,7 +166,7 @@ if (cardSettings is not null)
 }
 
 foreach (string argument in FfmpegCaptureArguments.Build(
-    input, output, timingLog, live?.PictureAddress, live?.SoundAddress, cardSettings))
+    input, output, timingLog, live?.PictureAddress, live?.SoundAddress, cardSettings, encoding.Recording))
 {
     start.ArgumentList.Add(argument);
 }

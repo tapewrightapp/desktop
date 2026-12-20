@@ -5,6 +5,7 @@ using Avalonia.Platform;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Tapewright.App.Live;
+using Tapewright.Core.Conversion;
 
 namespace Tapewright.App.Conversions;
 
@@ -21,6 +22,7 @@ public sealed partial class CopyComparison : ObservableObject, IDisposable
     private const int Fields = 10, GridWidth = 64, GridHeight = 48;
 
     private readonly string _tape;
+    private readonly CropArea? _crop;
     private readonly CancellationTokenSource _closed = new();
     private int _shown;
 
@@ -28,8 +30,10 @@ public sealed partial class CopyComparison : ObservableObject, IDisposable
     /// <param name="copies">The finished copies.</param>
     /// <param name="first">Where the movie starts on the tape.</param>
     /// <param name="last">Where the tape's picture ends.</param>
-    public CopyComparison(string tape, IReadOnlyList<ComparedCopy> copies, TimeSpan first, TimeSpan last)
+    /// <param name="crop">What the copies show of the picture, if it is not the usual part.</param>
+    public CopyComparison(string tape, IReadOnlyList<ComparedCopy> copies, TimeSpan first, TimeSpan last, CropArea? crop = null)
     {
+        _crop = crop;
         (_tape, Copies, First, Last) = (tape, copies, first.TotalSeconds, last.TotalSeconds - 1);
         Copy = copies[^1];
         Position = First + ((Last - First) / 4);
@@ -74,11 +78,11 @@ public sealed partial class CopyComparison : ObservableObject, IDisposable
         Enumerable.Range(0, pictures.Count).MinBy(i => pictures[i].Zip(wanted).Sum(p => Math.Abs(p.First - p.Second)));
 
     /// <summary>Returns the part of the tape's picture that a copy of this size shows.</summary>
-    internal static PixelRect PartOfTape(PixelSize copy)
+    internal static PixelRect PartOfTape(PixelSize copy, CropArea? crop = null)
     {
         int times = copy.Width > 720 ? 2 : 1, width = copy.Width / times, height = copy.Height / times;
-        int whole = width == 700 ? 474 : 480;
-        return new PixelRect((720 - width) / 2, (whole - height) / 2, width, height);
+        crop ??= width == 700 ? new(10, 0, 700, 474) : new(0, 0, 720, 480);
+        return new PixelRect(crop.Left + ((crop.Width - width) / 2), crop.Top + ((crop.Height - height) / 2), width, height);
     }
 
     partial void OnCopyChanged(ComparedCopy value) => _ = ShowAsync();
@@ -106,7 +110,7 @@ public sealed partial class CopyComparison : ObservableObject, IDisposable
         if (turn == _shown)
         {
             IsReading = false;
-            Problem = found is null ? "These pictures could not be read." : null;
+            Problem = found is null ? "These frames could not be read." : null;
             if (found is { } pictures)
             {
                 (Before, After) = pictures;
@@ -132,7 +136,7 @@ public sealed partial class CopyComparison : ObservableObject, IDisposable
         }
 
         var after = new Bitmap(new MemoryStream(file));
-        PixelRect part = PartOfTape(after.PixelSize);
+        PixelRect part = PartOfTape(after.PixelSize, _crop);
         int size = part.Width * part.Height * 4;
         byte[]? fields = await TapePictures.GrabAsync(
             ffmpeg,

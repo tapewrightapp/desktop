@@ -32,7 +32,7 @@ internal static class CaptureSources
         string ffmpeg = RecorderLauncher.Ffmpeg.Find() ?? throw new InvalidOperationException("FFmpeg is missing. Set it up below first.");
         CardModes modes = await CardModes.AskAsync(ffmpeg, video.Id);
         string format = modes.PixelFormat
-            ?? throw new InvalidOperationException($"{video.Name} does not offer a 720 × 480 picture at 29.97 frames a second, which NTSC tapes need.");
+            ?? throw new InvalidOperationException($"{video.Name} does not offer 720 × 480 video at 29.97 fps, which NTSC tapes need.");
         int? socket = modes.Sockets.Any(s => s.Pin == choice.Socket) ? choice.Socket : null;
         return (CaptureProfile.GvUsb2Ntsc with { VideoDevice = video.Id, AudioDevice = sound.Id, PixelFormat = format, Socket = socket }, modes);
     }
