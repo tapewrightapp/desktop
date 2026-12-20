@@ -21,7 +21,7 @@ The order may change. Nothing here is a promise.
 
 ## Later
 
-- Smooth 59.94 viewing copies of camcorder tapes. Needs someone with such tapes to test it.
+- Try the smooth 59.94 copies on real camcorder tapes. Needs someone with such tapes.
 - Find tape speckle and repeated lines, using FFmpeg's `signalstats` filter.
 - Find clicks, silence and left/right imbalance in the sound.
 - Look at the two fields of a frame separately.

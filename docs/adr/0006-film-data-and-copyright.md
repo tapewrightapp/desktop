@@ -19,7 +19,7 @@ This records how the project limits risk. It is not legal advice.
 ## Sources turned down
 
 - **TMDB.** Its [API terms](https://www.themoviedb.org/api-terms-of-use) forbid use with an
-  AI-based application, which Tapewright will be once it offers AI enhancement. They also forbid
+  AI-based application, and Tapewright has an upscaler that uses a trained model. They also forbid
   keeping data for more than six months and make the developer cover TMDB's legal costs.
 - **IMDb's data files.** They are for
   [personal and non-commercial use](https://developer.imdb.com/non-commercial-datasets/), so they
@@ -48,15 +48,24 @@ The first digits of a barcode are official: GS1 gives them to one company. Tapew
 |---|---|
 | A known studio issued the barcode (`Studios.cs`), or a catalogue names the distributor | 5 |
 | Each further listing that agrees, up to three | 1 |
+| The listing's catalogue number is part of its barcode | 3 |
+| The title is exactly the film's | 1 |
 | The edition has a name | 1 |
 | Its year is known | 1 |
+| It claims to be older than the film | -6 |
 
 Five points or more are shown. The rest may be small distributors or seller mistakes, so they stay behind a
-button and carry a warning. The user always confirms the edition against the box. Until then nothing is
-saved, and answers are remembered only until the app closes.
+button and carry a warning. The user always confirms the edition against the box.
+
+Answers from MusicBrainz (public domain) and the French library (Open Licence, with source and date) are kept
+for 90 days. UPCitemdb's are remembered only until the app closes, because its terms do not cover storage.
+
+A film's editions are asked of every source at once, so their order does not matter. A barcode is asked of one
+after another, to save the daily limits. Tapewright counts how fast each source is, and how many editions only
+it knew. Point at the sources in the library to see it. `OnlineBenchmark.cs` compares them with ten real tapes.
 
 **Tapes sold in France** come from the [French national library](https://api.bnf.fr/fr/api-sru-catalogue-general),
-only when the user asks. Its records are under the Open Licence, so the source and date are shown with each
+only when the user asks or turns it on in Settings. Its records are under the Open Licence, so the source and date are shown with each
 one. These are SECAM or PAL tapes, which most American recorders cannot play.
 
 UPCitemdb's documentation allows 40 searches a day for each connection, but on 2026-12-19 the service

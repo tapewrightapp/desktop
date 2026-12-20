@@ -57,3 +57,9 @@ ffmpeg 9.1 can freeze when one command makes pictures and several kinds of sound
 at all, in up to 12 of 12 runs. Groups that never froze in at least 10 runs each are used instead, as
 separate commands. If one uses no processor time for 30 seconds while it has input, it is started again, up
 to three times. If the master freezes, the steps reading it start over too.
+
+## Switching things off
+
+Each part is a flag in `Extras`, on by default, so anyone can have a plain copy or only the recording. Without
+"film motion", copies have 59.94 frames a second, which suits camcorder tapes and television. They are encoded in
+one go, because pieces can only be joined where film frames line up.

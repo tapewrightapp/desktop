@@ -13,6 +13,7 @@ foreach ($project in 'Tapewright.Recorder', 'Tapewright.App') {
     if ($LASTEXITCODE) { throw "$project could not be published" }
 }
 
+if (-not (Test-Path "$folder/upscaler.onnx")) { Write-Warning 'The upscaler is missing. Run tools/get-upscaler.ps1 first.' }
 if (-not (Test-Path "$folder/movies.db")) { Write-Warning 'The film list is missing. Run tools/build-catalogue.py first.' }
 
 # Lists every package that is really shipped, from the list the build itself made.

@@ -26,6 +26,11 @@ internal sealed class BrightnessScope : Control
 
     public override void Render(DrawingContext context)
     {
+        if (Bounds.Height < 80)
+        {
+            return; // Too small to read.
+        }
+
         var area = new Rect(Bounds.Size);
         using DrawingContext.PushedState clip = context.PushClip(new RoundedRect(area, 10));
         context.FillRectangle(Back, area);

@@ -15,7 +15,7 @@ archive copy is exact, and makes copies that are nice to watch.
 |---|---|---|
 | Master | Exact archive, never altered | FFV1 + FLAC in MKV |
 | Regular | Cropped and gently cleaned, original detail only | H.264 |
-| AI Enhanced | Planned: optional restored and upscaled copy | H.265 10-bit |
+| Upscaled | Twice the size and cleaner, for large TVs. Adds no invented detail | H.264 |
 
 ## What works today
 
@@ -25,7 +25,10 @@ archive copy is exact, and makes copies that are nice to watch.
 - A report of lost frames and places worth checking
 - A library of your tapes, with film data that works offline and VHS editions by barcode
 
-Next is the AI Enhanced copy. More is in the [roadmap](docs/roadmap.md).
+- Settings for every extra, and one "Just record" switch that turns them all off
+
+Tapewright uses no generative AI. The upscaler is [limited](docs/adr/0009-upscaling.md) to what is on the tape.
+What comes next is in the [roadmap](docs/roadmap.md).
 
 ## Building
 
@@ -37,6 +40,8 @@ dotnet run --project src/Tapewright.App
 ```
 
 The first run offers to download FFmpeg. Choose "Simulated tape" to try recording without a VCR.
+
+The upscaler is optional. `pwsh tools/get-upscaler.ps1` fetches its parts (18 MB, needs Python) before building.
 
 To make a version that runs without installing anything:
 
