@@ -10,11 +10,23 @@ public sealed partial class SettingsView : UserControl
 
     private async void OnChooseFolder(object? sender, RoutedEventArgs e)
     {
-        if (TopLevel.GetTopLevel(this) is { } window
-            && await window.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Where should tapes be saved?" }) is [{ } folder]
-            && folder.TryGetLocalPath() is { } path)
+        if (await AskAsync("Where should tapes be saved?") is { } path)
         {
             ((SettingsViewModel)DataContext!).Folder = path;
         }
     }
+
+    private async void OnChooseBackup(object? sender, RoutedEventArgs e)
+    {
+        if (await AskAsync("Where should copies of the masters go?") is { } path)
+        {
+            ((SettingsViewModel)DataContext!).BackupFolder = path;
+        }
+    }
+
+    private async Task<string?> AskAsync(string title) =>
+        TopLevel.GetTopLevel(this) is { } window
+        && await window.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = title }) is [{ } folder]
+            ? folder.TryGetLocalPath()
+            : null;
 }

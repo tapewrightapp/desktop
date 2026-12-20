@@ -8,7 +8,7 @@ using Tapewright.Recorder;
 const long StopBelowFreeBytes = 5L << 30;
 TimeSpan longestWait = TimeSpan.FromSeconds(15);
 
-string? output = null, ffmpeg = "ffmpeg", liveName = null, recording = null, master = null, status = null;
+string? output = null, ffmpeg = "ffmpeg", liveName = null, recording = null, master = null, backup = null, status = null;
 TimeSpan? movieStart = null;
 int? movieMinutes = null;
 long? tapeId = null;
@@ -38,6 +38,7 @@ try
             case "--live": liveName = value; break;
             case "--convert": recording = Path.GetFullPath(value); break;
             case "--check": master = Path.GetFullPath(value); break;
+            case "--backup": backup = Path.GetFullPath(value); break;
             case "--copies": copies = Enum.Parse<ViewingCopies>(value, ignoreCase: true); break;
             case "--extras": extras = Enum.Parse<Extras>(value, ignoreCase: true); break;
             case "--movie-minutes": movieMinutes = int.Parse(value, CultureInfo.InvariantCulture); break;
@@ -61,13 +62,19 @@ catch (Exception problem) when (problem is FormatException or ArgumentException)
         "[--simulate-faults MissingFrames,RepeatedFrames,SoundGap,SoundDrift]\n" +
         "   or: tapewright-recorder --convert tape.mkv --output \"folder/The Movie (1994)\" [--copies WholeTape,MovieOnly] " +
         "[--movie-minutes 88] [--movie-from 00:11:00 [--replace true]] [--extras All|None|Master,TrimEnds,CheckTiming,CleanUp,Crop,Film,Upscale] [--nvidia false] [--status file.json] [--ffmpeg path]\n" +
-        "   or: tapewright-recorder --check master.mkv [--status file.json] [--ffmpeg path]");
+        "   or: tapewright-recorder --check master.mkv [--status file.json] [--ffmpeg path]\n" +
+        "   or: tapewright-recorder --backup master.mkv --output folder [--status file.json]");
     return 2;
 }
 
 if (master is not null)
 {
     return await RunAsync((converter, cancel) => converter.CheckAgainAsync(master, status, tapeId, cancel));
+}
+
+if (backup is not null)
+{
+    return await RunAsync((_, cancel) => new MasterBackup(line => Console.WriteLine($"{DateTime.Now:HH:mm:ss}  {line}")).RunAsync(backup, output, status, tapeId, cancel));
 }
 
 if (recording is not null)
@@ -286,7 +293,7 @@ async Task<int> RunAsync(Func<TapeConverter, CancellationToken, Task> work)
         await work(converter, cancel.Token);
         return 0;
     }
-    catch (Exception problem) when (problem is IOException or InvalidDataException or Win32Exception or OperationCanceledException)
+    catch (Exception problem) when (problem is IOException or UnauthorizedAccessException or InvalidDataException or Win32Exception or OperationCanceledException)
     {
         Console.Error.WriteLine(problem.Message);
         return 1;

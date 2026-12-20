@@ -86,6 +86,8 @@ public sealed class TapeLibrary : IAnswerStore, IDisposable
             failed INTEGER NOT NULL
         ) STRICT;
         """,
+
+        "ALTER TABLE tape ADD COLUMN backed_up_utc TEXT;",
     ];
 
     // Old tapes do not change, but catalogues still grow.
@@ -123,7 +125,7 @@ public sealed class TapeLibrary : IAnswerStore, IDisposable
     {
         using SqliteCommand command = Command(
             """
-            SELECT id, title, year, minutes, imdb, wikidata, owned, released, barcode, edition, shelf, recorded_utc, verified_utc
+            SELECT id, title, year, minutes, imdb, wikidata, owned, released, barcode, edition, shelf, recorded_utc, verified_utc, backed_up_utc
             FROM tape
             """);
         var tapes = new List<Tape>();
@@ -143,7 +145,8 @@ public sealed class TapeLibrary : IAnswerStore, IDisposable
                 row.IsDBNull(9) ? null : row.GetString(9),
                 row.IsDBNull(10) ? null : row.GetString(10),
                 Time(row, 11),
-                Time(row, 12)));
+                Time(row, 12),
+                Time(row, 13)));
         }
 
         return [.. tapes.OrderBy(t => SortTitle(t.Title), StringComparer.CurrentCultureIgnoreCase)
@@ -200,6 +203,9 @@ public sealed class TapeLibrary : IAnswerStore, IDisposable
             ? "UPDATE tape SET recorded_utc = coalesce(recorded_utc, $now), verified_utc = $now WHERE id = $id"
             : "UPDATE tape SET verified_utc = NULL WHERE id = $id",
         ("$id", id), ("$now", Now()));
+
+    /// <summary>Remembers that a tape's master was just copied somewhere else, and that the copy was checked.</summary>
+    public void SetBackedUp(long id) => Run("UPDATE tape SET backed_up_utc = $now WHERE id = $id", ("$id", id), ("$now", Now()));
 
     /// <summary>Takes a tape out of the library. Recordings on disk are not touched.</summary>
     public void Remove(long id) => Run("DELETE FROM tape WHERE id = $id", ("$id", id));

@@ -125,6 +125,7 @@
                       Command="{Binding #View.((l:LibraryViewModel)DataContext).ToggleVerifiedCommand}" />
             <TextBlock Grid.Column="1" Classes="soft" Text="{Binding VerifiedOn}" VerticalAlignment="Center" />
           </Grid>
+          <TextBlock Classes="soft" Text="{Binding BackedUpText}" FontSize="13" IsVisible="{Binding IsRecorded}" ToolTip.Tip="Choose a backup folder in Settings, and Tapewright copies each new master there." Margin="0,4,0,0" />
           <StackPanel Spacing="6" Margin="0,10,0,0" DataContext="{Binding Report}" x:DataType="conv:ReportItem" IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}">
             <TextBlock Classes="soft" Text="{Binding Findings}" FontSize="13" LineHeight="19" TextWrapping="Wrap" />
             <TextBlock Text="{Binding MomentsTitle}" FontSize="13" FontWeight="Medium" TextWrapping="Wrap" />

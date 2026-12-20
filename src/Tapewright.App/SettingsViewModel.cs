@@ -18,6 +18,17 @@ public sealed partial class SettingsViewModel(string path) : ObservableObject
         set => Change(Current with { Folder = value });
     }
 
+    /// <summary>Gets or sets where checked copies of the masters go, or null for nowhere.</summary>
+    public string? BackupFolder
+    {
+        get => Current.BackupFolder;
+        set => Change(Current with { BackupFolder = value });
+    }
+
+    public bool HasBackupFolder => Current.BackupFolder is not null;
+
+    public string BackupText => Current.BackupFolder ?? "Not set. Choose another disk or a network folder to keep a second copy of each new master.";
+
     /// <summary>Gets or sets a value indicating whether every extra is off at once.</summary>
     public bool JustRecord
     {
@@ -121,9 +132,12 @@ public sealed partial class SettingsViewModel(string path) : ObservableObject
         set => Change(Current with { ShowDetails = value });
     }
 
-    /// <summary>Puts every choice back to how it started, except the folder.</summary>
+    /// <summary>Puts every choice back to how it started, except the folders.</summary>
     [RelayCommand]
-    private void Reset() => Change(new AppSettings { Folder = Current.Folder });
+    private void Reset() => Change(new AppSettings { Folder = Current.Folder, BackupFolder = Current.BackupFolder });
+
+    [RelayCommand]
+    private void StopBackups() => BackupFolder = null;
 
     private void Change(AppSettings settings)
     {

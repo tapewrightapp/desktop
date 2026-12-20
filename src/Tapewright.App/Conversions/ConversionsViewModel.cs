@@ -81,12 +81,21 @@ public sealed partial class ConversionsViewModel : ObservableObject
 
             job.Show(status, DateTimeOffset.UtcNow);
             string seen = job.Path + ".seen";
-            if (status.Finished && status.TapeId is { } tape && !File.Exists(seen))
+            if (status.Finished && !File.Exists(seen))
             {
                 File.WriteAllText(seen, string.Empty); // So undoing the mark by hand stays undone.
-                if (status.Report is { } report)
+                if (status.TapeId is { } tape && job.IsBackup)
                 {
-                    _library.MarkRecorded(tape, report);
+                    _library.MarkBackedUp(tape);
+                }
+                else if (status is { TapeId: { } made, Report: { } report })
+                {
+                    _library.MarkRecorded(made, report);
+                }
+
+                if (job.Master is not null && Settings.BackupFolder is not null)
+                {
+                    BackUp(job);
                 }
             }
         }
@@ -254,6 +263,28 @@ public sealed partial class ConversionsViewModel : ObservableObject
             string[] arguments = ["--check", master, "--status", status];
             File.WriteAllLines(status + ".args", arguments);
             Launch(new JobItem(status) { Title = job.Title + ", checked again" }, arguments);
+        }
+    }
+
+    /// <summary>Copies a finished master to the backup folder, and checks the copy.</summary>
+    [RelayCommand]
+    private void BackUp(JobItem job)
+    {
+        if (Settings.BackupFolder is not { } folder)
+        {
+            Problem = "Choose where backups go in Settings first.";
+        }
+        else if (job.Master is { } master)
+        {
+            string status = Path.Combine(_folder, $"{DateTime.Now:yyyyMMdd-HHmmss-fff}.json");
+            var arguments = new List<string> { "--backup", master, "--output", folder, "--status", status };
+            if (job.Status?.TapeId is { } tape)
+            {
+                arguments.AddRange(["--tape-id", tape.ToString(System.Globalization.CultureInfo.InvariantCulture)]);
+            }
+
+            File.WriteAllLines(status + ".args", arguments);
+            Launch(new JobItem(status) { Title = job.Title + ", backup" }, arguments);
         }
     }
 

@@ -16,6 +16,9 @@ public sealed record AppSettings
     public string Folder { get; set; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Tapewright");
 
+    /// <summary>Gets where checked copies of the masters go, or null for nowhere.</summary>
+    public string? BackupFolder { get; set; }
+
     /// <summary>Gets a value indicating whether to only record, with every extra off. The choices below are kept.</summary>
     public bool JustRecord { get; set; }
 

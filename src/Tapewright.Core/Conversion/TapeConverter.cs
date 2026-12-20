@@ -364,7 +364,7 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
                         "Telling film from video",
                         [
                             "-ss", Seconds(((n + 0.5) * length / FilmCheck.Places) - (piece / 2)), "-t", Seconds(piece), "-i", request.Recording, "-map", "0:v",
-                            "-filter:v", FilmCheck.Filter(name.Replace('\\', '/').Replace(":", "\\\\:", StringComparison.Ordinal)),
+                            "-filter:v", FilmCheck.Filter(ForFilter(name)),
                             "-fps_mode:v", "passthrough", "-enc_time_base:v", "1/90000", "-f", "null", "-",
                         ],
                         idle: _gentle,
@@ -389,6 +389,9 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
             _extras &= ~Extras.Film;
             return "video, 59.94 pictures a second";
         }
+
+        // Filters give ":" a meaning of its own.
+        private static string ForFilter(string path) => path.Replace('\\', '/').Replace(":", "\\\\:", StringComparison.Ordinal);
 
         private async Task MakePictureAgainAsync(bool byTheClock, ConversionStep step)
         {
@@ -416,6 +419,13 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
         {
             IReadOnlyList<Moment> moments = contents is null ? []
                 : await Task.Run(() => TapeReport.Find(tape, MemoryMarshal.Cast<byte, short>(sound), contents), cancel);
+            if (contents is not null && File.Exists(At("sides.txt")))
+            {
+                IEnumerable<Moment> sides = SoundSides.Find(
+                    SoundSides.Read(await File.ReadAllLinesAsync(At("sides.txt"), cancel)), contents.Start.TotalSeconds, contents.End.TotalSeconds);
+                moments = [.. moments.Concat(sides).OrderBy(m => m.At)];
+            }
+
             var report = new TapeReport(
                 TapeReport.ThisVersion,
                 DateTimeOffset.UtcNow,
@@ -577,7 +587,7 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
                 [
                     .. made is null ? Input() : ["-f", "matroska", "-i", "pipe:0"],
                     "-map", "0:a", "-filter:a", SteadySound, "-c:a", "aac", "-b:a", "192k", "-f", "matroska", At("sound.mka"),
-                    "-map", "0:a", "-filter:a", SteadySound, "-ac", "1", "-ar", SyncRate, "-f", "s16le", At("tape.sound"),
+                    "-map", "0:a", "-filter:a", $"{SteadySound},{SoundSides.Filter(ForFilter(At("sides.txt")))}", "-ac", "1", "-ar", SyncRate, "-f", "s16le", At("tape.sound"),
                 ],
                 null,
                 made ?? (_live ? request.Recording : null),

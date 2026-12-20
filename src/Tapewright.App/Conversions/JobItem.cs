@@ -88,13 +88,17 @@ public sealed partial class JobItem(string path) : ObservableObject
 
     public ConversionStatus? Status { get; private set; }
 
+    /// <summary>Gets a value indicating whether this copies a master somewhere else.</summary>
+    public bool IsBackup => Status?.Title.EndsWith(MasterBackup.Mark, StringComparison.Ordinal) == true;
+
     /// <summary>Gets how far everything is, from 0 to 100.</summary>
     public double Percent => Steps.Count == 0 ? 0 : Steps.Average(s => s.Percent);
 
     internal void Show(ConversionStatus status, DateTimeOffset now)
     {
         Status = status;
-        Title = status.Title.Split(" {")[0] + (status.Title.EndsWith("{check}", StringComparison.Ordinal) ? ", checked again" : string.Empty);
+        Title = status.Title.Split(" {")[0] + (status.Title.EndsWith("{check}", StringComparison.Ordinal) ? ", checked again"
+            : IsBackup ? ", backup" : string.Empty);
         Started = status.Started;
         bool vanished = !status.Finished && status.Problem is null && now - status.Updated > Silence;
         HasProblem = status.Problem is not null || vanished;

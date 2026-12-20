@@ -180,6 +180,23 @@ public sealed class ConversionsViewModelTests : IDisposable
         Assert.False(job.CanMoveStart);
     }
 
+    [Fact]
+    public void A_checked_backup_is_shown_in_the_library()
+    {
+        Assert.Null(Tape.BackedUp);
+        JobItem job = Show(Status() with { Title = "The Lion King (1994) {imdb-tt0110357}" + MasterBackup.Mark, TapeId = Tape.Id, Finished = true });
+        Assert.Equal("The Lion King (1994), backup", job.Title);
+        Assert.NotNull(Tape.BackedUp);
+        Assert.Null(Tape.Recorded);
+    }
+
+    [Fact]
+    public void Backing_up_needs_a_folder()
+    {
+        _screen.BackUpCommand.Execute(Show(Status() with { Finished = true }));
+        Assert.Contains("Settings", _screen.Problem, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("1:02:03.5", 3723.5)]
     [InlineData("10:22", 622.0)]

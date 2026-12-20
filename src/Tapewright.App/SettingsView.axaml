@@ -88,7 +88,7 @@
           <TextBlock Text="Film motion for movies" VerticalAlignment="Center" TextWrapping="Wrap" />
           <ToggleSwitch Grid.Column="1" IsChecked="{Binding Film}" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6" AutomationProperties.Name="Film motion for movies" />
         </Grid>
-        <TextBlock Classes="soft" Text="Right for movies. Turn it off for camcorder tapes and television, which have 59.94." FontSize="13" LineHeight="19" TextWrapping="Wrap" />
+        <TextBlock Classes="soft" Text="Movies get back their 24 pictures a second. Camcorder tapes and television are recognised and stay smooth." FontSize="13" LineHeight="19" TextWrapping="Wrap" />
         <Grid ColumnDefinitions="*,Auto" ToolTip.Tip="Compares each copy with the tape, and corrects it if needed.">
           <TextBlock Text="Check that sound and picture match" VerticalAlignment="Center" TextWrapping="Wrap" />
           <ToggleSwitch Grid.Column="1" IsChecked="{Binding CheckTiming}" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6" AutomationProperties.Name="Check that sound and picture match" />
@@ -111,6 +111,15 @@
         <StackPanel Orientation="Horizontal" Spacing="8">
           <Button Content="Change folder…" Click="OnChooseFolder" />
           <Button Content="Use the recommended settings" Command="{Binding ResetCommand}" />
+        </StackPanel>
+      </StackPanel>
+
+      <StackPanel Spacing="10">
+        <TextBlock Text="Back up masters to" FontSize="16" FontWeight="SemiBold" />
+        <TextBlock Classes="soft" Text="{Binding BackupText}" TextWrapping="Wrap" />
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Content="Choose backup folder…" Click="OnChooseBackup" ToolTip.Tip="Each copy is read back and compared with the master. Nothing is ever deleted." />
+          <Button Content="Stop backing up" Command="{Binding StopBackupsCommand}" IsVisible="{Binding HasBackupFolder}" />
         </StackPanel>
       </StackPanel>
     </StackPanel>

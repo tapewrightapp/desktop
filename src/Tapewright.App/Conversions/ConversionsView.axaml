@@ -52,6 +52,8 @@
                             Command="{Binding $parent[v:ConversionsView].((v:ConversionsViewModel)DataContext).RetryCommand}" CommandParameter="{Binding}" />
                     <Button Content="Check again" IsVisible="{Binding CanCheck}" ToolTip.Tip="Plays the whole master, to see whether it has changed since it was made."
                             Command="{Binding $parent[v:ConversionsView].((v:ConversionsViewModel)DataContext).CheckCommand}" CommandParameter="{Binding}" />
+                    <Button Content="Back up" IsVisible="{Binding CanCheck}" ToolTip.Tip="Copies the master to the folder chosen in Settings, then reads the copy back to check it."
+                            Command="{Binding $parent[v:ConversionsView].((v:ConversionsViewModel)DataContext).BackUpCommand}" CommandParameter="{Binding}" />
                     <Button Content="{Binding DeleteText}" IsVisible="{Binding CanDeleteRecording}"
                             ToolTip.Tip="The master holds the same picture and sound, frame for frame, and is smaller. This cannot be undone."
                             Command="{Binding $parent[v:ConversionsView].((v:ConversionsViewModel)DataContext).DeleteRecordingCommand}" CommandParameter="{Binding}" />

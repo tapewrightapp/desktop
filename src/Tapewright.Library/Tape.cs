@@ -14,6 +14,7 @@ namespace Tapewright.Library;
 /// <param name="Shelf">Where the tape is kept.</param>
 /// <param name="Recorded">When it was recorded, or null.</param>
 /// <param name="Verified">When the recording was confirmed to be good, or null.</param>
+/// <param name="BackedUp">When its master was last copied somewhere else and checked, or null.</param>
 public sealed record Tape(
     long Id,
     string Title,
@@ -27,7 +28,8 @@ public sealed record Tape(
     string? Edition = null,
     string? Shelf = null,
     DateTimeOffset? Recorded = null,
-    DateTimeOffset? Verified = null)
+    DateTimeOffset? Verified = null,
+    DateTimeOffset? BackedUp = null)
 {
     /// <summary>Gets a name Plex can match exactly, so that Plex finds the poster and details itself.</summary>
     public string PlexName

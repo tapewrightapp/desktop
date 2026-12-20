@@ -22,10 +22,8 @@ The order may change. Nothing here is a promise.
 
 - Try the smooth 59.94 copies on real camcorder tapes. Needs someone with such tapes.
 - Find tape speckle and repeated lines, using FFmpeg's `signalstats` filter.
-- Find clicks, silence and left/right imbalance in the sound.
+- Find clicks in the sound.
 - Look at the two fields of a frame separately.
-- Copy masters to network storage, verify the copy, and show in the library which tapes are backed up.
-  Never delete the original automatically.
 - Combine several recordings of one tape: align first, then fill in missing frames and repair only
   damaged areas.
 

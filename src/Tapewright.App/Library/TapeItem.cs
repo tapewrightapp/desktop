@@ -11,7 +11,7 @@ public sealed partial class TapeItem(Tape tape) : ObservableObject
 {
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsRecorded), nameof(IsVerified), nameof(RecordedOn), nameof(VerifiedOn), nameof(Summary))]
-    [NotifyPropertyChangedFor(nameof(Owned), nameof(Released), nameof(Barcode), nameof(Edition), nameof(Shelf), nameof(State), nameof(NeedsVerifying))]
+    [NotifyPropertyChangedFor(nameof(Owned), nameof(Released), nameof(Barcode), nameof(Edition), nameof(Shelf), nameof(State), nameof(NeedsVerifying), nameof(BackedUpText))]
     public partial Tape Tape { get; set; } = tape;
 
     /// <summary>Gets or sets the user's own picture of the box, if there is one.</summary>
@@ -39,6 +39,8 @@ public sealed partial class TapeItem(Tape tape) : ObservableObject
     public string RecordedOn => On(Tape.Recorded);
 
     public string VerifiedOn => On(Tape.Verified);
+
+    public string? BackedUpText => Tape.BackedUp is { } at ? $"Backed up {On(at)}" : IsRecorded ? "Not backed up" : null;
 
     public string Summary => $"{Title}, {State}";
 

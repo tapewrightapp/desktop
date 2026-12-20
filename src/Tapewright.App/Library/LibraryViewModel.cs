@@ -178,6 +178,16 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>Marks a tape as backed up once the copy of its master has been checked.</summary>
+    internal void MarkBackedUp(long id)
+    {
+        if (_all.FirstOrDefault(t => t.Tape.Id == id) is { } item)
+        {
+            _library.SetBackedUp(id);
+            item.Tape = _library.All().First(t => t.Id == id);
+        }
+    }
+
     /// <summary>Finds the tape that a recording's file name belongs to.</summary>
     internal Tape? FindFor(string fileName) =>
         _all.Select(t => t.Tape).FirstOrDefault(t => fileName.StartsWith(t.PlexName, StringComparison.OrdinalIgnoreCase))
