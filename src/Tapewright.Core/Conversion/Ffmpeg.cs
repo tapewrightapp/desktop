@@ -104,7 +104,7 @@ public sealed class Ffmpeg(string program, Action<string>? say = null)
 
             // A recording cut short by a crash or a power cut lacks its ending. Everything before it is fine.
             string[] lines = (await problems).Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-            string problem = string.Join('\n', lines.Where(l => !l.EndsWith("File ended prematurely", StringComparison.Ordinal)));
+            string problem = string.Join('\n', lines.Where(l => !l.EndsWith("File ended prematurely", StringComparison.Ordinal)).Take(5)); // The rest repeats.
             if (problem.Length == 0 && lines.Length > 0)
             {
                 say?.Invoke($"{step}: the file was cut short, and everything up to there was used.");

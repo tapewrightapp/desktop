@@ -15,6 +15,11 @@ public sealed record TapeContents(TimeSpan Start, TimeSpan End, TimeSpan? Movie)
     // Noise as the tape runs out lasts about a second.
     private const double ShortestPicture = 1.5;
 
+    // After this long without a picture, the tape has probably ended. The VCR may still show its own signs,
+    // such as "rewind", so only a full picture that lasts counts from then on.
+    private const double LongBlank = 15;
+    private const double ShortestReturn = 10;
+
     private const double ShortestGap = 0.4;
 
     /// <summary>Finds the blank ends of a tape, and the gap before the movie if its length is known.</summary>
@@ -37,7 +42,16 @@ public sealed record TapeContents(TimeSpan Start, TimeSpan End, TimeSpan? Movie)
         }
 
         double start = Math.Max(tape.Times[0], bold[0].From - 0.5);
-        double end = Math.Min(tape.Times[^1], any[^1].To + 1);
+        double last = bold[0].To;
+        foreach ((double from, double to) in any.Where(r => r.To > last))
+        {
+            if (from - last < LongBlank || bold.Any(r => r.From >= from && r.To <= to && r.To - r.From >= ShortestReturn))
+            {
+                last = to;
+            }
+        }
+
+        double end = Math.Min(tape.Times[^1], last + 1);
         return new TapeContents(
             TimeSpan.FromSeconds(start),
             TimeSpan.FromSeconds(end),
@@ -69,7 +83,8 @@ public sealed record TapeContents(TimeSpan Start, TimeSpan End, TimeSpan? Movie)
     }
 
     // Counts back from the end by the film's length, then looks for the blank gap that fits best. Logos
-    // make a movie start a little earlier than that, but hardly ever later.
+    // make a movie start a little earlier than that, but hardly ever later. Between gaps that fit about as
+    // well, the first one wins: a few extra seconds are better than a movie without its opening.
     private static TimeSpan? MovieStart(double[] times, double[] detail, double start, double end, double length)
     {
         double expected = end - length;
@@ -78,7 +93,7 @@ public sealed record TapeContents(TimeSpan Start, TimeSpan End, TimeSpan? Movie)
             return null; // The movie is the whole tape.
         }
 
-        (double Score, double At)? best = null;
+        var gaps = new List<(double Score, double At)>();
         double from = double.NaN;
         for (int i = 0; i < times.Length; i++)
         {
@@ -92,15 +107,12 @@ public sealed record TapeContents(TimeSpan Start, TimeSpan End, TimeSpan? Movie)
             if (gap >= ShortestGap && times[i] > start + 5 && late is > -180 and < 30)
             {
                 double score = Math.Min(gap, 5) - (late > 0 ? late / 5 : -late / 20);
-                if (best is null || score > best.Value.Score)
-                {
-                    best = (score, times[i] - Math.Min(0.5, gap / 2));
-                }
+                gaps.Add((score, times[i] - Math.Min(0.5, gap / 2)));
             }
 
             from = double.NaN;
         }
 
-        return best is { } found ? TimeSpan.FromSeconds(found.At) : null;
+        return gaps.Count == 0 ? null : TimeSpan.FromSeconds(gaps.First(g => g.Score > gaps.Max(b => b.Score) - 1).At);
     }
 }

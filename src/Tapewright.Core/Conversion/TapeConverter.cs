@@ -371,7 +371,7 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
                 "Checking the master",
                 [
                     "-f", "matroska", "-i", "pipe:0", .. MasterFile.Hashes(At("after.txt"), At("after-sound.txt")),
-                    "-map", "0:v", "-fps_mode:v", "passthrough", "-filter:v", $"{PlexVideo.Crop},{Fingerprints.Filter}", "-f", "rawvideo", At("tape.gray"),
+                    "-map", "0:v", "-fps_mode:v", "passthrough", "-enc_time_base:v", "1/90000", "-filter:v", $"{PlexVideo.Crop},{Fingerprints.Filter}", "-f", "rawvideo", At("tape.gray"),
                 ],
                 step.Report,
                 made,
@@ -653,7 +653,7 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
             await _ffmpeg.RunAsync(
                 "Playing the viewing copy",
                 [
-                    "-i", made, "-map", "0:v", "-fps_mode:v", "passthrough", "-filter:v", $"{Fingerprints.Filter}", "-f", "rawvideo", At("copy.gray"),
+                    "-i", made, "-map", "0:v", "-fps_mode:v", "passthrough", "-enc_time_base:v", "1/90000", "-filter:v", Fingerprints.Filter, "-f", "rawvideo", At("copy.gray"),
                     "-map", "0:v", "-fps_mode:v", "passthrough", "-enc_time_base:v", "1/1000", "-filter:v", Fingerprints.Filter, "-f", "framecrc", At("copy.txt"),
                     "-map", "0:a", "-filter:a", SteadySound, "-ac", "1", "-ar", SyncRate, "-f", "s16le", At("copy.sound"),
                 ],

@@ -31,9 +31,11 @@ encode, so a second copy costs seconds.
 
 No timings are fixed, and no AI model is used. The finder reads the tape as tiny pictures and quiet sound:
 
-1. Blank stretches have a dark, even picture and silence. Those at both ends are left out.
+1. Blank stretches have a dark, even picture and silence. Those at both ends are left out,
+   and so are signs the VCR shows long after the tape has ended, such as "rewind".
 2. The library knows the film's running time. Counting back from the end of the tape gives a rough start.
-3. The start moves to the best blank gap nearby.
+3. The start moves to the best blank gap nearby. Between equally good gaps the first wins, so that a
+   dedication or logo is not lost.
 
 Without a running time, or a clear gap, the copy keeps the whole tape. That is also the default.
 

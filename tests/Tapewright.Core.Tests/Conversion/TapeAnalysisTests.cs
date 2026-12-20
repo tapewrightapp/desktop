@@ -48,8 +48,31 @@ public class TapeAnalysisTests
     }
 
     [Fact]
+    public void Signs_from_the_vcr_after_the_tape_are_not_part_of_it()
+    {
+        Fingerprints tape = Make(400, t => t switch { < 100 => 0.6, >= 220 and < 228 => 0.02, _ => 0 });
+        Assert.Equal(101, TapeContents.Find(tape)!.End.TotalSeconds, 0.1);
+    }
+
+    [Fact]
+    public void A_programme_after_a_long_blank_is_kept()
+    {
+        Fingerprints tape = Make(400, t => t switch { < 100 => 0.6, >= 220 and < 300 => 0.5, _ => 0 });
+        Assert.Equal(301, TapeContents.Find(tape)!.End.TotalSeconds, 0.1);
+    }
+
+    [Fact]
     public void The_movie_is_found_by_counting_back_its_length() =>
         Assert.Equal(101.5, TapeContents.Find(Tape(), movieMinutes: 9)!.Movie!.Value.TotalSeconds, 0.1);
+
+    [Fact]
+    public void The_opening_of_the_movie_is_kept()
+    {
+        // The gaps of a real tape of The Lion King: notices, a dedication, the studio's logo, the first scene.
+        (double From, double To)[] gaps = [(603.5, 604.9), (610.2, 610.6), (620.5, 622.9), (628.4, 631.5), (648.8, 652.3), (889.5, 891.1), (5909, 9999)];
+        TapeContents contents = TapeContents.Find(Make(6200, t => gaps.Any(g => t >= g.From && t < g.To) ? 0 : 0.6), movieMinutes: 88)!;
+        Assert.Equal(622.4, contents.Movie!.Value.TotalSeconds, 0.1);
+    }
 
     [Fact]
     public void No_start_is_guessed_when_no_gap_fits() =>
