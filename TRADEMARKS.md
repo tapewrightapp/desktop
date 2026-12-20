@@ -9,6 +9,6 @@ You are welcome to:
 - build the app from this repository for yourself.
 
 If you share a changed version, please give it another name and logo, so that nobody takes it for an official
-release. The logo files are in `assets` and `src/Tapewright.App/Assets`.
+release. The logo files are in `assets` and `packaging`.
 
 Official releases come only from this organization, and from stores that [tapewright.app](https://tapewright.app) links to.

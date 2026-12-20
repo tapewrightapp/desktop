@@ -17,13 +17,17 @@ public sealed class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
-            http.DefaultRequestHeaders.UserAgent.ParseAdd("Tapewright/0.1");
+            http.DefaultRequestHeaders.UserAgent.ParseAdd($"Tapewright/{AppInfo.Version} (+https://tapewright.app)");
+            BringAlong(AppSettings.Cache, AppSettings.Home);
+
+            // MusicBrainz is free only for non-commercial use, and the Store app is paid for. See ADR 13.
+            IReleaseSource[] sources = AppInfo.IsInstalled
+                ? [new UpcItemDb(http), new FrenchLibrary(http)]
+                : [new UpcItemDb(http), new MusicBrainz(http), new FrenchLibrary(http)];
             var library = new LibraryViewModel(
                 Option(desktop.Args, "--library") ?? Path.Combine(AppSettings.Home, "library.db"),
                 Path.Combine(AppContext.BaseDirectory, "movies.db"),
-                new UpcItemDb(http),
-                new MusicBrainz(http),
-                new FrenchLibrary(http));
+                sources);
             string home = Option(desktop.Args, "--home") ?? AppSettings.Home;
             var settings = new SettingsViewModel(Path.Combine(home, "settings.json"));
             library.Settings = settings;
@@ -38,6 +42,31 @@ public sealed class App : Application
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    /// <summary>Copies the library and settings of the portable app, the first time the installed one starts.</summary>
+    internal static void BringAlong(string from, string to)
+    {
+        string library = Path.Combine(from, "library.db"), settings = Path.Combine(from, "settings.json");
+        if (from == to || File.Exists(Path.Combine(to, "library.db")))
+        {
+            return;
+        }
+
+        Directory.CreateDirectory(to);
+        if (File.Exists(settings))
+        {
+            File.Copy(settings, Path.Combine(to, "settings.json"), overwrite: true);
+        }
+
+        // The library is last and gets its name when complete, so an interrupted copy starts again next time.
+        if (File.Exists(library))
+        {
+            string unfinished = Path.Combine(to, "library.db.new");
+            File.Delete(unfinished);
+            TapeLibrary.Copy(library, unfinished);
+            File.Move(unfinished, Path.Combine(to, "library.db"));
+        }
     }
 
     // "--live name" follows a different recorder and "--library path" uses a different library, and

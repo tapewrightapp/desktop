@@ -1,0 +1,40 @@
+name: Microsoft Store
+
+# Publishing a release on GitHub sends the same build to the Store. Nothing happens until STORE_PRODUCT_ID is set.
+on:
+  release:
+    types: [released]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The version tag to send, such as v1.0.0
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency: store
+
+jobs:
+  submit:
+    if: vars.STORE_PRODUCT_ID != ''
+    runs-on: windows-latest
+    timeout-minutes: 60
+    environment: store
+    steps:
+      - uses: actions/checkout@v4
+      - name: Send to the Store
+        shell: pwsh
+        run: ./tools/submit-store.ps1 -Tag $env:TAG
+        env:
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          STORE_PRODUCT_ID: ${{ vars.STORE_PRODUCT_ID }}
+          STORE_PRICE_ID: ${{ vars.STORE_PRICE_ID }}
+          STORE_SUBMIT: ${{ vars.STORE_SUBMIT }}
+          STORE_TENANT_ID: ${{ secrets.STORE_TENANT_ID }}
+          STORE_SELLER_ID: ${{ secrets.STORE_SELLER_ID }}
+          STORE_CLIENT_ID: ${{ secrets.STORE_CLIENT_ID }}
+          STORE_CLIENT_SECRET: ${{ secrets.STORE_CLIENT_SECRET }}

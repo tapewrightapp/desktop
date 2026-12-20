@@ -4,6 +4,22 @@ Based on [Keep a Changelog](https://keepachangelog.com), using [Semantic Version
 
 ## [Unreleased]
 
+### Added
+
+- A Microsoft Store package, built, installed and checked for every version. It is not in the Store yet.
+- Licences, the privacy policy and the source code can be opened from Settings.
+- A privacy policy.
+
+### Changed
+
+- An installed app keeps its library beside the tapes, so that removing the app does not delete it, and takes over the
+  library of the portable one.
+
+### Fixed
+
+- The licence texts of Avalonia, the Inter typeface, SQLite and three more libraries were named but not included.
+- Building the film list stopped when Wikidata's answer was cut off. It now asks again.
+
 ## [0.1.0-alpha.1] - 2026-12-19
 
 ### Added

@@ -126,7 +126,9 @@ internal sealed class LiveSession : IAsyncDisposable
             Watcher = started;
             started.Sound.Volume = _model.Loudness;
             (_arrived, _arrivedAt) = (0, Stopwatch.GetTimestamp());
-            _model.Message = "Starting…";
+            _model.Message = isCard && AppInfo.IsInstalled
+                ? "Starting… If Windows asks to use your camera, choose Yes. It counts a capture card as a camera, and Tapewright uses no other."
+                : "Starting…";
             Changed?.Invoke();
         }
         catch (Exception problem) when (problem is InvalidOperationException or Win32Exception or IOException)
@@ -175,7 +177,8 @@ internal sealed class LiveSession : IAsyncDisposable
             }
             else if (watcher.HasEnded || Stopwatch.GetElapsedTime(_arrivedAt) > SilentAfter)
             {
-                _model.Message = "Nothing arrives from the capture card. Check that it is plugged in and that no other program is using it. This tries again by itself.";
+                _model.Message = "Nothing arrives from the capture card. Check that it is plugged in and that no other program is using it. This tries again by itself."
+                    + (AppInfo.IsInstalled ? "\n\nWindows counts a capture card as a camera. In Windows Settings, under Privacy & security, Camera, Tapewright must be on." : string.Empty);
                 _triedAt = Stopwatch.GetTimestamp();
                 _ = EndAsync();
             }

@@ -62,3 +62,17 @@ if __name__ == "__main__":
     frames = [draw(s) for s in sizes]
     frames[-1].save(HERE / "tapewright.ico", sizes=[(s, s) for s in sizes], append_images=frames[:-1])
     draw(512).save(HERE / "logo.png")
+
+    # What Windows shows for the Store app. "unplated" ones stand on the taskbar without a square behind them.
+    def tile(name, side, logo):
+        image = Image.new("RGBA", (side, side))
+        image.alpha_composite(draw(logo), ((side - logo) // 2, (side - logo) // 2))
+        image.save(HERE.parent / "packaging" / "images" / f"{name}.png")
+
+    for scale in (100, 200):
+        tile(f"StoreLogo.scale-{scale}", 50 * scale // 100, 50 * scale // 100)
+        tile(f"Square44x44Logo.scale-{scale}", 44 * scale // 100, 44 * scale // 100)
+        tile(f"Square150x150Logo.scale-{scale}", 150 * scale // 100, 84 * scale // 100)
+    for side in (16, 24, 32, 48, 256):
+        tile(f"Square44x44Logo.targetsize-{side}", side, side)
+        tile(f"Square44x44Logo.targetsize-{side}_altform-unplated", side, side)

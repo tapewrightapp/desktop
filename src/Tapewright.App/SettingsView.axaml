@@ -164,6 +164,14 @@
           <Button Content="Stop backing up" Command="{Binding StopBackupsCommand}" IsVisible="{Binding HasBackupFolder}" />
         </StackPanel>
       </StackPanel>
+
+      <StackPanel Spacing="10">
+        <TextBlock Text="About Tapewright" FontSize="16" FontWeight="SemiBold" />
+        <TextBlock Classes="soft" TextWrapping="Wrap" LineHeight="20">
+          <Run Text="Version" /> <Run Text="{x:Static app:AppInfo.Version}" /><Run Text=". Open source, under the Mozilla Public License 2.0. Film data comes from Wikidata, and barcodes from UPCitemdb, MusicBrainz and the Bibliothèque nationale de France (Licence Ouverte). FFmpeg is a separate program from its own makers, under the GNU GPL, and is downloaded only if you agree." />
+        </TextBlock>
+        <WrapPanel x:Name="Documents" ItemSpacing="8" LineSpacing="8" />
+      </StackPanel>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

@@ -7,7 +7,7 @@ namespace Tapewright.App.Live;
 /// <summary>Starts the recorder as its own program, so a problem in the app cannot harm a tape.</summary>
 internal static class RecorderLauncher
 {
-    public static FfmpegSetup Ffmpeg { get; } = new(Path.Combine(AppSettings.Home, "ffmpeg"));
+    public static FfmpegSetup Ffmpeg { get; } = new(Path.Combine(AppSettings.Cache, "ffmpeg"));
 
     /// <summary>Starts recording from the capture card.</summary>
     /// <param name="liveName">Where the app listens.</param>

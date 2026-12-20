@@ -1,0 +1,94 @@
+# The Microsoft Store app
+
+The Store app is the same program as the portable zip, in an MSIX package. Microsoft signs it, installs it and keeps it
+up to date. [ADR 13](adr/0013-microsoft-store.md) has the reasons and sources.
+
+## What happens by itself
+
+1. Pushing a version tag builds the portable zip and the Store package. The build installs the package, opens it, runs
+   the Windows App Certification Kit on it, removes it, and checks that the library survived.
+2. Publishing the draft release on GitHub starts the **Microsoft Store** workflow. It sends that same package to Partner
+   Center, checks the price, and submits it. Microsoft then certifies it and updates everyone.
+
+Test versions, such as `0.2.0-beta.1`, never go to the Store. Until the settings below exist, step 1 makes a test package
+called "Tapewright (test)" and step 2 is skipped.
+
+## Setting it up, once
+
+Only the owner can do these, in this order.
+
+- [ ] Make the source code public. The MPL requires it, and the workflow refuses to submit before that.
+- [ ] Register at [storedeveloper.microsoft.com](https://storedeveloper.microsoft.com) and fill in the payout and tax forms. Microsoft wants a company account from
+      anyone "acting in relation to their trade or profession", so decide that first.
+- [ ] Reserve the name Tapewright. Copy three values from *Product identity* to repository variables:
+      `STORE_IDENTITY_NAME` (Package/Identity/Name), `STORE_PUBLISHER` (the one starting with `CN=`) and
+      `STORE_PUBLISHER_NAME`. Customers see the last one.
+- [ ] Push a version tag. Download the `store` artifact of its Release run.
+- [ ] Make the first submission by hand with that file and [the listing below](#the-first-submission). Microsoft does not allow the first one
+      to be automated.
+- [ ] Under *Account settings*, *Tenants*, create or connect a Microsoft Entra tenant. Under *Users*, add an Entra application with the
+      Manager role and make a key.
+- [ ] On GitHub, make an environment called `store` with the secrets `STORE_TENANT_ID`, `STORE_SELLER_ID`,
+      `STORE_CLIENT_ID` and `STORE_CLIENT_SECRET`. Add yourself as required reviewer if you want a last look. The key expires, so note the date.
+- [ ] Add the variables `STORE_PRODUCT_ID` (the Store ID) and `STORE_PRICE_ID`. $6.99 is `Tier1072` and $9.99 is `Tier1102`.
+- [ ] Publish one version and look at the draft in Partner Center. If it is right, set the variable `STORE_SUBMIT` to `true`.
+
+**About the price.** The Store's interface cannot keep a price that was set in Partner Center's newer price page. Each update
+sets the tier in `STORE_PRICE_ID` again, which also replaces separate prices per country and fails during a planned sale.
+To change the price, change the variable.
+
+## The first submission
+
+**Description.** The first paragraph must stay first, because Store policy 10.2.4 wants dependencies there:
+
+> Needs a VCR and a USB video capture device, which are not included. Tapewright also uses FFmpeg, a separate free
+> program. It offers to download it when you first start, and asks before doing so.
+>
+> Tapewright records VHS tapes on your PC. Connect the VCR, press Play, and it makes a lossless recording, checks every
+> frame, and can make a smaller copy for watching. Your recordings stay on your computer.
+>
+> Tested with the I-O DATA GV-USB2. Other capture devices may work but have not been tested.
+>
+> Tapewright is open source. The same program is free to download and build at github.com/tapewrightapp/desktop. The Store
+> version is installed and updated for you.
+>
+> Record only tapes that you have the right to copy.
+
+**Licence terms.** Do not leave this empty. Microsoft's standard terms would apply, and they forbid copying and reverse
+engineering, which the MPL allows. Use:
+
+> Tapewright is licensed under the Mozilla Public License 2.0: https://mozilla.org/MPL/2.0/. The source code of each
+> version is at https://github.com/tapewrightapp/desktop. Nothing in these terms limits your rights under that licence.
+> Other components have their own licences, listed in the app under Settings, About Tapewright, Third-party notices.
+
+**Privacy policy.** Required for every desktop app. Link to the published copy of [PRIVACY.md](../PRIVACY.md).
+
+**Restricted capability.** `runFullTrust`: "This is a desktop application. It runs a separate recorder process and reads a
+USB video capture device through DirectShow, so that nothing in the window can interrupt a recording."
+
+**Notes for certification.**
+
+> Without a capture device the app opens, shows that none is connected, and everything else can be tried: the library, the
+> film search and all settings. Windows asks for camera and microphone access because it treats capture devices as such.
+> FFmpeg is downloaded from github.com/GyanD/codexffmpeg only after the user agrees, is checked against a known SHA-256,
+> and is run as a separate program. The app installs no drivers or services. The capture device's own driver comes from its maker.
+
+**Also needed:** category *Photo & video*, the age-rating questions, and screenshots from `docs/screenshots`. Check those for
+film pictures first: everything shown must be ours or licensed. Use at most seven search terms, with no other product's
+name and no price.
+
+## Licences
+
+| Part | Licence | In the package |
+|---|---|---|
+| Tapewright | MPL 2.0 | `LICENSE.txt`, and `SOURCE.txt` with where to get the source |
+| .NET, Avalonia, Skia, SQLite and the other libraries | Mostly MIT, Apache 2.0 and BSD | Every one in `THIRD-PARTY-NOTICES.txt`, made from what is really shipped |
+| Inter typeface | SIL Open Font License 1.1 | The same file |
+| ONNX Runtime, Real-ESRGAN | MIT, BSD 3-Clause | Their own files |
+| Film list | Wikidata, CC0 | Named in the app |
+| FFmpeg | GPL 3 | Not included. Downloaded with its licence after the user agrees |
+
+The build stops if a component has no licence text.
+
+**MusicBrainz** is free only for non-commercial use, so the installed app does not ask it. To turn it on, agree on a
+[commercial plan](https://metabrainz.org/supporters/account-type) and change `App.axaml.cs`.

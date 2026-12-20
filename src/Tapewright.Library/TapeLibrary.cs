@@ -120,6 +120,17 @@ public sealed class TapeLibrary : IAnswerStore, IDisposable
         }
     }
 
+    /// <summary>Makes a complete copy of a library, even one that is open.</summary>
+    public static void Copy(string from, string to)
+    {
+        using var library = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = from, Pooling = false }.ToString());
+        library.Open();
+        using SqliteCommand copy = library.CreateCommand();
+        copy.CommandText = "VACUUM INTO $to";
+        copy.Parameters.AddWithValue("$to", to);
+        copy.ExecuteNonQuery();
+    }
+
     /// <summary>Returns every tape, in title order and ignoring a leading "The", "A" or "An".</summary>
     public IReadOnlyList<Tape> All()
     {

@@ -33,7 +33,11 @@ foreach ($package in $shipped) {
     $licence = $data.license.'#text' ?? $data.licenseUrl
     if (-not $licence) { throw "No licence found for $package" }
     $notices += "$id $number`n  $licence`n  $($data.copyright ?? $data.authors)`n  $($data.projectUrl)"
-    foreach ($file in Get-ChildItem $path -File | Where-Object Name -Match '^(license|notice|third.?party)') {
+    # Many packages only name their licence. The text itself then comes from packaging/licenses.
+    $files = @(Get-ChildItem $path -File | Where-Object Name -Match '^(license|notice|third.?party)') +
+        @(Get-ChildItem "$root/packaging/licenses" | Where-Object { "$id." -like "$($_.BaseName).*" })
+    if (-not ($files | Where-Object { $_.Name -match '^license' -or $_.Directory.Name -eq 'licenses' })) { throw "Add the licence text of $id to packaging/licenses" }
+    foreach ($file in $files) {
         $text = (Get-Content $file -Raw).Trim()
         if ($texts.Values -notcontains $text) { $texts["$id, $($file.Name)"] = $text }
     }
@@ -42,6 +46,7 @@ foreach ($entry in $texts.GetEnumerator()) { $notices += "`n$('=' * 80)`n$($entr
 Set-Content "$folder/THIRD-PARTY-NOTICES.txt" $notices
 Copy-Item "$root/LICENSE" "$folder/LICENSE.txt"
 Copy-Item "$root/TRADEMARKS.md" "$folder/TRADEMARKS.txt"
+Copy-Item "$root/PRIVACY.md" "$folder/PRIVACY.txt"
 Set-Content "$folder/SOURCE.txt" "The source code of this version is at https://github.com/tapewrightapp/desktop/tree/$($Version -match "-dev" ? "main" : "v$Version")"
 
 Remove-Item "$folder/*.pdb"

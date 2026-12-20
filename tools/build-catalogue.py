@@ -10,6 +10,7 @@ import argparse
 import contextlib
 import csv
 import datetime
+import http.client
 import io
 import pathlib
 import sqlite3
@@ -58,15 +59,18 @@ def ask(query, user_agent):
         data=urllib.parse.urlencode({"query": query}).encode(),
         headers={"User-Agent": user_agent, "Accept": "text/csv"},
     )
-    for attempt in range(4):
+    for attempt in range(6):
         try:
             with urllib.request.urlopen(request, timeout=70) as answer:
                 text = answer.read().decode("utf-8")
                 if "java.util.concurrent.TimeoutException" in text:
                     raise TimeoutError("Wikidata ran out of time")
+                if not text.endswith("\n"):
+                    raise TimeoutError("Wikidata stopped in the middle of its answer")
                 return list(csv.DictReader(io.StringIO(text)))
-        except (urllib.error.URLError, TimeoutError):
-            if attempt == 3:
+        except (urllib.error.URLError, http.client.HTTPException, TimeoutError) as problem:
+            print(f"Attempt {attempt + 1}: {problem!r}", flush=True)
+            if attempt == 5:
                 raise
             time.sleep(5 * (attempt + 1))
 

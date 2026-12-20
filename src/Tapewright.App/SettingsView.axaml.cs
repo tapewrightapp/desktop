@@ -6,7 +6,39 @@ namespace Tapewright.App;
 
 public sealed partial class SettingsView : UserControl
 {
-    public SettingsView() => InitializeComponent();
+    private const string Project = "https://github.com/tapewrightapp/desktop";
+
+    public SettingsView()
+    {
+        InitializeComponent();
+        AddDocument("Licence", "LICENSE.txt");
+        AddDocument("Third-party notices", "THIRD-PARTY-NOTICES.txt");
+        AddDocument("Privacy", "PRIVACY.txt");
+        AddDocument("Name and logo", "TRADEMARKS.txt");
+        AddButton("Source code", launcher => launcher.LaunchUriAsync(new Uri(Project)));
+    }
+
+    // A build straight from the source has no such files.
+    private void AddDocument(string title, string name)
+    {
+        if (AppInfo.Document(name) is { } file)
+        {
+            AddButton(title, launcher => launcher.LaunchFileInfoAsync(file));
+        }
+    }
+
+    private void AddButton(string title, Func<ILauncher, Task> open)
+    {
+        var button = new Button { Content = title };
+        button.Click += async (_, _) =>
+        {
+            if (TopLevel.GetTopLevel(this) is { } window)
+            {
+                await open(window.Launcher);
+            }
+        };
+        Documents.Children.Add(button);
+    }
 
     private async void OnChooseFolder(object? sender, RoutedEventArgs e)
     {

@@ -18,9 +18,16 @@ public enum Instrument
 /// <remarks>The JSON reader gives "init" properties missing from the file no default, so these use "set".</remarks>
 public sealed record AppSettings
 {
-    /// <summary>Gets where the app keeps its own files.</summary>
-    public static string Home { get; } = Path.Combine(
+    /// <summary>Gets where the app keeps what can be fetched again, such as FFmpeg. An installed app has a private copy of this
+    /// folder, which Windows deletes with the app.</summary>
+    public static string Cache { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Tapewright");
+
+    /// <summary>Gets where the app keeps the library and settings. Those of an installed app are beside the tapes, so that
+    /// removing the app never removes them.</summary>
+    public static string Home { get; } = AppInfo.IsInstalled
+        ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Tapewright", "App data")
+        : Cache;
 
     /// <summary>Gets where recordings and finished files go.</summary>
     public string Folder { get; set; } = Path.Combine(

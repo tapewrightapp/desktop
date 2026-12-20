@@ -80,7 +80,7 @@ pwsh tools/package.ps1
 ## Help
 
 See [getting help](SUPPORT.md), [measurements](docs/diagnostics.md) and
-[versions and releases](docs/releasing.md).
+[versions and releases](docs/releasing.md). [Privacy](PRIVACY.md).
 
 ## Licence
 
