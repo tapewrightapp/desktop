@@ -24,7 +24,7 @@ public class EncodingOptionsTests
     [Theory]
     [InlineData(CopyVideo.H265, false, false, "libx265", "19")]
     [InlineData(CopyVideo.H264, false, false, "libx264", "18")]
-    [InlineData(CopyVideo.Av1, false, true, "libsvtav1", "22")]
+    [InlineData(CopyVideo.Av1, false, true, "libsvtav1", "18")]
     [InlineData(CopyVideo.Av1, false, false, "libaom-av1", "18")]
     [InlineData(CopyVideo.H265, true, false, "hevc_nvenc", "19")]
     public void EachCodecHasItsOwnTestedQuality(CopyVideo video, bool nvidia, bool svt, string encoder, string quality)

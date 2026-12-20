@@ -32,7 +32,7 @@ public sealed partial class EncodingViewModel : ObservableObject
     [
         new("H.265 (HEVC)", "As good as H.264 in files about a quarter smaller. Plays on most devices made since 2016.", Best),
         new("H.264 (AVC)", "Plays on everything, also on old devices. Larger files."),
-        new("AV1", "The newest and smallest. Slow to make, and needs a recent device to play.", New),
+        new("AV1", "The newest and smallest. Needs a recent device to play.", New),
         new("DNxHR HQ", "For editing programs. Very large files."),
     ];
 

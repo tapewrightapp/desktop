@@ -262,8 +262,7 @@ public sealed partial record EncodingOptions
     /// <summary>Returns the tested quality of an encoder. Each has a scale of its own.</summary>
     public static int TestedQuality(VideoEncoder encoder) => encoder switch
     {
-        VideoEncoder.X264 or VideoEncoder.Aom => 18,
-        VideoEncoder.SvtAv1 => 22,
+        VideoEncoder.X264 or VideoEncoder.Aom or VideoEncoder.SvtAv1 => 18,
         VideoEncoder.NvencAv1 => 24,
         _ => 19,
     };

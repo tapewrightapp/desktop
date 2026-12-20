@@ -30,10 +30,13 @@ VMAF compares with the video before encoding. 100 is identical, and differences 
 | H.264 NVENC p7, CQ 19 | 3247 | 97.0 | 1.6 s |
 | **H.265 NVENC p7, CQ 19** | 2997 | 96.7 | 1.2 s |
 | **libaom AV1, speed 6, CRF 18** | 1769 | 96.5 | 20.1 s |
+| **SVT-AV1, preset 5, CRF 18** | 1950 | 96.7 | 2.4 s |
+| SVT-AV1, preset 5, CRF 22 | 1447 | 96.0 | 2.7 s |
 | libaom AV1, speed 6, CRF 22 | 1310 | 95.7 | 15.8 s |
 
-So x265 needs a quarter less space than x264 for the same quality, and AV1 nearly half. The starting values for SVT-AV1
-(CRF 22) and AV1 on NVENC (CQ 24) are estimates, because neither could be measured here.
+So x265 needs a quarter less space than x264 for the same quality, and AV1 about 40% less for nearly the
+same. SVT-AV1 is some eight times faster than libaom. The starting value for AV1 on NVENC (CQ 24) is an estimate,
+because no card that supports it was at hand.
 
 Lossless video, the same 24 seconds:
 
