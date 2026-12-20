@@ -49,6 +49,10 @@ public sealed class MusicBrainz(HttpClient http, TimeSpan? pause = null) : IRele
             ? labels.EnumerateArray().Select(l => l.TryGetProperty("label", out JsonElement who) && who.ValueKind == JsonValueKind.Object ? Text(who, "name") : null).FirstOrDefault(l => l is not null)
             : null;
         int? year = Text(item, "date") is { Length: >= 4 } date && int.TryParse(date.AsSpan(0, 4), NumberStyles.None, CultureInfo.InvariantCulture, out int y) ? y : null;
-        return Text(item, "barcode") is { } barcode ? new Release(title, null, year, barcode, label) : null;
+        string? country = Text(item, "country");
+        return title.Length == 0 ? null : new Release(title, null, year, Text(item, "barcode") ?? string.Empty, label)
+        {
+            Country = country is null or "US" or "XW" ? null : country,
+        };
     }
 }

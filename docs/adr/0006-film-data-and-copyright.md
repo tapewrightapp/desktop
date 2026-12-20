@@ -33,32 +33,41 @@ This records how the project limits risk. It is not legal advice.
 GS1 runs the official barcode registry. It can tell who owns a barcode, but not which barcodes a film has,
 and its free service is for people, 30 lookups a day. No open, official list of VHS releases exists.
 
-So Tapewright uses the one part of a barcode that is official: its first digits, which GS1 gives to one
-company. When a tape without a barcode is added or selected, it sends the title to these sources, in this
-order, and stops when one knows the film:
+When a tape without a barcode is added or selected, Tapewright sends its title to
+[UPCitemdb](https://www.upcitemdb.com/wp/docs/main/development/api-rate-limits/) and
+[MusicBrainz](https://musicbrainz.org/doc/MusicBrainz_API), and combines what they know. A scanned barcode is
+looked up in the same order, stopping at the first answer.
 
-1. [UPCitemdb](https://www.upcitemdb.com/wp/docs/main/development/api-rate-limits/), about 1 second.
-2. [MusicBrainz](https://musicbrainz.org/doc/MusicBrainz_API), about 1 second, for concerts and music videos.
+UPCitemdb's names come from shops and sellers, so they are never shown. A listing is ignored if its check
+digit is wrong, it names a sequel or another film, it is for a DVD, a shirt or a foreign tape, or its
+catalogue number disagrees with its barcode.
 
-UPCitemdb's names come from shops and sellers. They are never shown, and a barcode is kept only if:
+The first digits of a barcode are official: GS1 gives them to one company. Tapewright scores each edition:
 
-- its check digit is right and a known studio issued it (`Studios.cs`);
-- the listing names this film, and not a sequel or another film in the list;
-- the listing is for a US tape, and any catalogue number in it agrees with the barcode.
+| Evidence | Points |
+|---|---|
+| A known studio issued the barcode (`Studios.cs`), or a catalogue names the distributor | 5 |
+| Each further listing that agrees, up to three | 1 |
+| The edition has a name | 1 |
+| Its year is known | 1 |
 
-The studio comes from the barcode. The edition's name and year still come from listings, so the user
-confirms the edition against the box. Until then nothing is saved, and answers are remembered only until
-the app closes.
+Five points or more are shown. The rest may be small distributors or seller mistakes, so they stay behind a
+button and carry a warning. The user always confirms the edition against the box. Until then nothing is
+saved, and answers are remembered only until the app closes.
+
+**Tapes sold in France** come from the [French national library](https://api.bnf.fr/fr/api-sru-catalogue-general),
+only when the user asks. Its records are under the Open Licence, so the source and date are shown with each
+one. These are SECAM or PAL tapes, which most American recorders cannot play.
 
 UPCitemdb's documentation allows 40 searches a day for each connection, but on 2026-12-19 the service
-itself reported 20. Its [general terms](https://www.upcitemdb.com/terms) mention registration and do not
+itself reported 20. Tapewright does not ask again before the time the service gives. Its [general terms](https://www.upcitemdb.com/terms) mention registration and do not
 cover storage. Recheck them before the first public release.
 
 **Opened in the browser only:** [ctlgs](https://ctlgs.org/about/), VHSCollector, Video Collector and eBay.
 None offers a public API without a key. The `robots.txt` of ctlgs keeps automated tools out of its search
 and API. That is not a law, but an app sent to many people should respect it.
 
-**Tested and not used:** the French national library (good, but for tapes sold in France), the Library of Congress (cannot filter for tapes, and returned none), Harvard and
+**Tested and not used:** the Library of Congress (cannot filter for tapes, and returned none), Harvard and
 Open Library (nothing found), the German and Swedish national libraries (almost nothing), K10plus (four
 results for Toy Story, but no licence confirmed), Finna (refused access) and the Internet Archive (mostly
 copies of the tapes themselves).

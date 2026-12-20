@@ -78,8 +78,18 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     /// <summary>Gets the VHS editions the selected tape could be.</summary>
     public ObservableCollection<Release> Editions { get; } = [];
 
+    /// <summary>Gets the editions that little is known about, which are listed only if the user asks.</summary>
+    public ObservableCollection<Release> LessCertain { get; } = [];
+
     [ObservableProperty]
     public partial string? EditionStatus { get; set; }
+
+    /// <summary>Gets or sets the button that shows <see cref="LessCertain"/>, if there are any.</summary>
+    [ObservableProperty]
+    public partial string? LessCertainText { get; set; }
+
+    [ObservableProperty]
+    public partial bool CanLookAbroad { get; set; }
 
     public bool HasSelected => Selected is not null;
 
@@ -192,6 +202,22 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         Selected?.Use(release);
     }
 
+    [RelayCommand]
+    private void ShowLessCertain()
+    {
+        foreach (Release release in LessCertain)
+        {
+            Editions.Add(release);
+        }
+
+        LessCertainText = null;
+    }
+
+    /// <summary>Looks for tapes sold outside the US too.</summary>
+    [RelayCommand]
+    private Task LookAbroadAsync() =>
+        Selected is { } item ? ShowEditionsAsync(item, TimeSpan.Zero, abroad: true) : Task.CompletedTask;
+
     /// <summary>Asks which film a new barcode belongs to, and searches for it.</summary>
     internal async Task IdentifyAsync(string barcode)
     {
@@ -213,7 +239,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Lists the VHS editions of a tape that has no barcode yet.</summary>
-    internal async Task ShowEditionsAsync(TapeItem item, TimeSpan wait)
+    internal async Task ShowEditionsAsync(TapeItem item, TimeSpan wait, bool abroad = false)
     {
         ClearEditions();
         if (item.Barcode.Length > 0)
@@ -229,7 +255,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         }
 
         EditionStatus = "Finding the VHS editions…";
-        ReleaseResults results = await _online.FindTitleAsync(item.Title);
+        ReleaseResults results = await _online.FindTitleAsync(item.Title, abroad);
         if (Selected != item || item.Barcode.Length > 0)
         {
             return;
@@ -237,10 +263,17 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
 
         foreach (Release release in results.Releases)
         {
-            Editions.Add(release);
+            (release.IsLikely ? Editions : LessCertain).Add(release);
         }
 
-        EditionStatus = results.Releases.Count > 0
+        CanLookAbroad = !abroad;
+        LessCertainText = LessCertain.Count switch
+        {
+            0 => null,
+            1 => "Show 1 less certain match",
+            int many => $"Show {many} less certain matches",
+        };
+        EditionStatus = Editions.Count > 0
             ? "Which one is yours? Match the barcode on the box."
             : string.Join(" ", [.. results.Problems, "No edition found. Type or scan the barcode on the box."]);
     }
@@ -248,6 +281,9 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     private void ClearEditions()
     {
         Editions.Clear();
+        LessCertain.Clear();
+        LessCertainText = null;
+        CanLookAbroad = false;
         EditionStatus = null;
     }
 

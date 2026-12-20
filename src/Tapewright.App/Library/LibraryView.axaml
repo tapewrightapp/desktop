@@ -136,11 +136,20 @@
                       <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="Medium" TextWrapping="Wrap" />
                       <TextBlock Classes="soft" Text="{Binding Facts}" FontSize="13" TextWrapping="Wrap" />
                       <TextBlock Classes="soft" Text="{Binding Barcode}" FontSize="13" />
+                      <TextBlock Classes="attention" Text="{Binding Caution}" FontSize="13" TextWrapping="Wrap"
+                                 IsVisible="{Binding Caution, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                      <TextBlock Classes="soft" Text="{Binding Source}" FontSize="12" TextWrapping="Wrap"
+                                 IsVisible="{Binding Source, Converter={x:Static ObjectConverters.IsNotNull}}" />
                     </StackPanel>
                   </Button>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
+            <WrapPanel ItemSpacing="8" LineSpacing="8">
+              <Button Content="{Binding LessCertainText}" Command="{Binding ShowLessCertainCommand}"
+                      IsVisible="{Binding LessCertainText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              <Button Content="Look for French tapes too" Command="{Binding LookAbroadCommand}" IsVisible="{Binding CanLookAbroad}" />
+            </WrapPanel>
           </StackPanel>
           <Grid ColumnDefinitions="112,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="6" Margin="0,12,0,0">
             <TextBlock Classes="soft" Text="Stored in" VerticalAlignment="Center" />

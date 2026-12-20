@@ -79,7 +79,7 @@ public sealed partial class TapeItem(Tape tape) : ObservableObject
     /// <summary>Makes this tape the given edition, keeping a year the user already wrote.</summary>
     internal void Use(Release release) => Edit(Tape with
     {
-        Barcode = release.Barcode,
+        Barcode = release.Barcode.Length > 0 ? release.Barcode : Tape.Barcode,
         Edition = release.Edition,
         Released = Tape.Released ?? (release.Year == Tape.Year ? null : release.Year),
     });

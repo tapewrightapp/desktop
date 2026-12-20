@@ -36,7 +36,7 @@ public class ReleaseSearchTests
         Assert.Equal(edition, UpcItemDb.EditionName(listing));
 
     [Fact]
-    public async Task Keeps_only_us_tapes_with_a_barcode_from_a_studio()
+    public async Task Keeps_only_us_tapes_and_trusts_known_studios_more()
     {
         var web = new Web((HttpStatusCode.OK, """
             {"items":[
@@ -45,13 +45,17 @@ public class ReleaseSearchTests
             {"title":"The Lion King MASTERPIECE COLLECTION VHS #2977","upc":"786936238433"},
             {"title":"Titanic Hebrew Cover Israeli Vhs","upc":"097361549163"},
             {"title":"The Lion King [DVD]","upc":"786936217612"},
+            {"title":"The Lion King VHS","upc":"5017182297727"},
+            {"title":"The Lion King VHS","upc":"400000000008"},
+            {"title":"Small Film VHS","upc":"747960426104"},
             {"title":"Titanic (VHS, 1998, 2-Tape Set)","upc":"097363348122"}]}
             """));
         IReadOnlyList<Release> tapes = await new UpcItemDb(new HttpClient(web)).FindTitleAsync("any", default);
 
         Assert.Equal(
-            [new("The Lion King", "Masterpiece Collection", null, "765362977031", "Walt Disney Home Video"), new("Titanic", null, 1998, "097363348122", "Paramount Home Video")],
+            [new("The Lion King", "Masterpiece Collection", null, "765362977031", "Walt Disney Home Video"), new("Small Film", null, null, "747960426104", null), new("Titanic", null, 1998, "097363348122", "Paramount Home Video")],
             tapes);
+        Assert.Equal([true, false, true], tapes.Select(t => t.IsLikely));
     }
 
     [Theory]
@@ -65,16 +69,66 @@ public class ReleaseSearchTests
         Assert.Equal(sequel, ReleaseSearch.IsSequel(found, wanted));
 
     [Fact]
-    public async Task Stops_when_a_source_knows_the_film_and_remembers_it()
+    public async Task Asks_every_source_for_a_film_and_remembers_the_answer()
     {
         var first = new Source("A", Tape("2"), Tape("1") with { Edition = "Special Edition" }, Tape("01"), Tape("3") with { Title = "Titanic" });
-        var second = new Source("B", Tape("4"));
-        var search = new ReleaseSearch([first, second]);
+        var second = new Source("B", Tape("4"), Tape("1") with { Year = 1995 });
+        var abroad = new Source("C", Tape("5") with { Country = "France" }) { IsAbroad = true };
+        var search = new ReleaseSearch([first, second, abroad]);
         ReleaseResults results = await search.FindTitleAsync("Toy Story");
         await search.FindTitleAsync("toy  story ");
 
-        Assert.Equal(["1", "2"], results.Releases.Select(r => r.Barcode));
+        Assert.Equal(["1", "2", "4"], results.Releases.Select(r => r.Barcode));
+        Assert.Equal(("Special Edition", 1995, 3), (results.Releases[0].Edition, results.Releases[0].Year, results.Releases[0].Mentions));
+        Assert.Equal((1, 1, 0), (first.Times, second.Times, abroad.Times));
+
+        results = await search.FindTitleAsync("Toy Story", abroad: true);
+        Assert.Equal("5", results.Releases[^1].Barcode);
+    }
+
+    [Fact]
+    public async Task Stops_at_the_first_source_that_knows_a_barcode()
+    {
+        var first = new Source("A", Tape("765362977031"));
+        var second = new Source("B");
+        await new ReleaseSearch([first, second]).FindBarcodeAsync("765362977031");
         Assert.Equal((1, 0), (first.Times, second.Times));
+    }
+
+    [Fact]
+    public async Task UPCitemdb_is_not_asked_again_before_its_limit_ends()
+    {
+        var clock = new Clock();
+        var web = new Web((HttpStatusCode.TooManyRequests, "{}"), (HttpStatusCode.OK, "{}"), (HttpStatusCode.OK, """{"items":[]}""")) { Reset = clock.Now.AddHours(2) };
+        var source = new UpcItemDb(new HttpClient(web), clock);
+
+        await Assert.ThrowsAsync<LimitReachedException>(() => source.FindTitleAsync("any", default));
+        await Assert.ThrowsAsync<LimitReachedException>(() => source.FindTitleAsync("any", default));
+        Assert.Single(web.Asked);
+
+        await source.FindBarcodeAsync("765362977031", default); // Has its own limit.
+        clock.Now = clock.Now.AddHours(3);
+        await source.FindTitleAsync("any", default);
+        Assert.Equal(3, web.Asked.Count);
+    }
+
+    [Fact]
+    public async Task Reads_tapes_from_the_french_library()
+    {
+        const string Film = """<m:datafield tag="200"><m:subfield code="a">Le roi lion</m:subfield></m:datafield><m:datafield tag="500"><m:subfield code="a">The lion king</m:subfield></m:datafield>""";
+        var web = new Web((HttpStatusCode.OK, $"""
+            <r xmlns:m="info:lc/xmlns/marcxchange-v2">
+            <m:record>{Film}<m:datafield tag="215"><m:subfield code="a">1 DVD</m:subfield></m:datafield></m:record>
+            <m:record>{Film}
+            <m:datafield tag="073"><m:subfield code="a">3459374297702</m:subfield></m:datafield>
+            <m:datafield tag="210"><m:subfield code="c">[Buena vista home entertainment [éd.]]</m:subfield><m:subfield code="d">[1995 (DL)]</m:subfield></m:datafield>
+            <m:datafield tag="215"><m:subfield code="a">1 cass. vidéo</m:subfield><m:subfield code="c">coul., SECAM</m:subfield><m:subfield code="d">1/2 pouce VHS</m:subfield></m:datafield></m:record></r>
+            """));
+        Release tape = Assert.Single(await new FrenchLibrary(new HttpClient(web)).FindTitleAsync("The Lion King", default));
+
+        Assert.Equal(("The lion king", 1995, "3459374297702"), (tape.Title, tape.Year, tape.Barcode));
+        Assert.Equal(("Buena vista home entertainment", "France (SECAM)"), (tape.Studio, tape.Country));
+        Assert.StartsWith("Bibliothèque nationale de France", tape.Source, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -98,9 +152,9 @@ public class ReleaseSearchTests
             (HttpStatusCode.ServiceUnavailable, "{}"),
             (HttpStatusCode.OK, """{"releases":[{"title":"No barcode"},{"title":"Live","date":"1994-11-15","barcode":"720642454138","label-info":[{"label":null},{"label":{"name":"Geffen"}}]}]}"""));
 
-        Assert.Equal(
-            new Release("Live", null, 1994, "720642454138", "Geffen"),
-            Assert.Single(await new MusicBrainz(new HttpClient(web), TimeSpan.Zero).FindTitleAsync("Live", default)));
+        IReadOnlyList<Release> tapes = await new MusicBrainz(new HttpClient(web), TimeSpan.Zero).FindTitleAsync("Live", default);
+        Assert.Equal([new("No barcode", null, null, string.Empty, null), new("Live", null, 1994, "720642454138", "Geffen")], tapes);
+        Assert.NotNull(tapes[0].Caution);
     }
 
     private static Release Tape(string barcode) => new("Toy Story", null, null, barcode, null);
@@ -108,6 +162,8 @@ public class ReleaseSearchTests
     private sealed class Source(string name, params Release[] tapes) : IReleaseSource
     {
         public string Name => name;
+
+        public bool IsAbroad { get; init; }
 
         public Exception? Problem { get; init; }
 
@@ -126,11 +182,26 @@ public class ReleaseSearchTests
     {
         public List<string> Asked { get; } = [];
 
+        public DateTimeOffset? Reset { get; init; }
+
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             (HttpStatusCode status, string body) = answers[Asked.Count];
             Asked.Add(request.RequestUri!.AbsoluteUri);
-            return Task.FromResult(new HttpResponseMessage(status) { Content = new StringContent(body) });
+            var answer = new HttpResponseMessage(status) { Content = new StringContent(body) };
+            if (status == HttpStatusCode.TooManyRequests && Reset is { } reset)
+            {
+                answer.Headers.Add("X-RateLimit-Reset", reset.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture));
+            }
+
+            return Task.FromResult(answer);
         }
+    }
+
+    private sealed class Clock : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
+        public override DateTimeOffset GetUtcNow() => Now;
     }
 }

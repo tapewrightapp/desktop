@@ -1,0 +1,52 @@
+# 8. How tapes become masters and viewing copies
+
+Status: accepted, 2026-12-19
+
+## Goals
+
+Finish soon after the tape does, never disturb a recording, and never hand over a copy that has not been
+checked.
+
+## Decision
+
+A separate program does the work, so closing or crashing the app stops nothing.
+
+**While a tape is recording**, it follows the growing file. It runs at the lowest priority on a few threads,
+because a fully loaded computer probably costs frames. Other conversions also slow down while any tape is
+recording.
+
+**For a finished recording** it uses everything. The tape is cut into eight pieces that are encoded at the
+same time, then joined without another encode. A single run cannot use the whole computer, because
+rebuilding film frames works on one thread. Pieces use an NVIDIA card if there is one, and x264 otherwise.
+
+The whole tape is encoded once. The copy with previews and the copy of only the movie are both cut from that
+encode, so a second copy costs seconds.
+
+## Finding the movie
+
+No timings are fixed, and no AI model is used. The finder reads the tape as tiny pictures and quiet sound:
+
+1. Blank stretches have a dark, even picture and silence. Those at both ends are left out.
+2. The library knows the film's running time. Counting back from the end of the tape gives a rough start.
+3. The start moves to the best blank gap nearby.
+
+Without a running time, or a clear gap, the copy keeps the whole tape. That is also the default.
+
+## Keeping picture and sound together
+
+The recorder writes down when every frame arrived. Lost frames are filled by repeating the one before, so
+the picture never runs ahead.
+
+Each finished copy is then compared with the tape at many places, for picture and sound separately:
+
+- in time everywhere: the copy is accepted;
+- off by the same amount everywhere: the sound is moved, without another encode;
+- drifting: the copy is made again, with every frame placed by the clock;
+- still wrong: the copy is refused, and the app says so.
+
+## An ffmpeg fault
+
+ffmpeg 9.1 can freeze when one command makes pictures and several kinds of sound. It used no processor time
+at all, in up to 12 of 12 runs. Groups that never froze in at least 10 runs each are used instead, as
+separate commands. If one uses no processor time for 30 seconds while it has input, it is started again, up
+to three times.

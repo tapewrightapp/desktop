@@ -7,10 +7,11 @@ namespace Tapewright.Library;
 
 /// <summary>UPCitemdb's free service, which knows the barcodes of products sold in the US.</summary>
 /// <remarks>
-/// Its names come from shops and sellers, so they are never shown. A tape counts only if a studio
-/// issued its barcode. Each connection gets 100 requests a day, 40 of them searches, and 6 a minute.
+/// Its names come from shops and sellers, so they are never shown. Barcodes from studios that are not known
+/// are kept too, but with little evidence. Each connection gets 100 requests a day, only 20 of them title
+/// searches, and 6 a minute. It says how many are left, and is not asked again before it will answer.
 /// </remarks>
-public sealed partial class UpcItemDb(HttpClient http) : IReleaseSource
+public sealed partial class UpcItemDb(HttpClient http, TimeProvider? clock = null) : IReleaseSource
 {
     private static readonly (string Words, string Name)[] Editions =
     [
@@ -25,6 +26,9 @@ public sealed partial class UpcItemDb(HttpClient http) : IReleaseSource
         ("Widescreen", "Widescreen"),
     ];
 
+    private readonly TimeProvider _clock = clock ?? TimeProvider.System;
+    private DateTimeOffset _searchesFrom, _lookupsFrom;
+
     private const string Service = "https://api.upcitemdb.com/prod/trial/";
 
     public string Name => "UPCitemdb";
@@ -35,7 +39,7 @@ public sealed partial class UpcItemDb(HttpClient http) : IReleaseSource
         (List<Release> tapes, int next) = await AskAsync(search, true, cancel);
         if (tapes.Count == 0 && next > 0)
         {
-            // A page has only five products, and some are shirts and posters.
+            // A page has only a few products, and some are shirts and posters.
             tapes.AddRange((await AskAsync($"{search}&offset={next}", true, cancel)).Tapes);
         }
 
@@ -78,7 +82,7 @@ public sealed partial class UpcItemDb(HttpClient http) : IReleaseSource
         bool mistaken = CatalogueNumber().Match(listing) is { Success: true } number
             && !barcode.Contains(number.Groups[1].Value, StringComparison.Ordinal);
         bool isUsTape = listing.Contains("vhs", StringComparison.OrdinalIgnoreCase) && !NotUsTape().IsMatch(listing);
-        if (tapesOnly && (studio is null || mistaken || !isUsTape))
+        if (tapesOnly && (mistaken || !isUsTape || !Studios.IsValid(barcode) || !Studios.IsAmerican(barcode) || Merchandise().IsMatch(listing)))
         {
             return null;
         }
@@ -93,7 +97,24 @@ public sealed partial class UpcItemDb(HttpClient http) : IReleaseSource
 
     private async Task<(List<Release> Tapes, int Next)> AskAsync(string address, bool tapesOnly, CancellationToken cancel)
     {
+        DateTimeOffset from = tapesOnly ? _searchesFrom : _lookupsFrom;
+        if (from > _clock.GetUtcNow())
+        {
+            throw new LimitReachedException(from);
+        }
+
         using HttpResponseMessage answer = await http.GetAsync(new Uri(address), cancel);
+        if ((answer.StatusCode == HttpStatusCode.TooManyRequests || Number(answer, "X-RateLimit-Remaining") == 0)
+            && Number(answer, "X-RateLimit-Reset") is { } reset)
+        {
+            from = DateTimeOffset.FromUnixTimeSeconds(reset);
+            (_searchesFrom, _lookupsFrom) = tapesOnly ? (from, _lookupsFrom) : (_searchesFrom, from);
+            if (answer.StatusCode == HttpStatusCode.TooManyRequests && from > _clock.GetUtcNow())
+            {
+                throw new LimitReachedException(from);
+            }
+        }
+
         if (answer.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.BadRequest)
         {
             return ([], 0); // Also how it answers a number that is not a valid barcode.
@@ -117,6 +138,13 @@ public sealed partial class UpcItemDb(HttpClient http) : IReleaseSource
         int next = json.RootElement.TryGetProperty("offset", out JsonElement offset) && offset.TryGetInt32(out int n) ? n : 0;
         return (tapes, next);
     }
+
+    private static long? Number(HttpResponseMessage answer, string header) =>
+        answer.Headers.TryGetValues(header, out IEnumerable<string>? values)
+        && long.TryParse(values.First(), NumberStyles.None, CultureInfo.InvariantCulture, out long number) ? number : null;
+
+    [GeneratedRegex(@"\b(t-?shirt|shirt|tee|hoodie|poster|mug|sticker|magnet|print|canvas|toy|plush|figure|book|soundtrack|cd|notebook|keychain|pillow|blanket|case only|box only|empty)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex Merchandise();
 
     [GeneratedRegex(@"\([^)]*\)?|\[[^\]]*\]?")]
     private static partial Regex Brackets();

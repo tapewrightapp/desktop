@@ -22,7 +22,8 @@ public sealed class App : Application
                 Option(desktop.Args, "--library") ?? Path.Combine(AppSettings.Home, "library.db"),
                 Path.Combine(AppContext.BaseDirectory, "movies.db"),
                 new UpcItemDb(http),
-                new MusicBrainz(http));
+                new MusicBrainz(http),
+                new FrenchLibrary(http));
             var conversions = new ConversionsViewModel(Option(desktop.Args, "--home") ?? AppSettings.Home, library);
             desktop.MainWindow = new MainWindow(library, conversions)
             {

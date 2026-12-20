@@ -35,6 +35,5 @@ Viewing copy, 90 seconds of film, compared with the picture before compression:
 | x264 slow, CRF 18 | 16.6 s | 3.7 Mbit/s | 96.8 |
 | H.264 NVENC p7, CQ 19 | 11.2 s | 3.4 Mbit/s | 96.5 |
 
-The difference is not visible. The processor is the default because it scores slightly higher and needs no
-particular card. NVIDIA cards are an option that saves about a third of the time. Rebuilding the film
-frames takes most of the rest, and runs on the processor either way.
+The difference is not visible. Copies made while recording use the processor, where time does not matter.
+Finished recordings use an NVIDIA card if there is one. See [how tapes are converted](0008-converting-tapes.md).

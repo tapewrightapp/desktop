@@ -13,13 +13,16 @@ Based on [Keep a Changelog](https://keepachangelog.com), using [Semantic Version
   sound. An app can read them, and cannot slow the recording down.
 - Simulated tape faults, for testing without a VCR.
 - Record screen with live picture, sound meters, timeline and diagnostics, following a separate
-  recorder. It records simulated tapes for now.
+  recorder. It records from the card, or a simulated tape.
 - Optional listening while recording. It plays a copy, so it cannot disturb the recording.
 - Library of the tapes you own or want, showing which are recorded and verified, with a daily backup.
 - Several copies of one film, each with its own release year, barcode and shelf.
 - Lossless masters, checked frame by frame against the recording, and cropped 24 fps Plex copies of movies,
-  with or without the previews.
-  Both are commands of the recorder for now.
+  with or without the previews. Both are made while the tape records.
+- Blank ends are left out, the start of the movie is found, and every copy is checked against the tape for
+  timing and corrected if needed.
+- Conversions screen with every step, its speed and the time left, and optional details.
+- Less certain VHS editions and tapes sold in France, shown only if asked for.
 - Barcode scanning that remembers each tape, VHS editions with studio barcodes for each film, and export to a spreadsheet.
 - Film search with 194,000 titles that works offline, and file names that Plex matches exactly.
 - Covers drawn by the app, or your own pictures.
