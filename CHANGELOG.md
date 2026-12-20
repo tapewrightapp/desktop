@@ -4,6 +4,8 @@ Based on [Keep a Changelog](https://keepachangelog.com), using [Semantic Version
 
 ## [Unreleased]
 
+## [0.1.0-alpha.1] - 2026-12-19
+
 ### Added
 
 - Audio instruments: loudness to EBU R 128, true peak, waveform, spectrum, phase correlation, DC offset, clicks and dropouts.
