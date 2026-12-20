@@ -23,6 +23,18 @@ public enum TapeFaults
 /// <summary>A generated tape, so the recorder can be tested without a VCR.</summary>
 public static class SimulatedTape
 {
+    /// <summary>Returns ffmpeg input arguments that play an earlier recording as if it were a tape, then a VCR's blue screen.</summary>
+    public static IReadOnlyList<string> Replay(string recording)
+    {
+        return
+        [
+            "-re", "-f", "lavfi", "-i",
+            $"movie={FilterPath.Escape(Path.GetFullPath(recording))}:s=dv+da[tape][sound];[tape]fps=30000/1001,format=yuyv422[picture];" +
+            "color=0x00007A:size=720x480:rate=30000/1001,format=yuyv422[blue];[picture][blue]concat=n=2:v=1:a=0[out0];" +
+            "[sound]aresample=48000,aformat=channel_layouts=stereo,apad[out1]",
+        ];
+    }
+
     /// <summary>Returns ffmpeg input arguments for a moving picture, then a VCR's blue screen.</summary>
     public static IReadOnlyList<string> Input(int pictureSeconds, TapeFaults faults = TapeFaults.None)
     {

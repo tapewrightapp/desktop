@@ -42,7 +42,7 @@ public sealed partial class StepItem(string name) : ObservableObject
         {
             StepState.Waiting => "Waiting",
             StepState.Done => step.Result ?? "Done",
-            StepState.Failed => "Failed",
+            StepState.Failed => step.Result is { } reason ? $"Failed. {reason}" : "Failed",
             _ when isRecording => behind < TimeSpan.FromSeconds(20) ? "Keeping up with the tape" : $"{JobItem.Length(behind)} behind the tape",
             _ => Percent.ToString("0", c) + "%",
         };

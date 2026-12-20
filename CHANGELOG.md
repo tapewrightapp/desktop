@@ -19,11 +19,22 @@ Based on [Keep a Changelog](https://keepachangelog.com), using [Semantic Version
   used. A download is only offered if none of them works. Settings shows which one is in use.
 - The FFmpeg that Tapewright offers now has every codec, also the fast AV1 encoder, and is a smaller download. Codecs that
   the FFmpeg in use does not have cannot be chosen, and a choice it cannot make is replaced and explained.
+- A tape that is added to the library is ready to record at once, and each tape has a button to record it. The Record screen
+  helps to find the film, shows the disk space before a recording starts, and leads to the files when it ends.
+- A tape that does not fit on the disk is mentioned before the recording starts, with a button to use the disk with the most
+  room. The hours left now count the master and copies too.
+- Finished copies have a Watch button, and a step that fails says why.
+- A conversion that was cut short can be tried again, even if its master was already finished.
+- Large collections open quickly, because 120 tapes are shown at a time.
+- Files that cannot be converted are explained in plain words.
 - An installed app keeps its library beside the tapes, so that removing the app does not delete it, and takes over the
   library of the portable one.
 
 ### Fixed
 
+- Films with an apostrophe in their title, such as "Simba's Pride", could not be converted.
+- A fade could make the upscaled copy fail its A/V sync check, although it was in sync.
+- FFmpeg went on in the background if a conversion was ended by force.
 - The window could not be moved by its title bar, and its edges were hard to grab.
 - The licence texts of Avalonia, the Inter typeface, SQLite and three more libraries were named but not included.
 - The checksum file could not be read by `sha256sum`.

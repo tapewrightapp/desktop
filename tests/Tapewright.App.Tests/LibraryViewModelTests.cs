@@ -77,6 +77,32 @@ public sealed class LibraryViewModelTests : IDisposable
     }
 
     [Fact]
+    public void A_large_collection_is_shown_in_parts()
+    {
+        for (int i = 0; i < 130; i++)
+        {
+            Add($"Tape {i}");
+        }
+
+        Assert.Equal((120, "Show more (10 left)"), (_screen.Tapes.Count, _screen.MoreText));
+        _screen.ShowMoreCommand.Execute(null);
+        Assert.Equal((130, (string?)null), (_screen.Tapes.Count, _screen.MoreText));
+    }
+
+    [Fact]
+    public void A_new_tape_is_the_one_to_record()
+    {
+        var wanted = new List<(string, bool)>();
+        _screen.RecordWanted += (tape, now) => wanted.Add((tape.Title, now));
+        Add("Mulan 1998");
+        _screen.Selected!.Owned = false;
+        _screen.RecordCommand.Execute(null);
+
+        Assert.Equal([("Mulan", false), ("Mulan", true)], wanted);
+        Assert.True(_screen.Selected.Owned);
+    }
+
+    [Fact]
     public void Details_are_saved_at_once()
     {
         Add("Aladdin 1992");

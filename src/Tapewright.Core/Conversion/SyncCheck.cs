@@ -43,7 +43,7 @@ public static class SyncCheck
         double[] offsets = new double[copy.Count];
         Parallel.For(0, copy.Count, i => offsets[i] = PictureOffset(tape, copy, i, from.TotalSeconds));
 
-        // A still picture matches everywhere, so only stretches with some movement count.
+        // A still picture matches everywhere, and so does a fade once its brightness is left out, so only stretches with some movement count.
         double[] places = [.. Enumerable.Range(0, copy.Count)
             .Where(i => !double.IsNaN(offsets[i]))
             .GroupBy(i => (int)(copy.Times[i] / 10))
@@ -60,23 +60,38 @@ public static class SyncCheck
         // At 59.94 frames a second, a film's frames are each shown two or three times in a row.
         int near = copy.Count > 1 && copy.Times[1] - copy.Times[0] < 0.025 ? 3 : 1;
         if (frame < near || frame >= copy.Count - near
-            || Fingerprints.Difference(copy[frame], copy[frame - near]) < 1.5
-            || Fingerprints.Difference(copy[frame], copy[frame + near]) < 1.5)
+            || Fingerprints.DifferenceInShape(copy[frame], copy[frame - near]) < 1.5
+            || Fingerprints.DifferenceInShape(copy[frame], copy[frame + near]) < 1.5)
         {
             return double.NaN;
         }
 
-        double time = from + copy.Times[frame], best = double.MaxValue, offset = double.NaN;
-        for (int i = tape.IndexAt(time - Search); i < tape.Count && tape.Times[i] < time + Search; i++)
+        double time = from + copy.Times[frame], best = double.MaxValue, at = 0;
+        int first = tape.IndexAt(time - Search), last = first;
+        for (; last < tape.Count && tape.Times[last] < time + Search; last++)
         {
-            double difference = Fingerprints.Difference(copy[frame], tape[i]);
+            double difference = Fingerprints.DifferenceInShape(copy[frame], tape[last]);
             if (difference < best)
             {
-                (best, offset) = (difference, (tape.Times[i] - time) * 1000);
+                (best, at) = (difference, tape.Times[last]);
             }
         }
 
-        return best < 12 ? offset : double.NaN;
+        if (best >= 12)
+        {
+            return double.NaN;
+        }
+
+        // Slow or dim pictures can match several moments almost as well. Those tell nothing about time.
+        for (int i = first; i < last; i++)
+        {
+            if (Math.Abs(tape.Times[i] - at) > 0.06 && Fingerprints.DifferenceInShape(copy[frame], tape[i]) < (best * 1.5) + 0.3)
+            {
+                return double.NaN;
+            }
+        }
+
+        return (at - time) * 1000;
     }
 
     // Slides two seconds of the copy along the tape, once a minute, and returns the worst offset.

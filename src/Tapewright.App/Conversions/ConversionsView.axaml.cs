@@ -18,6 +18,14 @@ public sealed partial class ConversionsView : UserControl
         }
     }
 
+    private async void OnWatch(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: JobItem { ToWatch: { } copy } } && TopLevel.GetTopLevel(this) is { } window)
+        {
+            await window.Launcher.LaunchFileInfoAsync(new FileInfo(copy));
+        }
+    }
+
     private async void OnConvert(object? sender, RoutedEventArgs e)
     {
         if (TopLevel.GetTopLevel(this) is { } window

@@ -34,7 +34,7 @@
   </UserControl.Styles>
 
   <Grid ColumnDefinitions="*,328" ColumnSpacing="32" Margin="24,4,32,22">
-    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*">
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*,Auto">
       <TextBox x:Name="Search" Text="{Binding Query}" PlaceholderText="Find a film, or scan a barcode" FontSize="17" Height="52"
                Padding="18,0" VerticalContentAlignment="Center" CornerRadius="12" BorderThickness="1"
                AutomationProperties.Name="Find a film or tape">
@@ -103,6 +103,8 @@
           </DataTemplate>
         </ListBox.ItemTemplate>
       </ListBox>
+      <Button Grid.Row="5" Content="{Binding MoreText}" Command="{Binding ShowMoreCommand}" HorizontalAlignment="Center" Margin="0,10,0,0"
+              IsVisible="{Binding MoreText, Converter={x:Static ObjectConverters.IsNotNull}}" />
       <TextBlock Grid.Row="4" Classes="soft" Text="{Binding EmptyText}" FontSize="16" IsVisible="{Binding IsEmpty}"
                  HorizontalAlignment="Center" VerticalAlignment="Center" />
     </Grid>
@@ -113,6 +115,8 @@
           <c:Cover Title="{Binding Title}" Year="{Binding Year}" Picture="{Binding Picture}" Width="160" Height="240" HorizontalAlignment="Left" />
           <TextBlock Text="{Binding Title}" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,18,0,0" />
           <TextBlock Classes="soft" Text="{Binding Details}" Margin="0,4,0,14" />
+          <Button Classes="primary" Content="Record this tape" Margin="0,0,0,12"
+                  Command="{Binding #View.((l:LibraryViewModel)DataContext).RecordCommand}" />
           <CheckBox Content="I own this tape" IsChecked="{Binding Owned}" />
           <Grid ColumnDefinitions="*,Auto">
             <CheckBox Content="Recorded" IsChecked="{Binding IsRecorded, Mode=OneWay}"
@@ -139,7 +143,7 @@
           </StackPanel>
           <StackPanel DataContext="{Binding #View.DataContext}" x:DataType="l:LibraryViewModel" Margin="0,12,0,0"
                       IsVisible="{Binding EditionStatus, Converter={x:Static ObjectConverters.IsNotNull}}">
-            <TextBlock Classes="soft" Text="{Binding EditionStatus}" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,6" />
+            <TextBlock Classes="soft" Text="{Binding EditionStatus}" ToolTip.Tip="{Binding EditionProblems}" Background="Transparent" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,6" />
             <ItemsControl ItemsSource="{Binding Editions}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="lib:Release">

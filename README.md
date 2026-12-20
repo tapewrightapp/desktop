@@ -67,7 +67,7 @@ dotnet test
 dotnet run --project src/Tapewright.App
 ```
 
-The first run offers to download FFmpeg. Choose "Simulated tape" to try recording without a VCR.
+The first run looks for FFmpeg, and offers to download it if there is none that works. Choose "Simulated tape" to try recording without a VCR.
 
 The upscaler is optional. `pwsh tools/get-upscaler.ps1` fetches its parts (18 MB, needs Python) before building.
 

@@ -155,9 +155,10 @@ internal sealed class ConversionStep(string name, ConversionProgress progress)
             _state = StepState.Done;
             progress.Log($"{name}: {_result} ({_clock.Elapsed:h\\:mm\\:ss})");
         }
-        catch
+        catch (Exception problem)
         {
             _state = StepState.Failed;
+            _result = problem is OperationCanceledException ? null : problem.Message.Split('\n')[0].Trim();
             throw;
         }
         finally

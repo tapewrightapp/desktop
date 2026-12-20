@@ -18,6 +18,10 @@ internal static class RecorderLauncher
     public static Process StartRecording(string liveName, CaptureProfile source, string output, bool stopAtEnd, Core.Conversion.EncodingOptions encoding) =>
         Start([
             "--output", output, "--live", liveName, "--encoding", encoding.ToJson(),
+#if DEBUG
+            // Lets the whole flow be tried with an earlier recording in place of a VCR.
+            .. Environment.GetEnvironmentVariable("TAPEWRIGHT_REPLAY") is { } earlier ? ["--replay", earlier, "--stop-after-blank-seconds", "10"] : (string[])[],
+#endif
             "--video", source.VideoDevice, "--sound", source.AudioDevice, "--pixel-format", source.PixelFormat,
             .. source.Socket is { } pin ? ["--socket", pin.ToString(CultureInfo.InvariantCulture)] : (string[])[],
             .. stopAtEnd ? (string[])[] : ["--stop-after-blank-seconds", "0", "--max-minutes", "0"],

@@ -30,7 +30,7 @@ public sealed record FilmMatch(Film Film, int Copies)
 /// <summary>The user's tapes, and the films they can add.</summary>
 public sealed partial class LibraryViewModel : ObservableObject, IDisposable
 {
-    private const int MostMatches = 6;
+    private const int MostMatches = 6, MostTapes = 120;
 
     private static readonly TimeSpan Pause = TimeSpan.FromSeconds(0.6);
 
@@ -40,9 +40,13 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     private readonly ReleaseSearch _online;
     private readonly bool _ready;
     private Release? _identified;
+    private int _shown = MostTapes;
 
     /// <summary>Gets or sets the user's choices. Without them, everything is on.</summary>
     internal SettingsViewModel? Settings { get; set; }
+
+    /// <summary>Happens when a tape should be the one to record. The second value says whether to go there now.</summary>
+    internal event Action<Tape, bool>? RecordWanted;
 
     /// <summary>Gets how many tapes there are.</summary>
     internal int Count => _all.Count;
@@ -94,12 +98,20 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial string? EditionStatus { get; set; }
 
+    /// <summary>Gets or sets which sources did not answer, and why.</summary>
+    [ObservableProperty]
+    public partial string? EditionProblems { get; set; }
+
     /// <summary>Gets or sets the button that shows <see cref="LessCertain"/>, if there are any.</summary>
     [ObservableProperty]
     public partial string? LessCertainText { get; set; }
 
     [ObservableProperty]
     public partial bool CanLookAbroad { get; set; }
+
+    /// <summary>Gets or sets the button that lists more tapes, if there are more.</summary>
+    [ObservableProperty]
+    public partial string? MoreText { get; set; }
 
     public bool HasSelected => Selected is not null;
 
@@ -309,7 +321,9 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         };
         EditionStatus = Editions.Count > 0
             ? "Which one is yours? Match the barcode on the box."
-            : string.Join(" ", [.. results.Problems, "No edition found. Type or scan the barcode on the box."]);
+            : results.Problems.Count == 0 ? "No VHS edition found. You can type or scan the barcode on the box."
+            : "No VHS edition found yet, because some of the sources are busy. You can type or scan the barcode on the box, or leave it for later.";
+        EditionProblems = results.Problems.Count == 0 ? null : string.Join('\n', results.Problems);
     }
 
     private void ClearEditions()
@@ -318,7 +332,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         LessCertain.Clear();
         LessCertainText = null;
         CanLookAbroad = false;
-        EditionStatus = null;
+        EditionStatus = EditionProblems = null;
     }
 
     [RelayCommand]
@@ -331,6 +345,16 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         {
             (string title, int? year) = FilmCatalogue.SplitYear(Query);
             Added(_library.Add(title, year, NewBarcode));
+        }
+    }
+
+    [RelayCommand]
+    private void Record()
+    {
+        if (Selected is { } item)
+        {
+            item.Owned = true; // It is in the VCR.
+            RecordWanted?.Invoke(item.Tape, true);
         }
     }
 
@@ -374,8 +398,16 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         Selected = Tapes.FirstOrDefault();
     }
 
+    [RelayCommand]
+    private void ShowMore()
+    {
+        _shown += MostTapes;
+        Refresh();
+    }
+
     partial void OnQueryChanged(string value)
     {
+        _shown = MostTapes;
         Matches.Clear();
         if (value.Trim().Length > 1 && _catalogue is not null)
         {
@@ -391,7 +423,11 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         Refresh();
     }
 
-    partial void OnFilterChanged(TapeFilter value) => Refresh();
+    partial void OnFilterChanged(TapeFilter value)
+    {
+        _shown = MostTapes;
+        Refresh();
+    }
 
     partial void OnSelectedChanged(TapeItem? value)
     {
@@ -440,6 +476,8 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         {
             Selected.Use(scanned);
         }
+
+        RecordWanted?.Invoke(Selected.Tape, false);
     }
 
     private void Reload(TapeItem item)
@@ -454,10 +492,14 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         string typed = FilmCatalogue.SplitYear(Query).Title;
         TapeItem? selected = Selected;
         Tapes.Clear();
-        foreach (TapeItem item in _all.Where(t => Shows(t) && t.Title.Contains(typed, StringComparison.CurrentCultureIgnoreCase)))
+        TapeItem[] found = [.. _all.Where(t => Shows(t) && t.Title.Contains(typed, StringComparison.CurrentCultureIgnoreCase))];
+        foreach (TapeItem item in found.Take(_shown))
         {
             Tapes.Add(item);
         }
+
+        // Drawing thousands of covers at once takes many seconds.
+        MoreText = found.Length > _shown ? string.Create(CultureInfo.CurrentCulture, $"Show more ({found.Length - _shown:N0} left)") : null;
 
         if (selected is not null && _all.Contains(selected))
         {

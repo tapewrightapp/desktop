@@ -44,7 +44,7 @@ To change the price, change the variable.
 **Description.** The first paragraph must stay first, because Store policy 10.2.4 wants dependencies there:
 
 > Needs a VCR and a USB video capture device, which are not included. Tapewright also uses FFmpeg, a separate free
-> program. It offers to download it when you first start, and asks before doing so.
+> program. If you do not have it, Tapewright offers to download it when you first start, and asks before doing so.
 >
 > Tapewright records VHS tapes on your PC. Connect the VCR, press Play, and it makes a lossless recording, checks every
 > frame, and can make a smaller copy for watching. Your recordings stay on your computer.

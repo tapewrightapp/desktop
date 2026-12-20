@@ -16,7 +16,7 @@ namespace Tapewright.App;
 
 public sealed partial class MainWindow : Window
 {
-    private const string PressPlay = "Press Play to see the tape";
+    private const string PressPlay = "Press Play on the VCR, then Play below to watch";
 
     private readonly LivePicture[] _pictures = [new(), new()];
     private readonly SoundPlayer _player = new();
@@ -47,6 +47,14 @@ public sealed partial class MainWindow : Window
         {
             encoding.ShowAvailable();
             conversions.Settings.CanUseNvidia = Tapewright.App.Live.RecorderLauncher.Ffmpeg.Current?.Has("hevc_nvenc|h264_nvenc|av1_nvenc") != false;
+        };
+        library.RecordWanted += (tape, goThere) =>
+        {
+            Model.Choose(tape);
+            if (goThere)
+            {
+                RecordTab.IsChecked = true;
+            }
         };
         Question.Ask(conversions.Settings.Statistics);
         Settings.Ffmpeg.DataContext = setup;
@@ -177,6 +185,14 @@ public sealed partial class MainWindow : Window
             Grips.IsVisible = WindowState == WindowState.Normal;
         }
     }
+
+    private void OnFindFilm(object? sender, RoutedEventArgs e)
+    {
+        LibraryTab.IsChecked = true;
+        Dispatcher.UIThread.Post(Library.StartSearch, DispatcherPriority.Background); // Once it is visible.
+    }
+
+    private void OnSeeFiles(object? sender, RoutedEventArgs e) => ConversionsTab.IsChecked = true;
 
     private async void OnChooseFfmpeg(object? sender, RoutedEventArgs e)
     {

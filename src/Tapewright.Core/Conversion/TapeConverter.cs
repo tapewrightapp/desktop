@@ -48,6 +48,9 @@ public sealed record ConversionRequest(string Recording, string Folder, string N
     /// <summary>Gets a value indicating whether finished copies may be replaced, to move where the movie starts. The master is never touched.</summary>
     public bool Replace { get; init; }
 
+    /// <summary>Gets a value indicating whether an earlier attempt was cut short. What it finished is made again and replaced.</summary>
+    public bool IsRetry { get; init; }
+
     /// <summary>Gets a value indicating whether an NVIDIA card may be used.</summary>
     public bool UseNvidia { get; init; } = true;
 
@@ -100,7 +103,9 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
             return;
         }
 
-        if (new[] { master, whole, movie, large }.FirstOrDefault(File.Exists) is { } existing)
+        // A file older than the recording cannot come from an earlier attempt, so it is never replaced.
+        DateTime since = request.IsRetry ? File.GetCreationTimeUtc(request.Recording) : DateTime.MaxValue;
+        if (new[] { master, whole, movie, large }.FirstOrDefault(f => File.Exists(f) && File.GetLastWriteTimeUtc(f) < since) is { } existing)
         {
             throw new IOException($"{existing} already exists. Nothing was changed.");
         }
@@ -211,7 +216,7 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
         }
         finally
         {
-            Directory.Delete(work, recursive: true);
+            await DeleteAsync(work);
         }
     }
 
@@ -249,7 +254,23 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
         }
         finally
         {
-            Directory.Delete(work, recursive: true);
+            await DeleteAsync(work);
+        }
+    }
+
+    // A program that was just stopped can hold on to its files for a moment.
+    private static async Task DeleteAsync(string folder)
+    {
+        for (int i = 0; i < 20 && Directory.Exists(folder); i++)
+        {
+            try
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+            catch (Exception problem) when (problem is IOException or UnauthorizedAccessException)
+            {
+                await Task.Delay(250);
+            }
         }
     }
 
@@ -377,7 +398,7 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
                         "Telling film from video",
                         [
                             "-ss", Seconds(((n + 0.5) * length / FilmCheck.Places) - (piece / 2)), "-t", Seconds(piece), "-i", request.Recording, "-map", "0:v",
-                            "-filter:v", FilmCheck.Filter(ForFilter(name)),
+                            "-filter:v", FilmCheck.Filter(FilterPath.Escape(name)),
                             "-fps_mode:v", "passthrough", "-enc_time_base:v", "1/90000", "-f", "null", "-",
                         ],
                         idle: _gentle,
@@ -404,8 +425,6 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
         }
 
         // Filters give ":" a meaning of its own.
-        private static string ForFilter(string path) => path.Replace('\\', '/').Replace(":", "\\\\:", StringComparison.Ordinal);
-
         private async Task MakePictureAgainAsync(bool byTheClock, ConversionStep step)
         {
             File.Delete(At("picture.mkv"));
@@ -601,7 +620,7 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
                 [
                     .. made is null ? Input() : ["-f", "matroska", "-i", "pipe:0"],
                     "-map", "0:a", .. Encoding.AudioArguments(SteadySound), "-f", "matroska", At("sound.mka"),
-                    "-map", "0:a", "-filter:a", $"{SteadySound},{SoundSides.Filter(ForFilter(At("sides.txt")))}", "-ac", "1", "-ar", SyncRate, "-f", "s16le", At("tape.sound"),
+                    "-map", "0:a", "-filter:a", $"{SteadySound},{SoundSides.Filter(FilterPath.Escape(At("sides.txt")))}", "-ac", "1", "-ar", SyncRate, "-f", "s16le", At("tape.sound"),
                 ],
                 null,
                 made ?? (_live ? request.Recording : null),
@@ -642,7 +661,7 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
 
             await makeSound; // It reads the same file.
             Directory.CreateDirectory(Path.GetDirectoryName(master)!);
-            File.Move(made, master);
+            File.Move(made, master, request.IsRetry);
             progress.AddFile(master);
             return $"all {frames:N0} frames and the sound match the recording";
         });
@@ -868,7 +887,7 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
                     }
 
                     Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
-                    File.Move(made, copy, request.Replace);
+                    File.Move(made, copy, request.Replace || request.IsRetry);
                     _starts[Path.GetFileName(copy)] = _cutAt;
                     progress.AddFile(copy);
                     results.Add(sync.Places > 0 ? Describe(sync) : Has(Extras.CheckTiming) ? "too little movement to measure" : "not checked");
@@ -895,7 +914,7 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
                         throw new InvalidDataException($"Audio and video do not stay in sync ({Describe(sync)}), so it was not kept.");
                     }
 
-                    File.Move(Copy, large, request.Replace);
+                    File.Move(Copy, large, request.Replace || request.IsRetry);
                     progress.AddFile(large);
                     _starts[Path.GetFileName(large)] = _cutAt;
                     return _copies[Path.GetFileName(large)] = sync.Places > 0 ? Describe(sync) : Has(Extras.CheckTiming) ? "too little movement to measure" : "not checked";

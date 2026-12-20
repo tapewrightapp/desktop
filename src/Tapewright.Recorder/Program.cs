@@ -8,6 +8,7 @@ using Tapewright.Recorder;
 const long StopBelowFreeBytes = 5L << 30;
 TimeSpan longestWait = TimeSpan.FromSeconds(15);
 
+string? replay = null;
 string? output = null, ffmpeg = "ffmpeg", liveName = null, recording = null, master = null, backup = null, status = null;
 TimeSpan? movieStart = null;
 int? movieMinutes = null;
@@ -15,7 +16,7 @@ long? tapeId = null;
 var copies = ViewingCopies.WholeTape;
 var extras = Extras.All;
 var encoding = new EncodingOptions();
-bool useNvidia = true, replace = false;
+bool useNvidia = true, replace = false, retry = false;
 var faults = TapeFaults.None;
 CaptureProfile source = CaptureProfile.GvUsb2Ntsc;
 int flatSeconds = 180, maxMinutes = 300, simulateSeconds = 0;
@@ -60,6 +61,7 @@ try
             case "--stop-after-blank-seconds": flatSeconds = int.Parse(value, CultureInfo.InvariantCulture); break;
             case "--max-minutes": maxMinutes = int.Parse(value, CultureInfo.InvariantCulture); break;
             case "--simulate-seconds": simulateSeconds = int.Parse(value, CultureInfo.InvariantCulture); break;
+            case "--replay": replay = Path.GetFullPath(value); break;
             case "--simulate-faults":
                 faults = Enum.TryParse(value, ignoreCase: true, out TapeFaults parsed)
                     ? parsed
@@ -78,6 +80,7 @@ try
             case "--encoding": encoding = EncodingOptions.FromJson(value); break;
             case "--movie-minutes": movieMinutes = int.Parse(value, CultureInfo.InvariantCulture); break;
             case "--movie-from": movieStart = TimeSpan.Parse(value, CultureInfo.InvariantCulture); break;
+            case "--retry": retry = bool.Parse(value); break;
             case "--replace": replace = bool.Parse(value); break;
             case "--nvidia": useNvidia = bool.Parse(value); break;
             case "--tape-id": tapeId = long.Parse(value, CultureInfo.InvariantCulture); break;
@@ -93,7 +96,7 @@ catch (Exception problem) when (problem is FormatException or ArgumentException)
     Console.Error.WriteLine(problem.Message);
     Console.Error.WriteLine(
         "Usage: tapewright-recorder --output tape.mkv [--ffmpeg path] [--stop-after-blank-seconds 180] " +
-        "[--max-minutes 300] [--live name] [--simulate-seconds 10] " +
+        "[--max-minutes 300] [--live name] [--simulate-seconds 10] [--replay tape.mkv] " +
         "[--simulate-faults MissingFrames,RepeatedFrames,SoundGap,SoundDrift] [--video name] [--sound name] [--pixel-format yuyv422] [--socket pin]\n" +
         "   or: tapewright-recorder --convert tape.mkv --output \"folder/The Movie (1994)\" [--copies WholeTape,MovieOnly] " +
         "[--movie-minutes 88] [--movie-from 00:11:00 [--replace true]] [--extras All|None|Master,TrimEnds,CheckTiming,CleanUp,Crop,Film,Upscale] [--nvidia false] [--encoding json] [--status file.json] [--ffmpeg path]\n" +
@@ -123,6 +126,7 @@ if (recording is not null)
             MovieMinutes = movieMinutes,
             MovieStart = movieStart,
             Replace = replace,
+            IsRetry = retry,
             UseNvidia = useNvidia,
             TapeId = tapeId,
             StatusFile = status,
@@ -137,9 +141,11 @@ if (File.Exists(output) || File.Exists(timingLog))
     return 2;
 }
 
+bool isSimulated = simulateSeconds > 0 || replay is not null;
+
 // Two recorders sharing the card would spoil both recordings.
-using IDisposable? card = simulateSeconds > 0 ? null : CaptureCard.Take();
-if (simulateSeconds == 0 && card is null)
+using IDisposable? card = isSimulated ? null : CaptureCard.Take();
+if (!isSimulated && card is null)
 {
     Console.Error.WriteLine("Another Tapewright recording is using the capture card.");
     return 3;
@@ -152,14 +158,14 @@ var start = new ProcessStartInfo(ffmpeg)
     RedirectStandardOutput = true,
     UseShellExecute = false,
 };
-IReadOnlyList<string> input = simulateSeconds > 0
+IReadOnlyList<string> input = replay is not null ? SimulatedTape.Replay(replay) : simulateSeconds > 0
     ? SimulatedTape.Input(simulateSeconds, faults)
     : FfmpegCaptureArguments.CardInput(source);
 bool stopping = false;
 string stopReason = "the recording ended unexpectedly";
 using var recorder = new Process { StartInfo = start };
 await using LiveView? live = liveName is null ? null : new LiveView(liveName, () => Stop("stopped by you"));
-string? cardSettings = simulateSeconds > 0 ? null : CaptureDevices.Ask(source.VideoDevice)?.Describe();
+string? cardSettings = isSimulated ? null : CaptureDevices.Ask(source.VideoDevice)?.Describe();
 if (cardSettings is not null)
 {
     Console.WriteLine($"Card: {cardSettings}");
@@ -322,6 +328,7 @@ return recorder.ExitCode == 0 && report.Frames > 0 ? 0 : 1;
 
 async Task<int> RunAsync(Func<TapeConverter, CancellationToken, Task> work)
 {
+    ChildPrograms.EndWithThisOne();
     using var cancel = new CancellationTokenSource();
     Console.CancelKeyPress += (_, e) =>
     {

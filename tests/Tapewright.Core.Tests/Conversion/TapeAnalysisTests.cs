@@ -108,6 +108,32 @@ public class TapeAnalysisTests
     }
 
     [Fact]
+    public void A_fade_says_nothing_about_time()
+    {
+        // Moves for ten seconds, then fades. The copy is a little brighter, as if the fade came later.
+        static Fingerprints Fading(int brighter)
+        {
+            Fingerprints moving = Moving(20, 1001 / 24000.0, t => t);
+            byte[] pictures = new byte[moving.Count * Fingerprints.Size];
+            for (int i = 0; i < moving.Count; i++)
+            {
+                double light = Math.Clamp(1 - ((moving.Times[i] - 12) / 2), 0, 1);
+                for (int pixel = 0; pixel < Fingerprints.Size; pixel++)
+                {
+                    pictures[(i * Fingerprints.Size) + pixel] = moving.Times[i] < 10 ? moving[i][pixel] : (byte)(light * (80 + brighter + (pixel % 5)));
+                }
+            }
+
+            return new Fingerprints(pictures, moving.Times);
+        }
+
+        SyncResult result = SyncCheck.Compare(Fading(0), Noise(20), Fading(12), Noise(20), TimeSpan.Zero);
+
+        Assert.True(result.IsGood);
+        Assert.Equal(1, result.Places);
+    }
+
+    [Fact]
     public void Finds_sound_out_of_time_with_the_tape()
     {
         Fingerprints tape = Moving(60, Frame, t => t), copy = Moving(40, Frame, t => t + 10);

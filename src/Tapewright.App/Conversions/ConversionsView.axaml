@@ -48,6 +48,7 @@
                     <TextBlock Classes="soft" Classes.attention="{Binding HasProblem}" Text="{Binding Summary}" TextWrapping="Wrap" />
                   </StackPanel>
                   <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
+                    <Button Content="Watch" IsVisible="{Binding CanWatch}" Click="OnWatch" ToolTip.Tip="Opens the finished copy in your video player. If it looks and sounds right, mark the tape as verified in the Library." />
                     <Button Content="Show in folder" IsVisible="{Binding HasFiles}" Click="OnShowFolder" />
                     <Button Content="Before/After" IsVisible="{Binding CanCompare}" ToolTip.Tip="Shows the same moment on the tape and in a finished copy."
                             Command="{Binding $parent[v:ConversionsView].((v:ConversionsViewModel)DataContext).CompareCommand}" CommandParameter="{Binding}" />

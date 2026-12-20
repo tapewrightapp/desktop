@@ -132,6 +132,12 @@ public sealed class Ffmpeg(string program, Action<string>? say = null)
 
             if (process.ExitCode != 0 || problem.Length > 0)
             {
+                if (Explain(problem) is { } plain)
+                {
+                    say?.Invoke($"{step} failed. {problem}");
+                    throw new InvalidDataException(plain);
+                }
+
                 throw new InvalidDataException($"{step} failed. {(problem.Length > 0 ? problem : $"ffmpeg ended with code 0x{process.ExitCode:X}.")}");
             }
 
@@ -177,6 +183,14 @@ public sealed class Ffmpeg(string program, Action<string>? say = null)
             }
         }
     }
+
+    /// <summary>Returns what a common problem means, or null if it is not one of those.</summary>
+    internal static string? Explain(string problem) =>
+        problem.Contains("matches no streams", StringComparison.Ordinal) ? "This file does not have both video and audio, so it cannot be converted."
+        : problem.Contains("Invalid data found when processing input", StringComparison.Ordinal) || problem.Contains("moov atom not found", StringComparison.Ordinal)
+            ? "This file cannot be read. It is damaged, or not a recording."
+        : problem.Contains("No space left on device", StringComparison.Ordinal) ? "The disk is full. Make room, and then try again."
+        : null;
 
     private static async Task FeedAsync(Process process, Feeder? feeder, Action<bool> waiting, CancellationToken cancel)
     {

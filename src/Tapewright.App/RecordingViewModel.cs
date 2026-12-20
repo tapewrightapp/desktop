@@ -16,9 +16,6 @@ public sealed record TapeChoice(Tape? Tape, string Text, bool IsSimulation = fal
 /// <summary>What the Record screen shows, taken from a recorder running separately.</summary>
 public sealed partial class RecordingViewModel(string liveName, LibraryViewModel library, ConversionsViewModel conversions) : ObservableObject
 {
-    // Measured on real tapes, for estimating how much more will fit.
-    private const double BytesPerHour = 25.8e9;
-
     private readonly LiveReadings _readings = new();
 
     /// <summary>Gets the user's choices.</summary>
@@ -32,7 +29,7 @@ public sealed partial class RecordingViewModel(string liveName, LibraryViewModel
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ButtonText), nameof(Status), nameof(Hint))]
-    [NotifyPropertyChangedFor(nameof(CanChoose))]
+    [NotifyPropertyChangedFor(nameof(CanChoose), nameof(NeedsName))]
     public partial bool IsRecording { get; set; }
 
     [ObservableProperty]
@@ -49,17 +46,24 @@ public sealed partial class RecordingViewModel(string liveName, LibraryViewModel
     public partial IReadOnlyList<TapeChoice> Choices { get; set; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Hint), nameof(Subtitle))]
+    [NotifyPropertyChangedFor(nameof(Hint), nameof(Subtitle), nameof(NeedsName))]
     [NotifyCanExecuteChangedFor(nameof(ToggleCommand))]
     public partial TapeChoice? Choice { get; set; }
 
     public bool CanChoose => !IsRecording;
 
+    /// <summary>Gets a value indicating whether to help with finding the film, so the files get its name.</summary>
+    public bool NeedsName => !IsRecording && Choice is { Tape: null, IsSimulation: false };
+
+    /// <summary>Gets or sets a value indicating whether a recording has just ended and its files are being made.</summary>
+    [ObservableProperty]
+    public partial bool HasFinished { get; set; }
+
     public string Subtitle => Choice switch
     {
         null => "Add your tape in the Library to name the files",
         { IsSimulation: true } => "A test pattern with planted faults",
-        { Tape: null } => "Named by date and time",
+        { Tape: null } => "Files will be named by date and time",
         { Tape: { Recorded: not null } } => "Already recorded. This makes another take.",
         { Tape: { Minutes: { } minutes } } => $"About {minutes} minutes",
         _ => "Not recorded yet",
@@ -149,11 +153,19 @@ public sealed partial class RecordingViewModel(string liveName, LibraryViewModel
             Settings.Statistics?.RecordingFinished(status, _card);
         }
 
+        HasFinished = status.Finished is not null && Choice?.IsSimulation != true && Settings.Current.MakesFiles;
         IsBusy = false;
         IsRecording = status.Finished is null;
-        Message = status.Finished is null ? null : $"Finished: {status.Finished}.";
+        Message = status.Finished is null ? null
+            : (status.Finished switch
+            {
+                "end of tape" => "The tape has ended, and the recording is complete.",
+                "stopped by you" => "You stopped the recording. Everything up to here is saved.",
+                string reason => $"The recording ended early: {reason}. Everything up to there is saved.",
+            })
+                + (HasFinished ? " Your files are being made now." : string.Empty);
         Position = status.Position;
-        PictureState = status.PictureSeen ? "Receiving" : "Waiting for the tape";
+        PictureState = status.Finished is not null ? "–" : status.PictureSeen ? "Receiving" : "Waiting for the tape";
         MissingFrames = status.MissingFrames.ToString(c);
         HasMissingFrames = status.MissingFrames != 0;
         double offset = Math.Abs(status.SoundMinusClockMs);
@@ -161,9 +173,59 @@ public sealed partial class RecordingViewModel(string liveName, LibraryViewModel
             ? $"{status.SoundGaps} {(status.SoundGaps == 1 ? "gap" : "gaps")}"
             : $"Within {Math.Max(1, Math.Ceiling(offset)).ToString("0", c)} ms";
         HasSoundProblem = status.SoundGaps > 0 || offset > 40;
-        SpaceLeft = $"About {(status.FreeBytes / BytesPerHour / Core.Conversion.EncodingOptions.RelativeSize(Settings.Encoding.Recording, forRecording: true)).ToString("0", c)} hours";
+        ShowSpace(status.FreeBytes);
         _readings.Update(status, loudest, darkest, brightest, skipped);
     }
+
+    /// <summary>Gets or sets what is wrong with where files go, before a recording starts.</summary>
+    [ObservableProperty]
+    public partial string? FolderProblem { get; set; }
+
+    /// <summary>Gets or sets the button that uses a disk with more room, if there is one.</summary>
+    [ObservableProperty]
+    public partial string? RoomierText { get; set; }
+
+    [RelayCommand]
+    private void UseRoomierFolder()
+    {
+        if (conversions.RoomierFolder(Choice?.Tape?.Minutes) is { } better)
+        {
+            Settings.Folder = better.Folder;
+            Message = null;
+            CheckSpace();
+        }
+    }
+
+    partial void OnChoiceChanged(TapeChoice? value) => CheckSpace();
+
+    /// <summary>Looks whether the chosen tape fits, so that nobody finds out after rewinding it.</summary>
+    internal void CheckSpace()
+    {
+        if (IsRecording)
+        {
+            return;
+        }
+
+        int? minutes = Choice?.Tape?.Minutes;
+        ShowSpace(conversions.FreeBytes);
+        FolderProblem = Choice?.IsSimulation == true ? null : conversions.SpaceProblem(minutes);
+        RoomierText = FolderProblem is not null && conversions.RoomierFolder(minutes) is { } better ? $"Save to {better.Folder} ({better.Free / 1e9:N0} GB free)" : null;
+    }
+
+    /// <summary>Makes this the tape to record, unless another one is being recorded.</summary>
+    internal void Choose(Tape tape)
+    {
+        if (!IsRecording && !IsBusy)
+        {
+            RefreshChoices();
+            Choice = Choices.FirstOrDefault(c => c.Tape?.Id == tape.Id) ?? Choice;
+            Message = null;
+            HasFinished = false;
+        }
+    }
+
+    private void ShowSpace(long? bytes) => SpaceLeft = bytes is null ? "–"
+        : $"About {(bytes.Value / conversions.BytesPerHour).ToString("0.#", CultureInfo.CurrentCulture)} hours";
 
     /// <summary>Lists the tapes again, keeping the choice. Tapes still to record come first.</summary>
     internal void RefreshChoices()
@@ -184,6 +246,7 @@ public sealed partial class RecordingViewModel(string liveName, LibraryViewModel
         Choice = Choices.FirstOrDefault(c => chosen is not null && c.Tape?.Id == chosen)
             ?? Choices.FirstOrDefault(c => c.Tape is null && !first && chosen is null && c.IsSimulation == simulation)
             ?? Choices[0];
+        CheckSpace();
     }
 
     [RelayCommand]
@@ -233,6 +296,7 @@ public sealed partial class RecordingViewModel(string liveName, LibraryViewModel
 
             _readings.Clear();
             Message = null;
+            HasFinished = false;
             await LetGoOfCard();
             if (Choice?.IsSimulation == true)
             {
@@ -241,10 +305,10 @@ public sealed partial class RecordingViewModel(string liveName, LibraryViewModel
             }
             else
             {
-                if (conversions.SpaceProblem(Choice?.Tape?.Minutes) is { } problem)
+                if (conversions.SpaceProblem(Choice?.Tape?.Minutes) is not null)
                 {
                     IsBusy = false;
-                    Message = problem;
+                    CheckSpace(); // Says why.
                     Settings.Statistics?.RecordingFailed("noSpace", _card);
                     return;
                 }

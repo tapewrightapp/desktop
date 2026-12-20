@@ -55,6 +55,12 @@ public sealed partial class JobItem(string path) : ObservableObject
     /// <summary>Gets a value indicating whether a copy can be compared with the tape.</summary>
     public bool CanCompare => !IsWorking && Status?.Report?.Contents is not null && Tape is not null && Copies.Any();
 
+    /// <summary>Gets the copy to watch: the upscaled one if it was made, because it looks best on a large screen.</summary>
+    internal string? ToWatch => Copies.Select(c => c.Path).OrderByDescending(p => p.Contains("{edition-Upscaled}", StringComparison.Ordinal)).FirstOrDefault();
+
+    /// <summary>Gets a value indicating whether there is a finished copy to watch.</summary>
+    public bool CanWatch => !IsWorking && ToWatch is not null;
+
     /// <summary>Gets or sets what reads the pictures for <see cref="Picker"/>.</summary>
     internal TapePictures? Pictures { get; set; }
 
@@ -137,6 +143,7 @@ public sealed partial class JobItem(string path) : ObservableObject
 
         OnPropertyChanged(nameof(CanMoveStart));
         OnPropertyChanged(nameof(CanCompare));
+        OnPropertyChanged(nameof(CanWatch));
         OnPropertyChanged(nameof(StartText));
         OnPropertyChanged(nameof(CanCheck));
         OnPropertyChanged(nameof(CanDeleteRecording));

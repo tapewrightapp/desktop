@@ -9,6 +9,9 @@ public sealed partial class LibraryView : UserControl
 {
     public LibraryView() => InitializeComponent();
 
+    /// <summary>Puts the cursor where a title can be typed.</summary>
+    internal void StartSearch() => Search.Focus();
+
     private void OnFilter(object? sender, RoutedEventArgs e)
     {
         if (DataContext is LibraryViewModel model && sender is RadioButton { IsChecked: true, Name: { } name })

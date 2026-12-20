@@ -92,6 +92,7 @@
               </ComboBox.ItemTemplate>
             </ComboBox>
             <TextBlock Classes="soft" Text="{Binding Subtitle}" Margin="0,4,0,0" />
+            <Button Content="Find the film, to name them after it" IsVisible="{Binding NeedsName}" Click="OnFindFilm" FontSize="13" Margin="0,4,0,0" />
           </StackPanel>
 
           <StackPanel Grid.Row="1" Margin="0,22,0,0">
@@ -134,7 +135,7 @@
                   <TextBlock Classes="soft" Text="A/V sync" />
                   <TextBlock Grid.Column="1" Classes="value" Classes.attention="{Binding HasSoundProblem}" Text="{Binding SoundSync}" />
                 </Grid>
-                <Grid ColumnDefinitions="*,Auto">
+                <Grid ColumnDefinitions="*,Auto" Background="Transparent" ToolTip.Tip="Hours of tape that still fit, with the master and copies that are made from them.">
                   <TextBlock Classes="soft" Text="Disk space left" />
                   <TextBlock Grid.Column="1" Classes="value" Text="{Binding SpaceLeft}" />
                 </Grid>
@@ -154,9 +155,14 @@
           </Grid>
 
           <StackPanel Grid.Row="3" Spacing="12">
+            <StackPanel Spacing="8" IsVisible="{Binding CanChoose}">
+              <TextBlock Classes="attention" Text="{Binding FolderProblem}" FontSize="13" LineHeight="19" TextWrapping="Wrap" IsVisible="{Binding FolderProblem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              <Button Content="{Binding RoomierText}" Command="{Binding UseRoomierFolderCommand}" FontSize="13" IsVisible="{Binding RoomierText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            </StackPanel>
             <Button Classes="primary" Content="{Binding ButtonText}" Command="{Binding ToggleCommand}" />
             <TextBlock x:Name="CardWarning" x:DataType="w:WatchViewModel" Classes="attention" Text="{Binding CardWarning}" IsVisible="{Binding CardWarning, Converter={x:Static ObjectConverters.IsNotNull}}" FontSize="13" LineHeight="19" TextWrapping="Wrap" />
             <TextBlock Classes="soft" Text="{Binding Hint}" FontSize="13" LineHeight="19" TextWrapping="Wrap" />
+            <Button Content="See how your files are coming along" IsVisible="{Binding HasFinished}" Click="OnSeeFiles" FontSize="13" />
           </StackPanel>
         </Grid>
       </Grid>

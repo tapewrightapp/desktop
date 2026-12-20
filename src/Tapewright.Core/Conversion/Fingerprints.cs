@@ -49,6 +49,24 @@ public sealed class Fingerprints
         return at < 0 ? ~at : at;
     }
 
+    /// <summary>Returns how different two pictures are when both are made equally bright, from 0 to 255.</summary>
+    public static double DifferenceInShape(ReadOnlySpan<byte> a, ReadOnlySpan<byte> b)
+    {
+        int brighter = 0, sum = 0;
+        for (int i = 0; i < a.Length; i++)
+        {
+            brighter += a[i] - b[i];
+        }
+
+        brighter = (int)Math.Round((double)brighter / a.Length);
+        for (int i = 0; i < a.Length; i++)
+        {
+            sum += Math.Abs(a[i] - b[i] - brighter);
+        }
+
+        return (double)sum / a.Length;
+    }
+
     /// <summary>Returns how different two pictures are, from 0 to 255.</summary>
     public static double Difference(ReadOnlySpan<byte> a, ReadOnlySpan<byte> b)
     {

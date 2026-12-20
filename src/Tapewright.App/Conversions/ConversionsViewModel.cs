@@ -231,26 +231,64 @@ public sealed partial class ConversionsViewModel : ObservableObject
         return free;
     }
 
+    /// <summary>Gets how much room is left where files go, or null if that cannot be read.</summary>
+    internal long? FreeBytes
+    {
+        get
+        {
+            try
+            {
+                return new DriveInfo(Path.GetPathRoot(Path.GetFullPath(Folder))!).AvailableFreeSpace;
+            }
+            catch (Exception problem) when (problem is IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                return null;
+            }
+        }
+    }
+
+    /// <summary>Gets how much room an hour of tape takes, with everything that will be made from it.</summary>
+    internal double BytesPerHour
+    {
+        get
+        {
+            AppSettings choices = Settings.Current;
+            return (RecordingBytesPerHour * EncodingOptions.RelativeSize(choices.Encoding.Recording, forRecording: true)) + (!choices.MakesFiles ? 0
+                : (choices.Master ? RecordingBytesPerHour * EncodingOptions.RelativeSize(choices.Encoding.MasterVideo, forRecording: false) : 0)
+                    + (choices.WholeTape || choices.MovieOnly ? CopyBytesPerHour * (choices.Upscale ? 6 : 2) : 0));
+        }
+    }
+
+    // Previews add up to a quarter of an hour.
+    private double Needed(int? minutes) => ((minutes ?? 120) + 15) / 60.0 * BytesPerHour;
+
     /// <summary>Returns what is wrong if a tape would not fit on the disk, or null.</summary>
-    /// <param name="minutes">How long the movie is, if known.</param>
+    /// <param name="minutes">The length of the movie, if it is known.</param>
     public string? SpaceProblem(int? minutes)
     {
-        // Previews add up to a quarter of an hour. Everything that will be made needs room.
-        AppSettings choices = Settings.Current;
-        double perHour = (RecordingBytesPerHour * EncodingOptions.RelativeSize(choices.Encoding.Recording, forRecording: true)) + (!choices.MakesFiles ? 0
-            : (choices.Master ? RecordingBytesPerHour * EncodingOptions.RelativeSize(choices.Encoding.MasterVideo, forRecording: false) : 0) + (choices.WholeTape || choices.MovieOnly ? CopyBytesPerHour * (choices.Upscale ? 6 : 2) : 0));
-        double needed = ((minutes ?? 120) + 15) / 60.0 * perHour, free;
-        try
+        double needed = Needed(minutes);
+        return FreeBytes is not { } free ? $"{Folder} cannot be used. Is the disk connected?"
+            : free > needed ? null
+            : $"This tape needs about {needed / 1e9:0} GB in {Folder}, and {free / 1e9:0} GB is free. Make room, or choose another folder in Settings.";
+    }
+
+    /// <summary>Returns a folder on the disk with the most room, if the tape fits there and not where files go now.</summary>
+    internal (string Folder, long Free)? RoomierFolder(int? minutes)
+    {
+        if (SpaceProblem(minutes) is null)
         {
-            free = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(Folder))!).AvailableFreeSpace;
-        }
-        catch (Exception problem) when (problem is IOException or UnauthorizedAccessException or ArgumentException)
-        {
-            return $"{Folder} cannot be used. Is the disk connected?";
+            return null;
         }
 
-        return free > needed ? null
-            : $"This tape needs about {needed / 1e9:0} GB in {Folder}, and {free / 1e9:0} GB is free. Make room, or choose another folder in Settings.";
+        try
+        {
+            DriveInfo? best = DriveInfo.GetDrives().Where(d => d is { DriveType: DriveType.Fixed, IsReady: true }).MaxBy(d => d.AvailableFreeSpace);
+            return best is not null && best.AvailableFreeSpace > Needed(minutes) ? (Path.Combine(best.Name, "Tapewright"), best.AvailableFreeSpace) : null;
+        }
+        catch (Exception problem) when (problem is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     /// <summary>Returns where a new recording goes.</summary>
@@ -297,7 +335,13 @@ public sealed partial class ConversionsViewModel : ObservableObject
     [RelayCommand]
     private void Retry(JobItem job)
     {
+        // Whatever has this name already was made by the attempt that failed.
         string[] arguments = File.ReadAllLines(job.Path + ".args");
+        if (arguments[0] == "--convert" && !arguments.Contains("--retry"))
+        {
+            arguments = [.. arguments, "--retry", "true"];
+        }
+
         Clear(job);
         File.WriteAllLines(job.Path + ".args", arguments);
         Launch(new JobItem(job.Path) { Title = job.Title, Recording = RecordingOf(job.Path) }, arguments);
