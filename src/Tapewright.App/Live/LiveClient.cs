@@ -19,6 +19,12 @@ internal sealed class LiveClient(string name) : IAsyncDisposable
     /// <summary>Raised with a buffer that is reused, so it must be read before returning.</summary>
     public event Action<byte[]>? SoundReceived;
 
+    /// <summary>Returns whether a recorder with this name is running.</summary>
+    public static bool IsRunning(string name) => File.Exists(@"\\.\pipe\" + LiveFeed.Control(name));
+
+    /// <summary>Follows only the measurements, without taking the picture and sound from the window.</summary>
+    public void StartStatus() => _running = Task.Run(() => FollowAsync(LiveFeed.Status(name), ReadStatusAsync));
+
     public void Start() => _running = Task.WhenAll(
         Task.Run(() => FollowAsync(LiveFeed.Status(name), ReadStatusAsync)),
         Task.Run(() => FollowAsync(LiveFeed.Picture(name), p => ReadBlocksAsync(p, LiveFeed.PictureBytes, b => PictureReceived?.Invoke(b)))),

@@ -98,7 +98,6 @@ public sealed partial class MainWindow : Window
                 Picture.Clear();
             }
         };
-        SoundSwitch.DataContext = _watching;
         _watching.PropertyChanged += (_, _) => Hear();
         KeyDown += OnKey;
         var sampleTimer = new DispatcherTimer(TimeSpan.FromSeconds(1 / 20.0), DispatcherPriority.Background, (_, _) => Sample());

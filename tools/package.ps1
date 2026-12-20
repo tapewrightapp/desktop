@@ -18,7 +18,7 @@ function Compress-Folder {
 if ($Only -eq 'Zip') { Compress-Folder; return }
 if (Test-Path $folder) { throw "$folder already exists. Remove it first." }
 
-foreach ($project in 'Tapewright.Recorder', 'Tapewright.App') {
+foreach ($project in 'Tapewright.Recorder', 'Tapewright.App', 'Tapewright.Cli') {
     dotnet publish "$root/src/$project" -c Release -r win-x64 --self-contained -o $folder --artifacts-path "$Out/build" -p:Version=$Version -p:DebugType=none -p:SatelliteResourceLanguages=en
     if ($LASTEXITCODE) { throw "$project could not be published" }
 }

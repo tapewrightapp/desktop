@@ -30,6 +30,7 @@ exact, and makes copies that are nice to watch.
 - **Video instruments**: waveform monitor in IRE, RGB parade, vectorscope, and black, white and average levels
 - **Codecs** with a tested choice marked in every list, and advanced settings for those who want them
 - **Comparing** finished copies with the tape, side by side
+- **A [command line](docs/command-line.md)** that records and converts without opening a window, also for scripts
 - **A library** of your tapes, with film data that works offline and VHS editions by barcode
 
 Technical values have their official names, and explain themselves in plain words when you point at them. Every extra can

@@ -171,7 +171,14 @@ internal sealed class LiveSession : IAsyncDisposable
     {
         if (Watcher is { } watcher)
         {
-            if (watcher.Pictures.Arrived != _arrived)
+            if (!_simulate && CaptureCard.IsSpokenFor)
+            {
+                // The command line or another window starts a recording. It will show here by itself.
+                _model.Message = "Waiting for the recording…";
+                _triedAt = Stopwatch.GetTimestamp();
+                _ = EndAsync();
+            }
+            else if (watcher.Pictures.Arrived != _arrived)
             {
                 (_arrived, _arrivedAt) = (watcher.Pictures.Arrived, Stopwatch.GetTimestamp());
             }
@@ -183,7 +190,7 @@ internal sealed class LiveSession : IAsyncDisposable
                 _ = EndAsync();
             }
         }
-        else if (_wanted && !_model.IsRecording && _changing.CurrentCount > 0 && Stopwatch.GetElapsedTime(_triedAt) > TryAgainAfter)
+        else if (_wanted && !_model.IsRecording && _changing.CurrentCount > 0 && (_simulate || !CaptureCard.IsSpokenFor) && Stopwatch.GetElapsedTime(_triedAt) > TryAgainAfter)
         {
             _ = StartAsync();
         }

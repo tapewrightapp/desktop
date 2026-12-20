@@ -12,6 +12,9 @@ public sealed partial class SettingsViewModel(string path) : ObservableObject
     [ObservableProperty]
     public partial string? Problem { get; set; }
 
+    /// <summary>Changes choices for as long as this program runs, without saving them.</summary>
+    internal void UseOnce(Func<AppSettings, AppSettings> change) => Current = change(Current);
+
     public string Folder
     {
         get => Current.Folder;

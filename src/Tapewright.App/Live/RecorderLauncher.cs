@@ -9,22 +9,31 @@ internal static class RecorderLauncher
 {
     public static FfmpegSetup Ffmpeg { get; } = new(Path.Combine(AppSettings.Cache, "ffmpeg"));
 
+    /// <summary>Gets or sets a value indicating whether the recorder shares nothing with this program. Otherwise it holds on to the
+    /// command line's output, and a script that reads that would wait until the recorder ends.</summary>
+    public static bool IsApart { get; set; }
+
     /// <summary>Starts recording from the capture card.</summary>
     /// <param name="liveName">Where the app listens.</param>
-    /// <param name="source">Which card to record from.</param>
+    /// <param name="source">Which card to record from, or null for a simulated tape.</param>
     /// <param name="output">The new recording.</param>
     /// <param name="stopAtEnd">Whether to stop when the tape ends. A full disk or a silent card always stops it.</param>
     /// <param name="encoding">Which lossless codec to use.</param>
-    public static Process StartRecording(string liveName, CaptureProfile source, string output, bool stopAtEnd, Core.Conversion.EncodingOptions encoding) =>
+    /// <param name="maxMinutes">When to stop at the latest, or null for the usual limit.</param>
+    /// <param name="simulatedSeconds">The length of a simulated tape.</param>
+    public static Process StartRecording(
+        string liveName, CaptureProfile? source, string output, bool stopAtEnd, Core.Conversion.EncodingOptions encoding, int? maxMinutes, int simulatedSeconds) =>
         Start([
             "--output", output, "--live", liveName, "--encoding", encoding.ToJson(),
 #if DEBUG
             // Lets the whole flow be tried with an earlier recording in place of a VCR.
             .. Environment.GetEnvironmentVariable("TAPEWRIGHT_REPLAY") is { } earlier ? ["--replay", earlier, "--stop-after-blank-seconds", "10"] : (string[])[],
 #endif
-            "--video", source.VideoDevice, "--sound", source.AudioDevice, "--pixel-format", source.PixelFormat,
-            .. source.Socket is { } pin ? ["--socket", pin.ToString(CultureInfo.InvariantCulture)] : (string[])[],
-            .. stopAtEnd ? (string[])[] : ["--stop-after-blank-seconds", "0", "--max-minutes", "0"],
+            .. source is null ? ["--simulate-seconds", simulatedSeconds.ToString(CultureInfo.InvariantCulture)]
+                : (string[])["--video", source.VideoDevice, "--sound", source.AudioDevice, "--pixel-format", source.PixelFormat],
+            .. source?.Socket is { } pin ? ["--socket", pin.ToString(CultureInfo.InvariantCulture)] : (string[])[],
+            .. !stopAtEnd ? ["--stop-after-blank-seconds", "0"] : source is null ? ["--stop-after-blank-seconds", "10"] : (string[])[],
+            .. maxMinutes is { } limit ? ["--max-minutes", limit.ToString(CultureInfo.InvariantCulture)] : stopAtEnd ? (string[])[] : ["--max-minutes", "0"],
         ]);
 
     /// <summary>Starts the recorder program with these arguments. Throws if that is not possible.</summary>
@@ -33,7 +42,8 @@ internal static class RecorderLauncher
         var start = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "tapewright-recorder.exe"), [.. arguments, "--ffmpeg", Ffmpeg.Find() ?? throw new InvalidOperationException("FFmpeg is missing. Set it up below first.")])
         {
             CreateNoWindow = true,
-            UseShellExecute = false,
+            UseShellExecute = IsApart,
+            WindowStyle = ProcessWindowStyle.Hidden,
         };
         return Process.Start(start) ?? throw new InvalidOperationException("The recorder did not start.");
     }

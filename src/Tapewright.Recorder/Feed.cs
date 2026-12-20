@@ -16,11 +16,11 @@ internal sealed class Feed : IAsyncDisposable
     private readonly Task _sending;
     private volatile bool _connected;
 
-    public Feed(string pipeName, int capacity)
+    public Feed(string pipeName, int capacity, int listeners = 1)
     {
         _waiting = Channel.CreateBounded<ArraySegment<byte>>(
             new BoundedChannelOptions(capacity) { FullMode = BoundedChannelFullMode.DropOldest }, Return);
-        _sending = Task.Run(() => SendAsync(pipeName, _stopping.Token));
+        _sending = Task.Run(() => SendAsync(pipeName, listeners, _stopping.Token));
     }
 
     /// <summary>Queues a copy of <paramref name="data"/>, dropping the oldest item if the queue is full.</summary>
@@ -51,14 +51,14 @@ internal sealed class Feed : IAsyncDisposable
 
     private static void Return(ArraySegment<byte> item) => ArrayPool<byte>.Shared.Return(item.Array!);
 
-    private async Task SendAsync(string pipeName, CancellationToken stop)
+    private async Task SendAsync(string pipeName, int listeners, CancellationToken stop)
     {
         while (!stop.IsCancellationRequested)
         {
             try
             {
                 await using var pipe = new NamedPipeServerStream(
-                    pipeName, PipeDirection.Out, 1, PipeTransmissionMode.Byte,
+                    pipeName, PipeDirection.Out, listeners, PipeTransmissionMode.Byte,
                     PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
                 await pipe.WaitForConnectionAsync(stop);
                 _connected = true;

@@ -42,6 +42,10 @@ try {
     $app | Stop-Process
     $app | Wait-Process -Timeout 20 -ErrorAction Ignore
 
+    $said = & "$env:LOCALAPPDATA/Microsoft/WindowsApps/tapewright-cli.exe" tapes --json
+    if ($LASTEXITCODE -or ($said -join '') -notmatch '^\[') { throw "The command line did not work: $said" }
+    'The command line works from any terminal.'
+
     Remove-AppxPackage $installed.PackageFullName
     if (-not (Test-Path "$data/library.db")) { throw 'Removing the app also removed the library' }
     'Removed the app. The library is still there.'

@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <ApplicationIcon>../../assets/tapewright.ico</ApplicationIcon>
+    <AssemblyName>tapewright-cli</AssemblyName>
+  </PropertyGroup>
+
+  <!-- Uses the app's own settings, library and way of recording, so that both always do the same. It opens no window. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Tapewright.App\Tapewright.App.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Tapewright.App.Tests" />
+  </ItemGroup>
+
+</Project>

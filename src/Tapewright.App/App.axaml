@@ -32,6 +32,7 @@
     <StreamGeometry x:Key="SourceIcon">M14,3H21V21H14V19H19V5H14Z M3,11H12.2L8.6,7.4L10,6L16,12L10,18L8.6,16.6L12.2,13H3Z</StreamGeometry>
     <StreamGeometry x:Key="SlidersIcon">F1 M3,5H21V7H3Z M3,11H21V13H3Z M3,17H21V19H3Z M14,3H17V9H14Z M6,9H9V15H6Z M12,15H15V21H12Z</StreamGeometry>
     <StreamGeometry x:Key="CameraIcon">F0 M9,4H15L16.5,7H21V20H3V7H7.5Z M12,9.3A4,4 0 1 1 12,17.3A4,4 0 1 1 12,9.3Z</StreamGeometry>
+    <StreamGeometry x:Key="TapeIcon">F0 M2,5H22V19H2Z M7.5,9A3,3 0 1 1 7.5,15A3,3 0 1 1 7.5,9Z M16.5,9A3,3 0 1 1 16.5,15A3,3 0 1 1 16.5,9Z</StreamGeometry>
     <StreamGeometry x:Key="FolderIcon">M3,5H10L12,7H21V19H3Z</StreamGeometry>
   </Application.Resources>
 

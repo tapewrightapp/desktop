@@ -30,7 +30,11 @@ As with any request, the receiving service also sees your IP address, and that t
 its own privacy policy. All connections are encrypted.
 
 Turn off **Settings → Look up editions and barcodes online** to stop the lookups. Everything else in the app keeps working
-without the internet. **Just record** stops both the lookups and the statistics.
+without the internet. **Record only** stops both the lookups and the statistics.
+
+## The command line
+
+`tapewright-cli` looks nothing up and sends no statistics. Only its `setup --download` uses the internet, to get FFmpeg.
 
 ## Anonymous statistics
 

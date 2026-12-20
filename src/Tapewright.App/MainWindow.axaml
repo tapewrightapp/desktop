@@ -143,16 +143,6 @@
                   <TextBlock Classes="soft" Text="Disk space left" />
                   <TextBlock Grid.Column="1" Classes="value" Text="{Binding SpaceLeft}" />
                 </Grid>
-                <Grid x:Name="SoundSwitch" x:DataType="w:WatchViewModel" ColumnDefinitions="*,Auto" Background="Transparent" ToolTip.Tip="Through your speakers, while watching and while recording. Recordings always have the sound, also when this is off.">
-                  <TextBlock Classes="soft" Text="Play the sound here" VerticalAlignment="Center" />
-                  <ToggleSwitch Grid.Column="1" IsChecked="{Binding IsSoundOn}" OnContent="" OffContent=""
-                                AutomationProperties.Name="Play the sound here" MinWidth="0" Margin="0,-6,-12,-6" />
-                </Grid>
-                <Grid ColumnDefinitions="*,Auto" IsEnabled="{Binding CanChoose}" ToolTip.Tip="Turns every extra off: one lossless file, until you press Stop. Choose extras one by one in Settings.">
-                  <TextBlock Classes="soft" Text="Just record" VerticalAlignment="Center" />
-                  <ToggleSwitch Grid.Column="1" IsChecked="{Binding Settings.JustRecord}" OnContent="" OffContent=""
-                                AutomationProperties.Name="Just record" MinWidth="0" Margin="0,-6,-12,-6" />
-                </Grid>
               </StackPanel>
               <c:BrightnessScope x:Name="Scope" Grid.Row="1" Margin="0,18,0,0" MaxHeight="190" />
             </Grid>
@@ -173,6 +163,12 @@
                 </Grid>
               </Panel>
             </Panel>
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="9" IsVisible="{Binding CanChoose}" Background="Transparent" ToolTip.Tip="Makes one lossless file, until you press Stop. Off, it also makes the master and copies you chose in Settings.">
+              <PathIcon Data="{StaticResource TapeIcon}" Foreground="{StaticResource TextSoft}" />
+              <TextBlock Grid.Column="1" Classes="soft" Text="Record only" VerticalAlignment="Center" />
+              <ToggleSwitch Grid.Column="2" IsChecked="{Binding Settings.JustRecord}" OnContent="" OffContent=""
+                            AutomationProperties.Name="Record only" MinWidth="0" Margin="0,-6,-12,-6" />
+            </Grid>
             <Button Classes="primary" Command="{Binding ToggleCommand}" AutomationProperties.Name="{Binding ButtonText}">
               <StackPanel Classes="label">
                 <PathIcon Data="{StaticResource RecordIcon}" Foreground="{StaticResource Record}" IsVisible="{Binding CanStartNow}" />

@@ -53,7 +53,8 @@ public static class SimulatedTape
             $"testsrc2=size=720x480:rate=30000/1001:duration={pictureSeconds},format=yuyv422[picture];" +
             "color=0x00007A:size=720x480:rate=30000/1001,format=yuyv422[blue];" +
             $"[picture][blue]concat=n=2:v=1:a=0{picture}[out0];" +
-            $"sine=frequency=440:sample_rate=48000,volume=0.1,aformat=channel_layouts=stereo{sound}[out1]",
+            // The pitch wanders, because a steady tone sounds the same a moment earlier or later. Then nobody can tell whether it is in sync.
+            $"aevalsrc=0.0125*sin(2*PI*440*t+900*sin(t/2)):s=48000,aformat=channel_layouts=stereo{sound}[out1]",
         ];
     }
 }

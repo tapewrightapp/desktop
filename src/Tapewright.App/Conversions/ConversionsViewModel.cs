@@ -20,6 +20,7 @@ public sealed partial class ConversionsViewModel : ObservableObject
 
     private readonly string _folder;
     private readonly LibraryViewModel _library;
+    private readonly bool _isOpen;
 
     /// <param name="home">Where the app keeps its own files.</param>
     /// <param name="settings">The user's choices.</param>
@@ -39,6 +40,7 @@ public sealed partial class ConversionsViewModel : ObservableObject
         };
         _library = library;
         Update();
+        _isOpen = true;
         FindRecordings();
     }
 
@@ -81,15 +83,22 @@ public sealed partial class ConversionsViewModel : ObservableObject
 
             job.Show(status, DateTimeOffset.UtcNow);
             string seen = job.Path + ".seen", counted = job.Path + ".counted";
-            if (!job.IsWorking && !File.Exists(seen) && !File.Exists(counted))
+            if (!job.IsWorking && Settings.Statistics is not null && !File.Exists(seen) && !File.Exists(counted))
             {
                 File.WriteAllText(counted, string.Empty); // So it counts once, however often the app starts.
                 Settings.Statistics?.ConversionFinished(status, File.Exists(job.Path + ".args") ? File.ReadAllLines(job.Path + ".args") : []);
             }
 
-            if (status.Finished && !File.Exists(seen))
+            if (status.Finished && !Claim(seen))
             {
-                File.WriteAllText(seen, string.Empty); // So undoing the mark by hand stays undone.
+                // The window and the command line can both be waiting for it. The other one was first.
+                if (_isOpen && status.TapeId is { } marked)
+                {
+                    _library.ReadAgain(marked);
+                }
+            }
+            else if (status.Finished)
+            {
                 if (status.TapeId is { } tape && job.IsBackup)
                 {
                     _library.MarkBackedUp(tape);
@@ -108,6 +117,20 @@ public sealed partial class ConversionsViewModel : ObservableObject
 
         OnPropertyChanged(nameof(IsEmpty));
         OnPropertyChanged(nameof(TabText));
+    }
+
+    // Makes a note that only one program can make, and only once. So undoing the mark by hand stays undone too.
+    private static bool Claim(string note)
+    {
+        try
+        {
+            new FileStream(note, FileMode.CreateNew).Dispose();
+            return true;
+        }
+        catch (IOException)
+        {
+            return false;
+        }
     }
 
     /// <summary>Starts making files from a recording, which may still be being made.</summary>
@@ -146,11 +169,11 @@ public sealed partial class ConversionsViewModel : ObservableObject
     }
 
     /// <summary>Makes files from a recording that is already finished.</summary>
-    public void Convert(string recording)
+    public void Convert(string recording) => Convert(recording, _library.FindFor(Path.GetFileNameWithoutExtension(recording)), null);
+
+    internal void Convert(string recording, Tape? tape, string? name)
     {
-        string name = Path.GetFileNameWithoutExtension(recording);
-        Tape? tape = _library.FindFor(name);
-        Start(recording, FreeName(tape?.PlexName ?? name), tape);
+        Start(recording, FreeName(tape?.PlexName ?? name ?? Path.GetFileNameWithoutExtension(recording)), tape);
     }
 
     /// <summary>Lists Tapewright's recordings that nothing has been made from yet.</summary>
@@ -303,11 +326,16 @@ public sealed partial class ConversionsViewModel : ObservableObject
     {
         if (job.Master is { } master)
         {
-            string status = Path.Combine(_folder, $"{DateTime.Now:yyyyMMdd-HHmmss-fff}.json");
-            string[] arguments = ["--check", master, "--status", status];
-            File.WriteAllLines(status + ".args", arguments);
-            Launch(new JobItem(status) { Title = job.Title + ", checked again" }, arguments);
+            CheckMaster(master, job.Title);
         }
+    }
+
+    internal void CheckMaster(string master, string title)
+    {
+        string status = Path.Combine(_folder, $"{DateTime.Now:yyyyMMdd-HHmmss-fff}.json");
+        string[] arguments = ["--check", master, "--status", status];
+        File.WriteAllLines(status + ".args", arguments);
+        Launch(new JobItem(status) { Title = title + ", checked again" }, arguments);
     }
 
     /// <summary>Copies a finished master to the backup folder, and checks the copy.</summary>

@@ -72,6 +72,8 @@ jobs:
             ${{ github.workspace }}\artifacts\package\Tapewright-${{ steps.version.outputs.version }}-portable-win-x64\Tapewright.Library.dll
             ${{ github.workspace }}\artifacts\package\Tapewright-${{ steps.version.outputs.version }}-portable-win-x64\tapewright-recorder.exe
             ${{ github.workspace }}\artifacts\package\Tapewright-${{ steps.version.outputs.version }}-portable-win-x64\tapewright-recorder.dll
+            ${{ github.workspace }}\artifacts\package\Tapewright-${{ steps.version.outputs.version }}-portable-win-x64\tapewright-cli.exe
+            ${{ github.workspace }}\artifacts\package\Tapewright-${{ steps.version.outputs.version }}-portable-win-x64\tapewright-cli.dll
           file-digest: SHA256
           timestamp-rfc3161: http://timestamp.acs.microsoft.com
           timestamp-digest: SHA256

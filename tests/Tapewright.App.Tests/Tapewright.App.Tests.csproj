@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Tapewright.App\Tapewright.App.csproj" />
+    <ProjectReference Include="..\..\src\Tapewright.Cli\Tapewright.Cli.csproj" />
   </ItemGroup>
 
   <ItemGroup>

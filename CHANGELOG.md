@@ -6,6 +6,8 @@ Based on [Keep a Changelog](https://keepachangelog.com), using [Semantic Version
 
 ### Added
 
+- A command line, `tapewright-cli`, that records, converts and checks tapes without opening a window. It comes with the app,
+  shares its settings and library, and can be used while the app is open. See [the command line](docs/command-line.md).
 - The Record screen shows which sound track the VCR plays: Hi-Fi stereo, one sound on both sides, or the mono linear track.
   It says what to do about mono sound, and when a recording falls from stereo to mono. The report of each tape names its
   sound track and the places where it changes.
@@ -19,9 +21,10 @@ Based on [Keep a Changelog](https://keepachangelog.com), using [Semantic Version
 
 ### Changed
 
-- One switch turns the sound off, for watching and for recording, and the app remembers it. The speaker button beside the
-  volume, the M key and "Play the sound here" all do the same, and the volume is kept. Before, "Listen while recording" did
-  nothing until a recording started, and the recording could then turn it on by itself.
+- One switch turns the sound off, for watching and for recording, and the app remembers it. It is the speaker button beside
+  the volume, or the M key, and the volume is kept. "Listen while recording" is gone. It did nothing until a recording
+  started, and the recording could then turn the sound on by itself.
+- "Just record" is now "Record only", and sits above the record button.
 - Icons on the buttons under the video, the record button, and the buttons that play a copy or show it in its folder.
 - FFmpeg is found by itself. Every copy on the computer is checked, and the one with the most codecs, then the newest, is
   used. A download is only offered if none of them works. Settings shows which one is in use.

@@ -180,6 +180,19 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     /// <summary>Gets the tapes the user owns, for choosing which one to record.</summary>
     internal IReadOnlyList<Tape> Recordable => [.. Owned.Select(t => t.Tape)];
 
+    /// <summary>Gets every tape, also those on the wish list, in title order.</summary>
+    internal IReadOnlyList<TapeItem> Everything => _all;
+
+    /// <summary>Adds a tape by title, with the facts of the best known film of that name if there is one.</summary>
+    internal Tape Add(string text)
+    {
+        (string title, int? year) = FilmCatalogue.SplitYear(text);
+        Film? film = _catalogue?.Search(text, MostMatches).FirstOrDefault(f =>
+            f.Title.Equals(text.Trim(), StringComparison.OrdinalIgnoreCase) || (f.Title.Equals(title, StringComparison.OrdinalIgnoreCase) && (year is null || f.Year == year)));
+        Added(film is null ? _library.Add(title, year) : _library.Add(film));
+        return Selected!.Tape;
+    }
+
     /// <summary>Marks a tape as recorded once its files are finished.</summary>
     internal void MarkRecorded(long id, TapeReport report)
     {
@@ -189,6 +202,17 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
             _library.AddEvidence(id, report.ToJson());
             item.Tape = _library.All().First(t => t.Id == id);
             item.Report = new ReportItem(report);
+            Refresh();
+        }
+    }
+
+    /// <summary>Reads a tape again that another Tapewright has marked.</summary>
+    internal void ReadAgain(long id)
+    {
+        if (_all.FirstOrDefault(t => t.Tape.Id == id) is { } item && _library.All().FirstOrDefault(t => t.Id == id) is { } now)
+        {
+            item.Tape = now;
+            item.Report = _library.Evidence(id) is { } json && TapeReport.Parse(json) is { } report ? new ReportItem(report) : null;
             Refresh();
         }
     }
@@ -448,7 +472,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     {
         var item = new TapeItem(tape)
         {
-            Picture = _library.Cover(tape.Id) is { } image ? Picture(image) : null,
+            Picture = Avalonia.Application.Current is not null && _library.Cover(tape.Id) is { } image ? Picture(image) : null,
             Report = _library.Evidence(tape.Id) is { } json && TapeReport.Parse(json) is { } report ? new ReportItem(report) : null,
         };
         item.Edited += changed =>

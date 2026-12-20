@@ -171,7 +171,7 @@ public sealed partial class RecordingViewModel(string liveName, LibraryViewModel
             Settings.Statistics?.RecordingFinished(status, _card);
         }
 
-        HasFinished = status.Finished is not null && Choice?.IsSimulation != true && Settings.Current.MakesFiles;
+        HasFinished = status.Finished is not null && Choice?.IsSimulation != true && conversions.Jobs.Any(j => j.IsWorking);
         IsBusy = false;
         IsRecording = status.Finished is null;
         Message = status.Finished is null ? null
@@ -352,42 +352,10 @@ public sealed partial class RecordingViewModel(string liveName, LibraryViewModel
             }
             else
             {
-                if (conversions.SpaceProblem(Choice?.Tape?.Minutes) is not null)
-                {
-                    IsBusy = false;
-                    CheckSpace(); // Says why.
-                    Settings.Statistics?.RecordingFailed("noSpace", _card);
-                    return;
-                }
-
-                (CaptureProfile source, _) = await Watching.CaptureSources.FindAsync(Settings.Watch.Source);
-                _card = source.VideoDevice;
-                string name = conversions.FreeName(Choice?.Tape?.PlexName ?? $"Tape {DateTime.Now:yyyy-MM-dd HH.mm}");
-                string recording = conversions.RecordingPath(name);
-                Core.Conversion.EncodingOptions encoding = Settings.Encoding.For(RecorderLauncher.Ffmpeg.Current);
-                _readings.Codec = EncodingViewModel.RecordingName(encoding);
-                Directory.CreateDirectory(Path.GetDirectoryName(recording)!);
-                using System.Diagnostics.Process recorder = RecorderLauncher.StartRecording(liveName, source, recording, StopsByItself, encoding);
-                for (int i = 0; i < 40 && !File.Exists(recording) && !recorder.HasExited; i++)
-                {
-                    await Task.Delay(250);
-                }
-
-                if (!File.Exists(recording))
-                {
-                    IsBusy = false;
-                    bool isTaken = recorder.HasExited && recorder.ExitCode == 3;
-                    Settings.Statistics?.RecordingFailed(isTaken ? "alreadyRecording" : "nothingArrived", _card);
-                    Message = isTaken
-                        ? "Another recording is already using the capture card."
-                        : "Nothing arrived from the capture card. Check that it is plugged in and that no other program is using it.";
-                    return;
-                }
-
-                if (Settings.Current.MakesFiles)
-                {
-                    conversions.Start(recording, name, Choice?.Tape);
-                }
+                NewRecording started = await NewRecording.StartAsync(conversions, Choice?.Tape, null, liveName, StopsByItself);
+                started.Recorder.Dispose();
+                _card = started.Card;
+                _readings.Codec = EncodingViewModel.RecordingName(started.Encoding);
             }
 
             await Task.Delay(TimeSpan.FromSeconds(15));
@@ -396,6 +364,20 @@ public sealed partial class RecordingViewModel(string liveName, LibraryViewModel
                 IsBusy = false;
                 Message = "The recorder did not start. FFmpeg may be missing.";
                 Settings.Statistics?.RecordingFailed("didNotStart", _card);
+            }
+        }
+        catch (RecordingProblem problem)
+        {
+            IsBusy = false;
+            _card = problem.Card ?? _card;
+            Settings.Statistics?.RecordingFailed(problem.Reason, _card);
+            if (problem.Reason == RecordingProblem.NoSpace)
+            {
+                CheckSpace(); // Says why.
+            }
+            else
+            {
+                Message = problem.Message;
             }
         }
         catch (Exception problem) when (problem is Win32Exception or IOException or UnauthorizedAccessException or TimeoutException or InvalidOperationException)
