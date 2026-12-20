@@ -32,7 +32,7 @@ Based on [Keep a Changelog](https://keepachangelog.com), using [Semantic Version
 - Choosing where the movie starts by looking at the tape, if Tapewright found the wrong place.
 - Settings for every extra, all on by default, and one "Just record" switch that turns them all off.
 - An upscaled copy for large TVs, limited so that it cannot invent detail, which can also fill a widescreen TV.
-- Smooth 59.94 copies of camcorder tapes and television.
+- Smooth 59.94 copies of camcorder tapes and television, which are told from films automatically.
 - Conversions screen with every step, its speed and the time left, and optional details.
 - Less certain VHS editions and tapes sold in France, shown only if asked for.
 - Barcode scanning that remembers each tape, VHS editions with studio barcodes for each film, and export to a spreadsheet.

@@ -21,7 +21,7 @@ public enum Extras
     /// <summary>Cuts off the black edges and the noise at the bottom.</summary>
     Crop = 16,
 
-    /// <summary>Rebuilds the 24 film frames a second of a movie. Without it, copies have 59.94, as camcorders and television do.</summary>
+    /// <summary>Rebuilds the 24 film frames a second of a movie. Copies of camcorder tapes and television, which are recognised, have 59.94. Without it, all do.</summary>
     Film = 32,
 
     /// <summary>Makes an upscaled copy as well.</summary>

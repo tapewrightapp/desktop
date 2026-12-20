@@ -69,3 +69,10 @@ one go, because pieces can only be joined where film frames line up.
 Finding the start is a guess, so the user can move it by looking at pictures from the tape. The finished copies
 are cut again without encoding, in about a second, and every packet is compared with the old copy before
 replacing it. Only if no copy holds the new start are the copies made again from the recording or the master.
+
+## Telling film from video
+
+Film repeats a field in every fifth frame, and video never does. FFmpeg's `idet` filter found repeats in 5% to 25%
+of frames on 14 tapes of films, and none in simulated video. Tapewright looks at eight places and treats a tape as
+video only if at least three places with movement agree, and three quarters of them do. No real camcorder tape has
+been tested yet.

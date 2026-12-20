@@ -84,9 +84,9 @@
           <TextBlock Text="Leave out blank ends" VerticalAlignment="Center" TextWrapping="Wrap" />
           <ToggleSwitch Grid.Column="1" IsChecked="{Binding TrimEnds}" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6" AutomationProperties.Name="Leave out blank ends" />
         </Grid>
-        <Grid ColumnDefinitions="*,Auto">
-          <TextBlock Text="Film motion, 24 frames a second" VerticalAlignment="Center" TextWrapping="Wrap" />
-          <ToggleSwitch Grid.Column="1" IsChecked="{Binding Film}" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6" AutomationProperties.Name="Film motion, 24 frames a second" />
+        <Grid ColumnDefinitions="*,Auto" ToolTip.Tip="Rebuilds the 24 pictures a second of a film. Camcorder tapes and television are recognised, and keep their smooth motion.">
+          <TextBlock Text="Film motion for movies" VerticalAlignment="Center" TextWrapping="Wrap" />
+          <ToggleSwitch Grid.Column="1" IsChecked="{Binding Film}" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6" AutomationProperties.Name="Film motion for movies" />
         </Grid>
         <TextBlock Classes="soft" Text="Right for movies. Turn it off for camcorder tapes and television, which have 59.94." FontSize="13" LineHeight="19" TextWrapping="Wrap" />
         <Grid ColumnDefinitions="*,Auto" ToolTip.Tip="Compares each copy with the tape, and corrects it if needed.">
