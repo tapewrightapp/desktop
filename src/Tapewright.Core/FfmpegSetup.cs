@@ -10,19 +10,13 @@ namespace Tapewright.Core;
 /// <param name="HasLibraries">Whether the program needs the libraries that come beside it.</param>
 public sealed record FfmpegPackage(Uri Address, string Sha256, int Megabytes, bool HasLibraries = false)
 {
-    /// <summary>
-    /// Gets the same version with more codecs, such as SVT-AV1. It is also smaller, because its parts share libraries.
-    /// </summary>
-    public static FfmpegPackage MoreCodecs { get; } = new(
+    /// <summary>Gets the one to offer. It has every codec Tapewright can use, such as SVT-AV1.</summary>
+    /// <remarks>It is also smaller than the edition with fewer codecs, because its parts share libraries.</remarks>
+    public static FfmpegPackage Recommended { get; } = new(
         new Uri("https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-full_build-shared.zip"),
         "d010a19b78d5eae62dca8d4c7f195acd56dae8ed6fb85f72821edd9437da2898",
         105,
         HasLibraries: true);
-
-    public static FfmpegPackage Tested { get; } = new(
-        new Uri("https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip"),
-        "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd",
-        119);
 }
 
 /// <summary>Finds FFmpeg, or gets it once the user has agreed.</summary>
@@ -32,11 +26,21 @@ public sealed class FfmpegSetup(string folder)
     private readonly string _own = Path.Combine(folder, "ffmpeg.exe");
     private readonly string _more = Path.Combine(folder, "more", "ffmpeg.exe");
     private readonly string _choice = Path.Combine(folder, "chosen.txt");
+    private readonly string _found = Path.Combine(folder, "found.txt");
+
+    /// <summary>Gets or sets what the program in use can do, or null while that is not known.</summary>
+    public InstalledFfmpeg? Current { get; set; }
+
+    /// <summary>Gets a value indicating whether the recommended edition is the one in use.</summary>
+    public bool IsRecommended => _more.Equals(Find(), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Gets the copies that Tapewright downloaded.</summary>
+    public IEnumerable<string> Own => new[] { _more, _own }.Where(File.Exists);
 
     /// <summary>Returns the program to use, or null if there is none.</summary>
     /// <remarks>
-    /// A copy named in TAPEWRIGHT_FFMPEG wins, then the one the user chose, Tapewright's own with more codecs or without, and the one in
-    /// the project folder for developers. Whatever else Windows can find may be far too old.
+    /// A copy named in TAPEWRIGHT_FFMPEG wins, then the one the user chose, Tapewright's own with more codecs or without, the one in
+    /// the project folder for developers, and last the best one that <see cref="InstalledFfmpeg"/> found on this computer.
     /// </remarks>
     public string? Find()
     {
@@ -45,12 +49,7 @@ public sealed class FfmpegSetup(string folder)
             return named;
         }
 
-        if (File.Exists(_choice) && File.ReadAllText(_choice) is var chosen && File.Exists(chosen))
-        {
-            return chosen;
-        }
-
-        return File.Exists(_more) ? _more : File.Exists(_own) ? _own : InProject();
+        return Named(_choice) ?? (File.Exists(_more) ? _more : File.Exists(_own) ? _own : InProject() ?? Named(_found));
     }
 
     /// <summary>Remembers a copy the user already has.</summary>
@@ -58,6 +57,13 @@ public sealed class FfmpegSetup(string folder)
     {
         Directory.CreateDirectory(folder);
         File.WriteAllText(_choice, program);
+    }
+
+    /// <summary>Remembers a copy that was found on this computer, instead of one the user chose.</summary>
+    public void UseFound(string program)
+    {
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(_found, program);
     }
 
     /// <summary>Downloads a package, checks it, and keeps the program and its licence.</summary>
@@ -122,6 +128,10 @@ public sealed class FfmpegSetup(string folder)
             File.Delete(download);
         }
     }
+
+    // Returns the program that a note names, if it is still there.
+    private static string? Named(string note) =>
+        File.Exists(note) && File.ReadAllText(note).Trim() is var program && File.Exists(program) ? program : null;
 
     private static string? InProject()
     {

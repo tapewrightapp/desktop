@@ -72,7 +72,7 @@ USB video capture device through DirectShow, so that nothing in the window can i
 
 > Without a capture device the app opens, shows that none is connected, and everything else can be tried: the library, the
 > film search and all settings. Windows asks for camera and microphone access because it treats capture devices as such.
-> FFmpeg is downloaded from github.com/GyanD/codexffmpeg only after the user agrees, is checked against a known SHA-256,
+> If the computer has no suitable FFmpeg, it is downloaded from github.com/GyanD/codexffmpeg only after the user agrees, is checked against a known SHA-256,
 > and is run as a separate program. The app installs no drivers or services. The capture device's own driver comes from its maker.
 
 **Also needed:** category *Photo & video*, the age-rating questions, and screenshots from `docs/screenshots`. Check those for

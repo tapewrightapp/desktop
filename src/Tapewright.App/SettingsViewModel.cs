@@ -170,6 +170,10 @@ public sealed partial class SettingsViewModel(string path) : ObservableObject
         set => Change(Current with { UseNvidia = value });
     }
 
+    /// <summary>Gets or sets a value indicating whether the FFmpeg in use can work with an NVIDIA card at all.</summary>
+    [ObservableProperty]
+    public partial bool CanUseNvidia { get; set; } = true;
+
     public bool ShowDetails
     {
         get => Current.ShowDetails;

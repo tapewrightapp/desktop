@@ -233,6 +233,66 @@ public sealed partial record EncodingOptions
         }
     }
 
+    /// <summary>Returns these choices with another codec wherever this FFmpeg does not have the chosen one.</summary>
+    /// <param name="ffmpeg">What will do the work, or null if that is not known.</param>
+    public EncodingOptions For(InstalledFfmpeg? ffmpeg)
+    {
+        if (ffmpeg is null)
+        {
+            return this;
+        }
+
+        CopyVideo video = ffmpeg.Has(Needs(Video)) ? Video : ffmpeg.Has(Needs(CopyVideo.H265)) ? CopyVideo.H265 : CopyVideo.H264;
+        return this with
+        {
+            Video = video,
+            Quality = video == Video ? Quality : null, // Each codec has a scale of its own.
+            Parameters = video == Video ? Parameters : null,
+            Audio = ffmpeg.Has(Needs(Audio)) ? Audio : CopyAudio.Aac,
+            MasterVideo = ffmpeg.Has(Needs(MasterVideo)) ? MasterVideo : LosslessVideo.Recommended,
+            MasterAudio = ffmpeg.Has(Needs(MasterAudio)) ? MasterAudio : LosslessAudio.Flac,
+            Recording = ffmpeg.Has(Needs(Recording)) ? Recording : LosslessVideo.Recommended,
+        };
+    }
+
+    /// <summary>Returns the encoders that can make a codec, as "one|other".</summary>
+    public static string Needs(CopyVideo codec) => codec switch
+    {
+        CopyVideo.H264 => "libx264",
+        CopyVideo.H265 => "libx265",
+        CopyVideo.Av1 => "libsvtav1|libaom-av1",
+        _ => "dnxhd",
+    };
+
+    /// <inheritdoc cref="Needs(CopyVideo)"/>
+    public static string Needs(CopyAudio codec) => codec switch
+    {
+        CopyAudio.Opus => "libopus",
+        CopyAudio.Ac3 => "ac3",
+        CopyAudio.Flac => "flac",
+        CopyAudio.Alac => "alac",
+        CopyAudio.Pcm => "pcm_s16le",
+        _ => "aac",
+    };
+
+    /// <inheritdoc cref="Needs(CopyVideo)"/>
+    public static string Needs(LosslessVideo codec) => codec switch
+    {
+        LosslessVideo.HuffYuv => "huffyuv",
+        LosslessVideo.Uncompressed => "rawvideo",
+        LosslessVideo.Ffv1 => "ffv1",
+        _ => "utvideo",
+    };
+
+    /// <inheritdoc cref="Needs(CopyVideo)"/>
+    public static string Needs(LosslessAudio codec) => codec switch
+    {
+        LosslessAudio.Alac => "alac",
+        LosslessAudio.WavPack => "wavpack",
+        LosslessAudio.Pcm => "pcm_s16le",
+        _ => "flac",
+    };
+
     public string ToJson() => JsonSerializer.Serialize(this, Json.EncodingOptions);
 
     /// <summary>Returns the encoder to use.</summary>

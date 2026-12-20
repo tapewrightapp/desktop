@@ -7,8 +7,18 @@ using Tapewright.Core.Conversion;
 namespace Tapewright.App;
 
 /// <summary>One thing to choose, with its official name and what it means in plain words.</summary>
-public sealed record CodecChoice(string Name, string Help, string? Star = null)
+public sealed partial class CodecChoice(string name, string help, string? star = null) : ObservableObject
 {
+    public string Name => name;
+
+    public string Help => help;
+
+    public string? Star => star;
+
+    /// <summary>Gets or sets a value indicating whether the FFmpeg in use can make it.</summary>
+    [ObservableProperty]
+    public partial bool IsAvailable { get; set; } = true;
+
     public override string ToString() => Name;
 }
 
@@ -19,12 +29,11 @@ public sealed partial class EncodingViewModel : ObservableObject
 
     private readonly SettingsViewModel _settings;
     private readonly FfmpegSetup _setup;
-    private readonly HttpClient _http;
     private bool _hasFastAv1 = true;
 
-    public EncodingViewModel(SettingsViewModel settings, FfmpegSetup setup, HttpClient http)
+    public EncodingViewModel(SettingsViewModel settings, FfmpegSetup setup)
     {
-        (_settings, _setup, _http) = (settings, setup, http);
+        (_settings, _setup) = (settings, setup);
         settings.PropertyChanged += (_, _) => OnPropertyChanged(string.Empty);
     }
 
@@ -78,9 +87,25 @@ public sealed partial class EncodingViewModel : ObservableObject
 
     public static IReadOnlyList<string> Channels { get; } = ["As recorded", "Mono", "Left to both", "Right to both"];
 
-    public static string InstallText { get; } = $"Download SVT-AV1 ({FfmpegPackage.MoreCodecs.Megabytes} MB)";
-
     private EncodingOptions Options => _settings.Encoding;
+
+    /// <summary>Gets what is made instead of a chosen codec that the FFmpeg in use does not have, or null.</summary>
+    public string? Instead
+    {
+        get
+        {
+            EncodingOptions real = Options.For(_setup.Current);
+            string[] changed =
+            [
+                .. real.Video == Options.Video ? [] : new[] { $"{Videos[(int)real.Video].Name} instead of {Videos[(int)Options.Video].Name}" },
+                .. real.Audio == Options.Audio ? [] : new[] { $"{Audios[(int)real.Audio].Name} instead of {Audios[(int)Options.Audio].Name}" },
+                .. real.MasterVideo == Options.MasterVideo ? [] : new[] { $"FFV1 instead of {MasterVideos[MasterVideo].Name} in masters" },
+                .. real.MasterAudio == Options.MasterAudio ? [] : new[] { $"FLAC instead of {MasterAudios[MasterAudio].Name} in masters" },
+                .. real.Recording == Options.Recording ? [] : new[] { $"Ut Video instead of {Recordings[Recording].Name} while recording" },
+            ];
+            return changed.Length == 0 ? null : $"The FFmpeg in use lacks some of your choices, so Tapewright makes {string.Join(", and ", changed)}.";
+        }
+    }
 
     public int Video
     {
@@ -89,7 +114,6 @@ public sealed partial class EncodingViewModel : ObservableObject
         {
             // Each codec has a quality scale of its own, so a number does not carry over.
             Change(value, Options with { Video = (CopyVideo)value, Quality = null });
-            _ = LookForEncoderAsync();
         }
     }
 
@@ -204,22 +228,24 @@ public sealed partial class EncodingViewModel : ObservableObject
     /// <summary>Gets a value indicating whether to offer the fast AV1 encoder.</summary>
     public bool IsMissingFastAv1 => Options.Video == CopyVideo.Av1 && !_hasFastAv1;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanInstall))]
-    public partial bool IsInstalling { get; set; }
-
-    public bool CanInstall => !IsInstalling;
-
-    [ObservableProperty]
-    public partial double Percent { get; set; }
-
-    /// <summary>Looks whether the FFmpeg in use has the fast AV1 encoder.</summary>
-    public async Task LookForEncoderAsync()
+    /// <summary>Takes away the choices that the FFmpeg in use cannot make.</summary>
+    public void ShowAvailable()
     {
-        if (Options.Video == CopyVideo.Av1 && _setup.Find() is { } program)
+        InstalledFfmpeg? copy = _setup.Current;
+        _hasFastAv1 = copy?.Has("libsvtav1") != false;
+        Set<CopyVideo>(Videos, EncodingOptions.Needs, Enum.GetValues<CopyVideo>());
+        Set<CopyAudio>(Audios, EncodingOptions.Needs, Enum.GetValues<CopyAudio>());
+        Set<LosslessAudio>(MasterAudios, EncodingOptions.Needs, Enum.GetValues<LosslessAudio>());
+        Set<LosslessVideo>(MasterVideos, EncodingOptions.Needs, [LosslessVideo.Ffv1, LosslessVideo.UtVideo, LosslessVideo.HuffYuv, LosslessVideo.Uncompressed]);
+        Set<LosslessVideo>(Recordings, EncodingOptions.Needs, [LosslessVideo.UtVideo, LosslessVideo.Ffv1, LosslessVideo.HuffYuv, LosslessVideo.Uncompressed]);
+        OnPropertyChanged(string.Empty);
+
+        void Set<T>(IReadOnlyList<CodecChoice> choices, Func<T, string> needs, T[] codecs)
         {
-            _hasFastAv1 = await new Ffmpeg(program).HasEncoderAsync("libsvtav1");
-            OnPropertyChanged(string.Empty);
+            for (int i = 0; i < choices.Count; i++)
+            {
+                choices[i].IsAvailable = copy?.Has(needs(codecs[i])) != false;
+            }
         }
     }
 
@@ -228,26 +254,6 @@ public sealed partial class EncodingViewModel : ObservableObject
     {
         Problem = null;
         _settings.Encoding = new EncodingOptions();
-    }
-
-    [RelayCommand]
-    private async Task InstallAsync()
-    {
-        IsInstalling = true;
-        Problem = null;
-        try
-        {
-            await _setup.InstallAsync(_http, FfmpegPackage.MoreCodecs, new Progress<double>(done => Percent = done * 100));
-            await LookForEncoderAsync();
-        }
-        catch (Exception problem) when (problem is HttpRequestException or IOException or InvalidDataException or UnauthorizedAccessException or OperationCanceledException)
-        {
-            Problem = $"The encoder could not be added. {problem.Message}";
-        }
-        finally
-        {
-            IsInstalling = false;
-        }
     }
 
     // A list reports -1 while its items change. Anything out of range is explained, and not kept.

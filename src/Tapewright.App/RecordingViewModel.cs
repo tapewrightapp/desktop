@@ -253,9 +253,10 @@ public sealed partial class RecordingViewModel(string liveName, LibraryViewModel
                 _card = source.VideoDevice;
                 string name = conversions.FreeName(Choice?.Tape?.PlexName ?? $"Tape {DateTime.Now:yyyy-MM-dd HH.mm}");
                 string recording = conversions.RecordingPath(name);
-                _readings.Codec = EncodingViewModel.RecordingName(Settings.Encoding);
+                Core.Conversion.EncodingOptions encoding = Settings.Encoding.For(RecorderLauncher.Ffmpeg.Current);
+                _readings.Codec = EncodingViewModel.RecordingName(encoding);
                 Directory.CreateDirectory(Path.GetDirectoryName(recording)!);
-                using System.Diagnostics.Process recorder = RecorderLauncher.StartRecording(liveName, source, recording, StopsByItself, Settings.Encoding);
+                using System.Diagnostics.Process recorder = RecorderLauncher.StartRecording(liveName, source, recording, StopsByItself, encoding);
                 for (int i = 0; i < 40 && !File.Exists(recording) && !recorder.HasExited; i++)
                 {
                     await Task.Delay(250);

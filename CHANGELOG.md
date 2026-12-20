@@ -15,11 +15,16 @@ Based on [Keep a Changelog](https://keepachangelog.com), using [Semantic Version
 
 ### Changed
 
+- FFmpeg is found by itself. Every copy on the computer is checked, and the one with the most codecs, then the newest, is
+  used. A download is only offered if none of them works. Settings shows which one is in use.
+- The FFmpeg that Tapewright offers now has every codec, also the fast AV1 encoder, and is a smaller download. Codecs that
+  the FFmpeg in use does not have cannot be chosen, and a choice it cannot make is replaced and explained.
 - An installed app keeps its library beside the tapes, so that removing the app does not delete it, and takes over the
   library of the portable one.
 
 ### Fixed
 
+- The window could not be moved by its title bar, and its edges were hard to grab.
 - The licence texts of Avalonia, the Inter typeface, SQLite and three more libraries were named but not included.
 - The checksum file could not be read by `sha256sum`.
 - Windows is told that the app is sharp on high-resolution screens, which the Store checks for.

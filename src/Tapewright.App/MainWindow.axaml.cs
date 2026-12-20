@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Tapewright.App.Controls;
@@ -15,6 +16,8 @@ namespace Tapewright.App;
 
 public sealed partial class MainWindow : Window
 {
+    private const string PressPlay = "Press Play to see the tape";
+
     private readonly LivePicture[] _pictures = [new(), new()];
     private readonly SoundPlayer _player = new();
     private Task _showing = Task.CompletedTask;
@@ -40,18 +43,23 @@ public sealed partial class MainWindow : Window
         Setup.DataContext = setup;
         Settings.DataContext = conversions.Settings;
         Settings.Encoding.DataContext = encoding;
-        _ = encoding.LookForEncoderAsync();
-        Question.Ask(conversions.Settings.Statistics);
-        ChooseFfmpeg.Click += async (_, _) =>
+        setup.Described += () =>
         {
-            IReadOnlyList<IStorageFile> files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            encoding.ShowAvailable();
+            conversions.Settings.CanUseNvidia = Tapewright.App.Live.RecorderLauncher.Ffmpeg.Current?.Has("hevc_nvenc|h264_nvenc|av1_nvenc") != false;
+        };
+        Question.Ask(conversions.Settings.Statistics);
+        Settings.Ffmpeg.DataContext = setup;
+        Settings.FfmpegWanted += () => OnChooseFfmpeg(null, new RoutedEventArgs());
+        setup.Ready += () =>
+        {
+            if (_watching!.PlayAtStart && _session!.Watcher is null && !Model.IsRecording && !Model.IsBusy)
             {
-                Title = "Choose ffmpeg.exe, version 5.1 or later",
-                FileTypeFilter = [new FilePickerFileType("FFmpeg") { Patterns = ["ffmpeg.exe"] }],
-            });
-            if (files.FirstOrDefault()?.TryGetLocalPath() is { } program)
+                _session.Play();
+            }
+            else if (_session!.Watcher is null && !Model.IsRecording)
             {
-                setup.Choose(program);
+                _watching.Message = PressPlay;
             }
         };
         RecordTab.IsCheckedChanged += (_, _) =>
@@ -111,13 +119,24 @@ public sealed partial class MainWindow : Window
             Model.RefreshChoices();
             conversionTimer.Start();
             _session.Simulate = Model.Choice?.IsSimulation == true;
-            if (_watching.PlayAtStart)
+            bool isReady = !setup.IsNeeded;
+            _ = StartSetupAsync();
+            if (_watching.PlayAtStart && isReady)
             {
                 _session.Play();
             }
             else
             {
-                _watching.Message = "Press Play to see the tape";
+                _watching.Message = isReady ? PressPlay : "Looking for FFmpeg…";
+            }
+
+            async Task StartSetupAsync()
+            {
+                await setup.StartAsync();
+                if (setup.IsNeeded)
+                {
+                    _watching.Message = "FFmpeg is missing. Set it up below first.";
+                }
             }
         };
         Closing += async (_, e) =>
@@ -149,6 +168,28 @@ public sealed partial class MainWindow : Window
     }
 
     private RecordingViewModel Model => (RecordingViewModel)DataContext!;
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == WindowStateProperty && Grips is not null)
+        {
+            Grips.IsVisible = WindowState == WindowState.Normal;
+        }
+    }
+
+    private async void OnChooseFfmpeg(object? sender, RoutedEventArgs e)
+    {
+        IReadOnlyList<IStorageFile> files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Choose ffmpeg.exe, version 5.1 or later",
+            FileTypeFilter = [new FilePickerFileType("FFmpeg") { Patterns = ["ffmpeg.exe"] }],
+        });
+        if (files.FirstOrDefault()?.TryGetLocalPath() is { } program)
+        {
+            await ((SetupViewModel)Setup.DataContext!).ChooseAsync(program);
+        }
+    }
 
     /// <summary>Moves the picture to a window of its own, or back.</summary>
     private void PopOut()

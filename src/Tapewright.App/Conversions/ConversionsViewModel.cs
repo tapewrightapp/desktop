@@ -128,7 +128,7 @@ public sealed partial class ConversionsViewModel : ObservableObject
         var arguments = new List<string>
         {
             "--convert", recording, "--output", Path.Combine(Folder, name),
-            "--copies", copies.ToString(), "--extras", choices.Extras.ToString(), "--nvidia", choices.UseNvidia.ToString(), "--encoding", choices.Encoding.ToJson(), "--status", status,
+            "--copies", copies.ToString(), "--extras", choices.Extras.ToString(), "--nvidia", choices.UseNvidia.ToString(), "--encoding", choices.Encoding.For(RecorderLauncher.Ffmpeg.Current).ToJson(), "--status", status,
         };
         if (tape?.Minutes is { } minutes)
         {

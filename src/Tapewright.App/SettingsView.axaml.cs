@@ -18,6 +18,11 @@ public sealed partial class SettingsView : UserControl
         AddButton("Source code", launcher => launcher.LaunchUriAsync(new Uri(Project)));
     }
 
+    /// <summary>Happens when the user wants to point to another FFmpeg.</summary>
+    public event Action? FfmpegWanted;
+
+    private void OnChooseFfmpeg(object? sender, RoutedEventArgs e) => FfmpegWanted?.Invoke();
+
     private async void OnShowSent(object? sender, RoutedEventArgs e)
     {
         if ((DataContext as SettingsViewModel)?.Statistics is { } statistics && TopLevel.GetTopLevel(this) is { } window)

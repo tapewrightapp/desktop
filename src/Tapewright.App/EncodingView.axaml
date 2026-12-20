@@ -8,9 +8,15 @@
       <StackPanel Orientation="Horizontal" Spacing="8">
         <TextBlock Text="{Binding Name}" />
         <TextBlock Text="{Binding Star}" Foreground="{StaticResource Brand}" FontSize="12" VerticalAlignment="Center" IsVisible="{Binding Star, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <TextBlock Text="Not in this FFmpeg" FontSize="12" VerticalAlignment="Center" IsVisible="{Binding !IsAvailable}" />
       </StackPanel>
     </DataTemplate>
   </UserControl.DataTemplates>
+  <UserControl.Styles>
+    <Style Selector="ComboBox.codec ComboBoxItem" x:DataType="app:CodecChoice">
+      <Setter Property="IsEnabled" Value="{Binding IsAvailable}" />
+    </Style>
+  </UserControl.Styles>
   <StackPanel Spacing="18">
     <StackPanel Spacing="4">
       <TextBlock Text="Codecs" FontSize="16" FontWeight="SemiBold" />
@@ -22,28 +28,28 @@
           <TextBlock Text="Video in copies" />
           <TextBlock Classes="soft" Text="{Binding VideoHelp}" FontSize="12" LineHeight="17" TextWrapping="Wrap" />
         </StackPanel>
-        <ComboBox Grid.Column="1" ItemsSource="{x:Static app:EncodingViewModel.Videos}" SelectedIndex="{Binding Video}" HorizontalAlignment="Stretch" VerticalAlignment="Center" AutomationProperties.Name="Video in copies" />
+        <ComboBox Classes="codec" Grid.Column="1" ItemsSource="{x:Static app:EncodingViewModel.Videos}" SelectedIndex="{Binding Video}" HorizontalAlignment="Stretch" VerticalAlignment="Center" AutomationProperties.Name="Video in copies" />
       </Grid>
       <Grid ColumnDefinitions="*,252" ColumnSpacing="16">
         <StackPanel Spacing="2" VerticalAlignment="Center">
           <TextBlock Text="Video in masters" />
           <TextBlock Classes="soft" Text="{Binding MasterVideoHelp}" FontSize="12" LineHeight="17" TextWrapping="Wrap" />
         </StackPanel>
-        <ComboBox Grid.Column="1" ItemsSource="{x:Static app:EncodingViewModel.MasterVideos}" SelectedIndex="{Binding MasterVideo}" HorizontalAlignment="Stretch" VerticalAlignment="Center" AutomationProperties.Name="Video in masters" />
+        <ComboBox Classes="codec" Grid.Column="1" ItemsSource="{x:Static app:EncodingViewModel.MasterVideos}" SelectedIndex="{Binding MasterVideo}" HorizontalAlignment="Stretch" VerticalAlignment="Center" AutomationProperties.Name="Video in masters" />
       </Grid>
       <Grid ColumnDefinitions="*,252" ColumnSpacing="16">
         <StackPanel Spacing="2" VerticalAlignment="Center">
           <TextBlock Text="Audio in copies" />
           <TextBlock Classes="soft" Text="{Binding AudioHelp}" FontSize="12" LineHeight="17" TextWrapping="Wrap" />
         </StackPanel>
-        <ComboBox Grid.Column="1" ItemsSource="{x:Static app:EncodingViewModel.Audios}" SelectedIndex="{Binding Audio}" HorizontalAlignment="Stretch" VerticalAlignment="Center" AutomationProperties.Name="Audio in copies" />
+        <ComboBox Classes="codec" Grid.Column="1" ItemsSource="{x:Static app:EncodingViewModel.Audios}" SelectedIndex="{Binding Audio}" HorizontalAlignment="Stretch" VerticalAlignment="Center" AutomationProperties.Name="Audio in copies" />
       </Grid>
       <Grid ColumnDefinitions="*,252" ColumnSpacing="16">
         <StackPanel Spacing="2" VerticalAlignment="Center">
           <TextBlock Text="Audio in masters" />
           <TextBlock Classes="soft" Text="{Binding MasterAudioHelp}" FontSize="12" LineHeight="17" TextWrapping="Wrap" />
         </StackPanel>
-        <ComboBox Grid.Column="1" ItemsSource="{x:Static app:EncodingViewModel.MasterAudios}" SelectedIndex="{Binding MasterAudio}" HorizontalAlignment="Stretch" VerticalAlignment="Center" AutomationProperties.Name="Audio in masters" />
+        <ComboBox Classes="codec" Grid.Column="1" ItemsSource="{x:Static app:EncodingViewModel.MasterAudios}" SelectedIndex="{Binding MasterAudio}" HorizontalAlignment="Stretch" VerticalAlignment="Center" AutomationProperties.Name="Audio in masters" />
       </Grid>
       <Grid ColumnDefinitions="*,252" ColumnSpacing="16" IsEnabled="{Binding CanChooseContainer}">
         <StackPanel Spacing="2" VerticalAlignment="Center">
@@ -57,19 +63,18 @@
           <TextBlock Text="Video while recording" />
           <TextBlock Classes="soft" Text="{Binding RecordingHelp}" FontSize="12" LineHeight="17" TextWrapping="Wrap" />
         </StackPanel>
-        <ComboBox Grid.Column="1" ItemsSource="{x:Static app:EncodingViewModel.Recordings}" SelectedIndex="{Binding Recording}" HorizontalAlignment="Stretch" VerticalAlignment="Center" AutomationProperties.Name="Video while recording" />
+        <ComboBox Classes="codec" Grid.Column="1" ItemsSource="{x:Static app:EncodingViewModel.Recordings}" SelectedIndex="{Binding Recording}" HorizontalAlignment="Stretch" VerticalAlignment="Center" AutomationProperties.Name="Video while recording" />
       </Grid>
     </UniformGrid>
 
     <Border Background="#16181B" CornerRadius="12" Padding="20,14" IsVisible="{Binding IsMissingFastAv1}">
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
         <StackPanel Spacing="8" VerticalAlignment="Center">
-          <TextBlock Text="AV1 works now, but is slow to make on the processor. A faster encoder, SVT-AV1, comes with a larger edition of FFmpeg from the same publisher. It is free, and checked before it is used." TextWrapping="Wrap" />
-          <ProgressBar Value="{Binding Percent}" IsVisible="{Binding IsInstalling}" Foreground="{StaticResource Brand}" AutomationProperties.Name="Download" />
+          <TextBlock Text="AV1 works now, but is slow to make on the processor. A faster encoder, SVT-AV1, comes with the recommended FFmpeg, which you can download below." TextWrapping="Wrap" />
         </StackPanel>
-        <Button Grid.Column="1" Content="{x:Static app:EncodingViewModel.InstallText}" Command="{Binding InstallCommand}" IsEnabled="{Binding CanInstall}" VerticalAlignment="Center" />
       </Grid>
     </Border>
+    <TextBlock Classes="attention" Text="{Binding Instead}" IsVisible="{Binding Instead, Converter={x:Static ObjectConverters.IsNotNull}}" TextWrapping="Wrap" />
     <TextBlock Classes="attention" Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" TextWrapping="Wrap" />
 
     <Grid ColumnDefinitions="*,Auto">

@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="Tapewright.App.StatisticsQuestion"
              x:CompileBindings="False">
+  <Panel>
   <Border Background="#E60D0E10">
     <Border Background="#16181B" CornerRadius="14" Padding="36,30" MaxWidth="780" HorizontalAlignment="Center" VerticalAlignment="Center">
       <StackPanel Spacing="18">
@@ -38,4 +39,7 @@
       </StackPanel>
     </Border>
   </Border>
+  <!-- The window can still be moved while the question is open. -->
+  <Border Height="56" VerticalAlignment="Top" Background="Transparent" WindowDecorationProperties.ElementRole="TitleBar" />
+  </Panel>
 </UserControl>

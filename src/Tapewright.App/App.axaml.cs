@@ -37,8 +37,8 @@ public sealed class App : Application
             statistics.Start();
             var conversions = new ConversionsViewModel(home, settings, library);
             var download = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
-            var setup = new SetupViewModel(Live.RecorderLauncher.Ffmpeg, download, FfmpegPackage.Tested) { Downloaded = statistics.SetupFinished };
-            desktop.MainWindow = new MainWindow(library, conversions, setup, new EncodingViewModel(settings, Live.RecorderLauncher.Ffmpeg, download))
+            var setup = new SetupViewModel(Live.RecorderLauncher.Ffmpeg, download, FfmpegPackage.Recommended) { Downloaded = statistics.SetupFinished };
+            desktop.MainWindow = new MainWindow(library, conversions, setup, new EncodingViewModel(settings, Live.RecorderLauncher.Ffmpeg))
             {
                 DataContext = new RecordingViewModel(Option(desktop.Args, "--live") ?? LiveFeed.DefaultName, library, conversions),
             };

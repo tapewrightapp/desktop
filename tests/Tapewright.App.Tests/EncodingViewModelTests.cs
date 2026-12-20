@@ -53,6 +53,6 @@ public sealed class EncodingViewModelTests : IDisposable
     private (SettingsViewModel Settings, EncodingViewModel View) Open()
     {
         var settings = new SettingsViewModel(SettingsPath) { UseNvidia = false };
-        return (settings, new EncodingViewModel(settings, new FfmpegSetup(_home), new HttpClient()));
+        return (settings, new EncodingViewModel(settings, new FfmpegSetup(_home)));
     }
 }
