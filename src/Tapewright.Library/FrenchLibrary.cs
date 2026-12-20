@@ -21,6 +21,8 @@ public sealed partial class FrenchLibrary(HttpClient http, TimeProvider? clock =
 
     public bool IsAbroad => true;
 
+    public bool HasCleanTitles => true;
+
     public bool MayBeKept => true; // Open Licence, with the source and date in every record.
 
     public Task<IReadOnlyList<Release>> FindTitleAsync(string title, CancellationToken cancel)

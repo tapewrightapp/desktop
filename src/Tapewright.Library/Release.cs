@@ -26,6 +26,9 @@ public sealed record Release(string Title, string? Edition, int? Year, string Ba
     /// <summary>Gets a value indicating whether the title is exactly the one asked for.</summary>
     public bool TitleAgrees { get; init; }
 
+    /// <summary>Gets a value indicating whether a catalogue, which has no extra words in its titles, gives it another title.</summary>
+    public bool TitleDiffers { get; init; }
+
     /// <summary>Gets a value indicating whether it claims to be older than the film itself.</summary>
     public bool IsTooEarly { get; init; }
 
@@ -36,7 +39,7 @@ public sealed record Release(string Title, string? Edition, int? Year, string Ba
     [JsonIgnore]
     public int Evidence =>
         (Studio is null ? 0 : 5) + (NumberAgrees ? 3 : 0) + Math.Min(Mentions - 1, 3) + (TitleAgrees ? 1 : 0)
-        + (Edition is null ? 0 : 1) + (Year is null ? 0 : 1) - (IsTooEarly ? 6 : 0);
+        + (Edition is null ? 0 : 1) + (Year is null ? 0 : 1) - (TitleDiffers ? 4 : 0) - (IsTooEarly ? 6 : 0);
 
     [JsonIgnore]
     public bool IsLikely => Evidence >= 5;
@@ -61,6 +64,9 @@ public interface IReleaseSource
 
     /// <summary>Gets a value indicating whether it knows tapes sold outside the US, which are searched only if asked for.</summary>
     bool IsAbroad => false;
+
+    /// <summary>Gets a value indicating whether its titles have no extra words, unlike those of shops.</summary>
+    bool HasCleanTitles => false;
 
     /// <summary>Gets a value indicating whether its licence lets answers be kept after the app closes.</summary>
     bool MayBeKept => false;

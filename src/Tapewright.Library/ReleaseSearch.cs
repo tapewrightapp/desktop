@@ -37,9 +37,9 @@ public sealed class ReleaseSearch(IReadOnlyList<IReleaseSource> sources, FilmCat
             $"{Simple(title)}|{year}",
             abroad,
             source => source.FindTitleAsync(title.Trim(), cancel),
-            found => [.. found
+            (source, found) => [.. found
                 .Where(r => Matches(r.Title, title) && !IsSequel(r.Title, title) && !rivals.Any(rival => Matches(r.Title, rival)))
-                .Select(r => r with { TitleAgrees = WithoutThe(r.Title) == WithoutThe(title), IsTooEarly = r.Year < year })],
+                .Select(r => r with { TitleAgrees = IsSame(r.Title, title), TitleDiffers = source.HasCleanTitles && !IsSame(r.Title, title), IsTooEarly = r.Year < year })],
             stopAtFirst: false,
             cancel);
     }
@@ -53,7 +53,7 @@ public sealed class ReleaseSearch(IReadOnlyList<IReleaseSource> sources, FilmCat
             throw new ArgumentException("A barcode has 8 to 14 digits.", nameof(barcode));
         }
 
-        return FindAsync(barcode, !Studios.IsAmerican(barcode), source => source.FindBarcodeAsync(barcode, cancel), found => found, stopAtFirst: true, cancel);
+        return FindAsync(barcode, !Studios.IsAmerican(barcode), source => source.FindBarcodeAsync(barcode, cancel), (_, found) => found, stopAtFirst: true, cancel);
     }
 
     /// <summary>Checks that a found title has every word that was asked for.</summary>
@@ -72,6 +72,9 @@ public sealed class ReleaseSearch(IReadOnlyList<IReleaseSource> sources, FilmCat
         return (next > 0 && next < words.Length && words[next] is "2" or "3" or "4" or "5" or "6" or "7" or "8" or "9" or "ii" or "iii" or "iv" or "v" or "vi")
             || (words.Any(w => w is "vol" or "volume") && !asked.Any(w => w is "vol" or "volume"));
     }
+
+    // Catalogues sometimes call the first film of a series "Toy Story 1".
+    private static bool IsSame(string found, string wanted) => WithoutThe(found) is var title && (title == WithoutThe(wanted) || title == WithoutThe(wanted) + " 1");
 
     private static string WithoutThe(string title) => Simple(title) is var simple && simple.StartsWith("the ", StringComparison.Ordinal) ? simple[4..] : Simple(title);
 
@@ -125,7 +128,7 @@ public sealed class ReleaseSearch(IReadOnlyList<IReleaseSource> sources, FilmCat
         string key,
         bool abroad,
         Func<IReleaseSource, Task<IReadOnlyList<Release>>> ask,
-        Func<IReadOnlyList<Release>, IReadOnlyList<Release>> choose,
+        Func<IReleaseSource, IReadOnlyList<Release>, IReadOnlyList<Release>> choose,
         bool stopAtFirst,
         CancellationToken cancel)
     {
@@ -181,7 +184,7 @@ public sealed class ReleaseSearch(IReadOnlyList<IReleaseSource> sources, FilmCat
             long start = Stopwatch.GetTimestamp();
             try
             {
-                IReadOnlyList<Release> found = choose(await ask(source));
+                IReadOnlyList<Release> found = choose(source, await ask(source));
                 return new Answer(source, found, null, Stopwatch.GetElapsedTime(start), false);
             }
             catch (Exception problem) when (!cancel.IsCancellationRequested

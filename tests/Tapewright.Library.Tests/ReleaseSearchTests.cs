@@ -104,6 +104,18 @@ public class ReleaseSearchTests
     }
 
     [Fact]
+    public async Task A_catalogue_with_another_title_means_another_film()
+    {
+        Release film = new("Platoon", null, 1995, "1", "CBS Fox");
+        Release[] tapes = [film, film with { Title = "Platoon 1", Barcode = "2" }, film with { Title = "Platoon leader", Barcode = "3" }];
+        ReleaseResults catalogue = await new ReleaseSearch([new Source("A", tapes) { HasCleanTitles = true }]).FindTitleAsync("Platoon");
+        ReleaseResults shop = await new ReleaseSearch([new Source("B", tapes)]).FindTitleAsync("Platoon");
+
+        Assert.Equal(["1", "2"], catalogue.Releases.Where(r => r.IsLikely).Select(r => r.Barcode));
+        Assert.Equal(3, shop.Releases.Count(r => r.IsLikely)); // Shops add words to every title.
+    }
+
+    [Fact]
     public async Task Keeps_answers_and_facts_about_sources_only_where_allowed()
     {
         string path = Path.Combine(Directory.CreateTempSubdirectory("tapewright-tests-").FullName, "library.db");
@@ -205,6 +217,8 @@ public class ReleaseSearchTests
         public bool IsAbroad { get; init; }
 
         public bool MayBeKept { get; init; }
+
+        public bool HasCleanTitles { get; init; }
 
         public Exception? Problem { get; init; }
 

@@ -52,6 +52,7 @@ The first digits of a barcode are official: GS1 gives them to one company. Tapew
 | The title is exactly the film's | 1 |
 | The edition has a name | 1 |
 | Its year is known | 1 |
+| A catalogue, unlike a shop, gives it another title | -4 |
 | It claims to be older than the film | -6 |
 
 Five points or more are shown. The rest may be small distributors or seller mistakes, so they stay behind a
