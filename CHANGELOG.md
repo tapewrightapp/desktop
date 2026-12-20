@@ -29,6 +29,7 @@ Based on [Keep a Changelog](https://keepachangelog.com), using [Semantic Version
 - A script that packages the app with everything it needs, and lists the licences of what it ships.
 - A recording stops safely if the card goes silent or the disk fills up, and one cut short by a crash or
   power cut can still be converted. Tapes that would not fit on the disk are refused before recording.
+- Choosing where the movie starts by looking at the tape, if Tapewright found the wrong place.
 - Settings for every extra, all on by default, and one "Just record" switch that turns them all off.
 - An upscaled copy for large TVs, limited so that it cannot invent detail, which can also fill a widescreen TV.
 - Smooth 59.94 copies of camcorder tapes and television.

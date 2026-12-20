@@ -94,6 +94,59 @@
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
 
+                <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding CanMoveStart}">
+                  <TextBlock Text="{Binding StartText}" VerticalAlignment="Center" />
+                  <Button Content="Change…" AutomationProperties.Name="Change where the movie starts"
+                          IsVisible="{Binding Picker, Converter={x:Static ObjectConverters.IsNull}}" Command="{Binding $parent[v:ConversionsView].((v:ConversionsViewModel)DataContext).ChooseStartCommand}" CommandParameter="{Binding}" />
+                </StackPanel>
+
+                <StackPanel Spacing="14" IsVisible="{Binding Picker, Converter={x:Static ObjectConverters.IsNotNull}}">
+                  <StackPanel Spacing="14" DataContext="{Binding Picker}" x:DataType="v:StartPicker">
+                    <ItemsControl ItemsSource="{Binding Frames}" MinHeight="120">
+                      <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="v:TapeFrame">
+                          <StackPanel Spacing="5" Margin="0,0,8,0">
+                            <Border Background="Black" CornerRadius="6" ClipToBounds="True">
+                              <Image Source="{Binding Picture}" Stretch="Uniform" AutomationProperties.Name="{Binding Label}" />
+                            </Border>
+                            <TextBlock Classes="soft" Text="{Binding Label}" FontSize="13" HorizontalAlignment="Center" />
+                          </StackPanel>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                      <Button Content="−10 s" Command="{Binding MoveCommand}" CommandParameter="-10" />
+                      <Button Content="−1 s" Command="{Binding MoveCommand}" CommandParameter="-1" />
+                      <TextBox Text="{Binding Text}" Width="110" HorizontalContentAlignment="Center" AutomationProperties.Name="Where the movie starts" />
+                      <Button Content="+1 s" Command="{Binding MoveCommand}" CommandParameter="1" />
+                      <Button Content="+10 s" Command="{Binding MoveCommand}" CommandParameter="10" />
+                    </StackPanel>
+                    <TextBlock Classes="attention" Text="{Binding Problem}" FontSize="13" HorizontalAlignment="Center" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    <TextBlock Text="Likely places" FontSize="13" FontWeight="Medium" IsVisible="{Binding HasPlaces}" />
+                    <ItemsControl ItemsSource="{Binding Places}" IsVisible="{Binding HasPlaces}">
+                      <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="v:TapeFrame">
+                          <Button Padding="4" Margin="0,0,8,8" AutomationProperties.Name="{Binding Label}"
+                                  Command="{Binding $parent[ItemsControl].((v:StartPicker)DataContext).ChooseCommand}" CommandParameter="{Binding}">
+                            <StackPanel Spacing="4">
+                              <Border Background="Black" Width="112" Height="84" CornerRadius="4" ClipToBounds="True"><Image Source="{Binding Picture}" /></Border>
+                              <TextBlock Text="{Binding Label}" FontSize="12" FontFeatures="tnum" HorizontalAlignment="Center" />
+                            </StackPanel>
+                          </Button>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Classes="primary" Content="Start the movie here" IsEnabled="{Binding Picker.IsValid, FallbackValue=False}" Command="{Binding $parent[v:ConversionsView].((v:ConversionsViewModel)DataContext).UseStartCommand}" CommandParameter="{Binding}" />
+                    <Button Content="Cancel" Command="{Binding $parent[v:ConversionsView].((v:ConversionsViewModel)DataContext).CloseStartCommand}" CommandParameter="{Binding}" />
+                  </StackPanel>
+                  <TextBlock Classes="soft" FontSize="13" LineHeight="19" TextWrapping="Wrap"
+                             Text="This moves the chapter mark, and the beginning of a copy with only the movie. That copy can start up to two seconds earlier, because it is cut without losing quality." />
+                </StackPanel>
+
                 <StackPanel Spacing="6" DataContext="{Binding Report}" x:DataType="v:ReportItem" IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}">
                   <TextBlock Classes="soft" Text="{Binding Findings}" FontSize="13" LineHeight="19" TextWrapping="Wrap" />
                   <TextBlock Text="{Binding MomentsTitle}" FontSize="13" FontWeight="Medium" TextWrapping="Wrap" />

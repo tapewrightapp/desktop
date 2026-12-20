@@ -14,7 +14,7 @@ int? movieMinutes = null;
 long? tapeId = null;
 var copies = ViewingCopies.WholeTape;
 var extras = Extras.All;
-bool useNvidia = true;
+bool useNvidia = true, replace = false;
 var faults = TapeFaults.None;
 int flatSeconds = 180, maxMinutes = 300, simulateSeconds = 0;
 
@@ -42,6 +42,7 @@ try
             case "--extras": extras = Enum.Parse<Extras>(value, ignoreCase: true); break;
             case "--movie-minutes": movieMinutes = int.Parse(value, CultureInfo.InvariantCulture); break;
             case "--movie-from": movieStart = TimeSpan.Parse(value, CultureInfo.InvariantCulture); break;
+            case "--replace": replace = bool.Parse(value); break;
             case "--nvidia": useNvidia = bool.Parse(value); break;
             case "--tape-id": tapeId = long.Parse(value, CultureInfo.InvariantCulture); break;
             case "--status": status = Path.GetFullPath(value); break;
@@ -59,7 +60,7 @@ catch (Exception problem) when (problem is FormatException or ArgumentException)
         "[--max-minutes 300] [--live name] [--simulate-seconds 10] " +
         "[--simulate-faults MissingFrames,RepeatedFrames,SoundGap,SoundDrift]\n" +
         "   or: tapewright-recorder --convert tape.mkv --output \"folder/The Movie (1994)\" [--copies WholeTape,MovieOnly] " +
-        "[--movie-minutes 88] [--movie-from 00:11:00] [--extras All|None|Master,TrimEnds,CheckTiming,CleanUp,Crop,Film,Upscale] [--nvidia false] [--status file.json] [--ffmpeg path]\n" +
+        "[--movie-minutes 88] [--movie-from 00:11:00 [--replace true]] [--extras All|None|Master,TrimEnds,CheckTiming,CleanUp,Crop,Film,Upscale] [--nvidia false] [--status file.json] [--ffmpeg path]\n" +
         "   or: tapewright-recorder --check master.mkv [--status file.json] [--ffmpeg path]");
     return 2;
 }
@@ -78,6 +79,7 @@ if (recording is not null)
             Extras = extras,
             MovieMinutes = movieMinutes,
             MovieStart = movieStart,
+            Replace = replace,
             UseNvidia = useNvidia,
             TapeId = tapeId,
             StatusFile = status,

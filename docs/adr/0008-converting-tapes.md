@@ -63,3 +63,9 @@ to three times. If the master freezes, the steps reading it start over too.
 Each part is a flag in `Extras`, on by default, so anyone can have a plain copy or only the recording. Without
 "film motion", copies have 59.94 frames a second, which suits camcorder tapes and television. They are encoded in
 one go, because pieces can only be joined where film frames line up.
+
+## Moving the start of the movie
+
+Finding the start is a guess, so the user can move it by looking at pictures from the tape. The finished copies
+are cut again without encoding, in about a second, and every packet is compared with the old copy before
+replacing it. Only if no copy holds the new start are the copies made again from the recording or the master.

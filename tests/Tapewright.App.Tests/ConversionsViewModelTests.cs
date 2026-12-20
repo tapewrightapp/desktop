@@ -154,6 +154,51 @@ public sealed class ConversionsViewModelTests : IDisposable
     }
 
     [Fact]
+    public void The_start_of_the_movie_can_be_chosen_once_there_is_a_copy()
+    {
+        string recording = Recorded("Film"), copy = Path.Combine(_home, "Film.mp4");
+        File.WriteAllLines(Path.Combine(_home, "conversions", "1.json.args"), ["--convert", recording]);
+        var report = new TapeReport("1", DateTimeOffset.UtcNow, 10, 0, [], new Dictionary<string, string>(), "ab")
+        {
+            Contents = new(TimeSpan.Zero, TimeSpan.FromMinutes(100), TimeSpan.FromSeconds(622.4)),
+            Starts = new Dictionary<string, TimeSpan> { ["Film.mp4"] = TimeSpan.Zero },
+        };
+        File.WriteAllText(copy, "pictures");
+        JobItem job = Show(Status() with { Finished = true, Files = [copy], Report = report });
+        Assert.Equal((true, "The movie starts at 0:10:22."), (job.CanMoveStart, job.StartText));
+
+        _screen.ChooseStartCommand.Execute(job);
+        Assert.Equal("0:10:22.4", job.Picker!.Text);
+        job.Picker.MoveCommand.Execute("-10");
+        Assert.Equal(TimeSpan.FromSeconds(612.4), job.Picker.Time);
+        job.Picker.Text = "9:99:99";
+        Assert.False(job.Picker.IsValid);
+        _screen.CloseStartCommand.Execute(job);
+        Assert.Null(job.Picker);
+
+        File.Delete(copy);
+        Assert.False(job.CanMoveStart);
+    }
+
+    [Theory]
+    [InlineData("1:02:03.5", 3723.5)]
+    [InlineData("10:22", 622.0)]
+    [InlineData("45", 45.0)]
+    [InlineData("ten", null)]
+    [InlineData("1:2:3:4", null)]
+    [InlineData("-5", null)]
+    public void Times_are_read_the_way_people_write_them(string text, double? seconds) =>
+        Assert.Equal(seconds, StartPicker.Read(text)?.TotalSeconds);
+
+    [Fact]
+    public void A_second_correction_replaces_the_first()
+    {
+        string[] once = ConversionsViewModel.WithStart(["--convert", "a.mkv"], TimeSpan.FromSeconds(622.4));
+        Assert.Equal(["--convert", "a.mkv", "--movie-from", "00:10:22.4000000", "--replace", "true"], once);
+        Assert.Equal(["--convert", "a.mkv", "--movie-from", "00:00:05", "--replace", "true"], ConversionsViewModel.WithStart(once, TimeSpan.FromSeconds(5)));
+    }
+
+    [Fact]
     public void Settings_missing_from_an_older_file_keep_their_defaults()
     {
         string path = Path.Combine(_home, "old.json");

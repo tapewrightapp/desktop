@@ -60,7 +60,10 @@ internal sealed class ConversionProgress : IAsyncDisposable
     {
         lock (_lock)
         {
-            _files.Add(path);
+            if (!_files.Contains(path))
+            {
+                _files.Add(path);
+            }
         }
     }
 

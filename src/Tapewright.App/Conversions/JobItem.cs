@@ -41,6 +41,24 @@ public sealed partial class JobItem(string path) : ObservableObject
     [ObservableProperty]
     public partial ReportItem? Report { get; set; }
 
+    /// <summary>Gets or sets the pictures for choosing where the movie starts, while the user does that.</summary>
+    [ObservableProperty]
+    public partial StartPicker? Picker { get; set; }
+
+    /// <summary>Gets or sets what reads the pictures for <see cref="Picker"/>.</summary>
+    internal TapePictures? Pictures { get; set; }
+
+    /// <summary>Gets a value indicating whether the user can say where the movie starts.</summary>
+    public bool CanMoveStart => !IsWorking && Status?.Report is { Contents: not null, Starts.Count: > 0 } && File.Exists(Path + ".args") && Copies.Any();
+
+    /// <summary>Gets where the movie starts, in words.</summary>
+    public string StartText => Status?.Report?.Contents?.Movie is { } movie ? $"The movie starts at {movie.ToString(@"h\:mm\:ss", System.Globalization.CultureInfo.InvariantCulture)}." : "Tapewright does not know where the movie starts.";
+
+    /// <summary>Gets the viewing copies that still exist, with where on the tape each starts.</summary>
+    internal IEnumerable<(string Path, TimeSpan Start)> Copies => (Status?.Files ?? [])
+        .Where(f => Status?.Report?.Starts?.ContainsKey(System.IO.Path.GetFileName(f)) == true && File.Exists(f))
+        .Select(f => (f, Status!.Report!.Starts![System.IO.Path.GetFileName(f)]));
+
     /// <summary>Gets the finished master, if this job made one.</summary>
     public string? Master => Status?.Report is null ? null : Status.Files.FirstOrDefault(f => f.EndsWith(".mkv", StringComparison.OrdinalIgnoreCase));
 
@@ -98,7 +116,13 @@ public sealed partial class JobItem(string path) : ObservableObject
         }
 
         HasFiles = Files.Count > 0;
-        Report ??= status.Report is { } report ? new ReportItem(report) : null;
+        if (status.Report is { } report && (Report is null || status.Finished))
+        {
+            Report = new ReportItem(report);
+        }
+
+        OnPropertyChanged(nameof(CanMoveStart));
+        OnPropertyChanged(nameof(StartText));
         OnPropertyChanged(nameof(CanCheck));
         OnPropertyChanged(nameof(CanDeleteRecording));
         Summary = vanished ? "Stopped unexpectedly. Your recording is safe, and you can try again."
@@ -116,7 +140,7 @@ public sealed partial class JobItem(string path) : ObservableObject
 
     /// <summary>Writes a length of time the way people say it.</summary>
     internal static string Length(TimeSpan time) => time.TotalSeconds < 90
-        ? $"{Math.Max(1, (int)time.TotalSeconds)} seconds"
+        ? (int)time.TotalSeconds <= 1 ? "1 second" : $"{(int)time.TotalSeconds} seconds"
         : $"{Math.Round(time.TotalMinutes):0} minutes";
 
     private static string TimeLeft(ConversionStatus status)

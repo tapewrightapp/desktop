@@ -29,6 +29,12 @@ public sealed record TapeReport(
     IReadOnlyDictionary<string, string> Copies,
     string Fingerprint)
 {
+    /// <summary>Gets what is on the tape, if copies were made.</summary>
+    public TapeContents? Contents { get; init; }
+
+    /// <summary>Gets where on the tape each viewing copy starts, by file name.</summary>
+    public IReadOnlyDictionary<string, TimeSpan>? Starts { get; init; }
+
     private const double LongestBlank = 6, LongestSilence = 20, LongestFreeze = 1;
 
     // A quiet tape still hisses louder than this.

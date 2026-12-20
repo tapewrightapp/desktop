@@ -15,7 +15,6 @@ The order may change. Nothing here is a promise.
 - A short list of places worth checking, so nobody has to rewatch a whole tape.
 - Recover the original 24 film frames a second for viewing copies of movies, the main kind of tape
   available for testing.
-- Let the user correct where the movie starts, if Tapewright found the wrong place.
 - Choose a tape from the library before recording. A finished recording marks it as recorded and
   keeps its measurements and checks as evidence for "Verified".
 

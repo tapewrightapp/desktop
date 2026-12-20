@@ -6,6 +6,14 @@ namespace Tapewright.Core.Conversion;
 /// <param name="Movie">Where the movie probably starts, if previews come before it.</param>
 public sealed record TapeContents(TimeSpan Start, TimeSpan End, TimeSpan? Movie)
 {
+    private const int MostPlaces = 12;
+
+    // Previews hardly ever last longer.
+    private const double LongestPreviews = 45 * 60;
+
+    /// <summary>Gets the places after a blank gap where the movie might start, in order.</summary>
+    public IReadOnlyList<TimeSpan> Places { get; init; } = [];
+
     // The VCR's "play" symbol covers less than this, so it does not count as the start of the tape.
     private const double EnoughForStart = 0.05;
 
@@ -52,10 +60,15 @@ public sealed record TapeContents(TimeSpan Start, TimeSpan End, TimeSpan? Movie)
         }
 
         double end = Math.Min(tape.Times[^1], last + 1);
+        List<(double Length, double At)> gaps = Gaps(tape.Times, detail, start, end);
         return new TapeContents(
             TimeSpan.FromSeconds(start),
             TimeSpan.FromSeconds(end),
-            movieMinutes is { } minutes ? MovieStart(tape.Times, detail, start, end, minutes * 60) : null);
+            movieMinutes is { } minutes ? MovieStart(gaps, start, end, minutes * 60) : null)
+        {
+            Places = [.. gaps.Where(g => g.At < start + LongestPreviews).OrderByDescending(g => g.Length).Take(MostPlaces)
+                .Select(g => TimeSpan.FromSeconds(g.At - Lead(g.Length))).Order()],
+        };
     }
 
     // Joins moments that are less than a quarter of a second apart, then drops those too short to matter.
@@ -82,10 +95,37 @@ public sealed record TapeContents(TimeSpan Start, TimeSpan End, TimeSpan? Movie)
         return [.. runs.Where(r => r.To - r.From >= ShortestPicture)];
     }
 
+    // Starts just before the picture does.
+    private static double Lead(double gap) => Math.Min(0.5, gap / 2);
+
+    // Finds how long each blank gap is, and when the picture comes back.
+    private static List<(double Length, double At)> Gaps(double[] times, double[] detail, double start, double end)
+    {
+        var gaps = new List<(double Length, double At)>();
+        double from = double.NaN;
+        for (int i = 0; i < times.Length && times[i] < end; i++)
+        {
+            if (detail[i] < EnoughForEnd)
+            {
+                from = double.IsNaN(from) ? times[i] : from;
+                continue;
+            }
+
+            if (times[i] - from >= ShortestGap && times[i] > start + 5)
+            {
+                gaps.Add((times[i] - from, times[i]));
+            }
+
+            from = double.NaN;
+        }
+
+        return gaps;
+    }
+
     // Counts back from the end by the film's length, then looks for the blank gap that fits best. Logos
     // make a movie start a little earlier than that, but hardly ever later. Between gaps that fit about as
     // well, the first one wins: a few extra seconds are better than a movie without its opening.
-    private static TimeSpan? MovieStart(double[] times, double[] detail, double start, double end, double length)
+    private static TimeSpan? MovieStart(List<(double Length, double At)> blanks, double start, double end, double length)
     {
         double expected = end - length;
         if (expected - start < 20)
@@ -94,23 +134,13 @@ public sealed record TapeContents(TimeSpan Start, TimeSpan End, TimeSpan? Movie)
         }
 
         var gaps = new List<(double Score, double At)>();
-        double from = double.NaN;
-        for (int i = 0; i < times.Length; i++)
+        foreach ((double gap, double at) in blanks)
         {
-            if (detail[i] < EnoughForEnd)
+            double late = at - expected;
+            if (late is > -180 and < 30)
             {
-                from = double.IsNaN(from) ? times[i] : from;
-                continue;
+                gaps.Add((Math.Min(gap, 5) - (late > 0 ? late / 5 : -late / 20), at - Lead(gap)));
             }
-
-            double gap = times[i] - from, late = times[i] - expected;
-            if (gap >= ShortestGap && times[i] > start + 5 && late is > -180 and < 30)
-            {
-                double score = Math.Min(gap, 5) - (late > 0 ? late / 5 : -late / 20);
-                gaps.Add((score, times[i] - Math.Min(0.5, gap / 2)));
-            }
-
-            from = double.NaN;
         }
 
         return gaps.Count == 0 ? null : TimeSpan.FromSeconds(gaps.First(g => g.Score > gaps.Max(b => b.Score) - 1).At);

@@ -266,10 +266,58 @@ public sealed partial class ConversionsViewModel : ObservableObject
         Launch(new JobItem(job.Path) { Title = job.Title, Recording = RecordingOf(job.Path) }, arguments);
     }
 
+    /// <summary>Shows pictures from the tape, so the user can say where the movie starts.</summary>
+    [RelayCommand]
+    private static void ChooseStart(JobItem job)
+    {
+        if (job.Status?.Report?.Contents is not { } contents || !job.CanMoveStart)
+        {
+            return;
+        }
+
+        (string path, TimeSpan start) = new[] { job.Recording, job.Master }.FirstOrDefault(File.Exists) is { } tape
+            ? (tape, TimeSpan.Zero)
+            : job.Copies.MinBy(c => c.Start);
+        job.Pictures = new TapePictures(path, start);
+        job.Picker = new StartPicker(contents.Movie ?? contents.Start, contents.Start, contents.End, contents.Places, job.Pictures.ReadAsync);
+    }
+
+    [RelayCommand]
+    private static void CloseStart(JobItem job)
+    {
+        job.Pictures?.Dispose();
+        (job.Pictures, job.Picker) = (null, null);
+    }
+
+    /// <summary>Moves the start of the movie to where the user said.</summary>
+    [RelayCommand]
+    private void UseStart(JobItem job)
+    {
+        if (job.Picker?.Time is not { } time || job.Status is not { } status)
+        {
+            return;
+        }
+
+        CloseStart(job);
+        string[] arguments = WithStart(File.ReadAllLines(job.Path + ".args"), time);
+        File.WriteAllLines(job.Path + ".args", arguments);
+        (status with { Started = DateTimeOffset.UtcNow, Updated = DateTimeOffset.UtcNow, Steps = [], Log = [], Finished = false, Problem = null }).Write(job.Path);
+        Jobs.Remove(job);
+        Launch(new JobItem(job.Path) { Title = job.Title, Recording = job.Recording }, arguments);
+    }
+
+    /// <summary>Adds where the movie starts to a converter's arguments, in place of an earlier answer.</summary>
+    internal static string[] WithStart(string[] arguments, TimeSpan start) =>
+    [
+        .. arguments.Chunk(2).Where(p => p[0] is not ("--movie-from" or "--replace")).SelectMany(p => p),
+        "--movie-from", start.ToString("c", System.Globalization.CultureInfo.InvariantCulture), "--replace", "true",
+    ];
+
     /// <summary>Takes a conversion off the list. The files it made stay.</summary>
     [RelayCommand]
     private void Clear(JobItem job)
     {
+        CloseStart(job);
         foreach (string end in new[] { string.Empty, ".args", ".seen", ".stop" })
         {
             File.Delete(job.Path + end);

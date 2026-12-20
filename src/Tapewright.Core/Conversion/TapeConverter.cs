@@ -42,6 +42,9 @@ public sealed record ConversionRequest(string Recording, string Folder, string N
     /// <summary>Gets where the movie starts, if the user has said so.</summary>
     public TimeSpan? MovieStart { get; init; }
 
+    /// <summary>Gets a value indicating whether finished copies may be replaced, to move where the movie starts. The master is never touched.</summary>
+    public bool Replace { get; init; }
+
     /// <summary>Gets a value indicating whether an NVIDIA card may be used.</summary>
     public bool UseNvidia { get; init; } = true;
 
@@ -88,6 +91,12 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
             throw new InvalidDataException("There is nothing to make. Choose a master or a copy.");
         }
 
+        if (request.Replace)
+        {
+            await MoveStartAsync(request, master, whole, movie, large, cancel);
+            return;
+        }
+
         if (new[] { master, whole, movie, large }.FirstOrDefault(File.Exists) is { } existing)
         {
             throw new IOException($"{existing} already exists. Nothing was changed.");
@@ -105,6 +114,76 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
         }
 
         await using var progress = new ConversionProgress(request.Name, request.TapeId, request.StatusFile, say);
+        await WorkAsync(request, progress, (job, _) => job.RunAsync(master, whole, movie, large), cancel);
+    }
+
+    // Finished copies are cut again if they hold the new start. Otherwise they are made again from the tape.
+    private async Task MoveStartAsync(ConversionRequest request, string master, string whole, string movie, string large, CancellationToken cancel)
+    {
+        ConversionStatus? before = request.StatusFile is { } file ? ConversionStatus.Read(file) : null;
+        TapeReport? report = before?.Report ?? TapeReport.Read(TapeReport.PathFor(master));
+        if (request.MovieStart is not { } start || report is not { Contents: { } contents, Starts: { } byName })
+        {
+            throw new InvalidDataException("These copies were made before Tapewright could move the start of a movie. Convert the tape again instead.");
+        }
+
+        if (start < contents.Start || start >= contents.End)
+        {
+            throw new InvalidDataException($"The movie must start between {contents.Start:h\\:mm\\:ss} and {contents.End:h\\:mm\\:ss}.");
+        }
+
+        await using var progress = new ConversionProgress(request.Name, request.TapeId, request.StatusFile, say) { Report = report };
+        foreach (string old in before?.Files ?? [])
+        {
+            progress.AddFile(old);
+        }
+
+        Dictionary<string, TimeSpan> starts = new[] { whole, movie, large }.Distinct()
+            .Where(p => File.Exists(p) && byName.ContainsKey(Path.GetFileName(p))).ToDictionary(p => p, p => byName[Path.GetFileName(p)]);
+        if (StartCorrection.Plan(request.Copies, start, starts, whole, movie, large) is { } targets)
+        {
+            await WorkAsync(
+                request,
+                progress,
+                (_, work) => progress.Add("Move the start of the movie").RunAsync(async () =>
+                {
+                    var made = await new StartCorrection(new Ffmpeg(ffmpegProgram, progress.Log), work, cancel).ApplyAsync(targets, start, contents.End, starts);
+                    string checks = report.Copies.Values.FirstOrDefault() ?? "not checked";
+                    foreach (string path in made.Keys)
+                    {
+                        progress.AddFile(path);
+                    }
+
+                    progress.Report = report with
+                    {
+                        Contents = contents with { Movie = start },
+                        Starts = byName.Concat(made.Select(m => KeyValuePair.Create(Path.GetFileName(m.Key), m.Value))).GroupBy(p => p.Key).ToDictionary(g => g.Key, g => g.Last().Value),
+                        Copies = report.Copies.Concat(made.Keys.Select(Path.GetFileName).Where(n => !report.Copies.ContainsKey(n!)).Select(n => KeyValuePair.Create(n!, checks))).ToDictionary(),
+                    };
+                    if (File.Exists(TapeReport.PathFor(master)))
+                    {
+                        await File.WriteAllTextAsync(TapeReport.PathFor(master), progress.Report.ToJson(), cancel);
+                    }
+
+                    return $"movie from {start:h\\:mm\\:ss}, with every picture and sound unchanged";
+                }),
+                cancel);
+            return;
+        }
+
+        string source = new[] { request.Recording, master }.FirstOrDefault(File.Exists)
+            ?? throw new FileNotFoundException("The copies do not have that part of the tape, and the recording and the master are gone.");
+        progress.Log("The copies do not have that part of the tape, so they are being made again.");
+        ConversionRequest again = request with
+        {
+            Recording = source,
+            Extras = request.Extras & ~Extras.Master & ~(File.Exists(large) ? Extras.None : Extras.Upscale),
+        };
+        await WorkAsync(again, progress, (job, _) => job.RunAsync(master, whole, movie, large), cancel);
+    }
+
+    private async Task WorkAsync(ConversionRequest request, ConversionProgress progress, Func<Job, string, Task> run, CancellationToken cancel)
+    {
         string work = Path.Combine(request.Folder, request.Name + ".making");
         if (Directory.Exists(work))
         {
@@ -117,7 +196,7 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
         var job = new Job(ffmpegProgram, request, progress, work, upscaler, stop.Token);
         try
         {
-            await job.RunAsync(master, whole, movie, large);
+            await run(job, work);
             progress.Finish(null);
         }
         catch (Exception problem)
@@ -181,6 +260,8 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
         private readonly bool _gentle = CaptureCard.IsInUse || GrowingFile.IsBeingWritten(request.Recording);
         private readonly Ffmpeg _ffmpeg = new(ffmpeg, progress.Log);
         private readonly Dictionary<string, string> _copies = [];
+        private readonly Dictionary<string, TimeSpan> _starts = [];
+        private TimeSpan _cutAt;
         private List<Task> _tasks = [];
         private bool _nvidia;
 
@@ -239,6 +320,16 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
             if (upscaling is not null)
             {
                 await TryUpscaleAsync(large, found!, tape, sound, upscaling);
+                await SaveReportAsync(master, progress.Report! with { Copies = _copies.ToDictionary(), Starts = _starts.ToDictionary() });
+            }
+        }
+
+        private async Task SaveReportAsync(string master, TapeReport report)
+        {
+            progress.Report = report;
+            if (Has(Extras.Master) || (request.Replace && File.Exists(TapeReport.PathFor(master))))
+            {
+                await File.WriteAllTextAsync(TapeReport.PathFor(master), report.ToJson(), cancel);
             }
         }
 
@@ -252,13 +343,13 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
                 tape.Count,
                 TapeReport.CountLost(tape.Times),
                 moments,
-                _copies,
-                TapeReport.FingerprintOf(At("before.txt"), At("before-sound.txt"))); // A master has just been proved equal to this.
-            progress.Report = report;
-            if (Has(Extras.Master))
+                _copies.ToDictionary(),
+                TapeReport.FingerprintOf(At("before.txt"), At("before-sound.txt"))) // A master has just been proved equal to this.
             {
-                await File.WriteAllTextAsync(TapeReport.PathFor(master), report.ToJson(), cancel);
-            }
+                Contents = request.Copies == ViewingCopies.None ? null : contents,
+                Starts = _starts.ToDictionary(),
+            };
+            await SaveReportAsync(master, report);
 
             return moments.Count switch
             {
@@ -672,7 +763,8 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
                     }
 
                     Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
-                    File.Move(made, copy);
+                    File.Move(made, copy, request.Replace);
+                    _starts[Path.GetFileName(copy)] = _cutAt;
                     progress.AddFile(copy);
                     results.Add(sync.Places > 0 ? Describe(sync) : Has(Extras.CheckTiming) ? "too little movement to measure" : "not checked");
                     _copies[Path.GetFileName(copy)] = results[^1];
@@ -698,9 +790,10 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
                         throw new InvalidDataException($"Picture and sound do not stay together ({Describe(sync)}), so it was not kept.");
                     }
 
-                    File.Move(At("copy.mp4"), large);
+                    File.Move(At("copy.mp4"), large, request.Replace);
                     progress.AddFile(large);
-                    return sync.Places > 0 ? Describe(sync) : "made";
+                    _starts[Path.GetFileName(large)] = _cutAt;
+                    return _copies[Path.GetFileName(large)] = sync.Places > 0 ? Describe(sync) : Has(Extras.CheckTiming) ? "too little movement to measure" : "not checked";
                 });
             }
             catch (Exception problem) when (problem is not OperationCanceledException)
@@ -821,6 +914,7 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
             double start = long.Parse(line[2], CultureInfo.InvariantCulture)
                 * double.Parse(scale.Split('/')[0], CultureInfo.InvariantCulture) / double.Parse(scale.Split('/')[1], CultureInfo.InvariantCulture);
 
+            _cutAt = TimeSpan.FromSeconds(start);
             string[] marks = [];
             if (chapters && contents.Movie is { } movie && movie.TotalSeconds > start + 5)
             {
