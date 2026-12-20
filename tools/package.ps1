@@ -1,18 +1,20 @@
 # Makes a folder and a zip that run on any 64-bit Windows 10 or 11, with nothing to install.
-# Use: pwsh tools/package.ps1 [-Out folder]
-param([string]$Out = "$PSScriptRoot/../artifacts/package")
+# Use: pwsh tools/package.ps1 [-Out folder] [-Version 0.2.0] [-Complete]
+# With -Complete it stops if an optional part is missing.
+param([string]$Out = "$PSScriptRoot/../artifacts/package", [string]$Version, [switch]$Complete)
 $ErrorActionPreference = 'Stop'
 $root = Resolve-Path "$PSScriptRoot/.."
-$version = ([xml](Get-Content "$root/Directory.Build.props")).Project.PropertyGroup.Version
-$name = "Tapewright-$version-win-x64"
+if (-not $Version) { $Version = ([xml](Get-Content "$root/Directory.Build.props")).Project.PropertyGroup.Version }
+$name = "Tapewright-$Version-portable-win-x64"
 $folder = Join-Path $Out $name
 if (Test-Path $folder) { throw "$folder already exists. Remove it first." }
 
 foreach ($project in 'Tapewright.Recorder', 'Tapewright.App') {
-    dotnet publish "$root/src/$project" -c Release -r win-x64 --self-contained -o $folder --artifacts-path "$Out/build" -p:DebugType=none -p:SatelliteResourceLanguages=en
+    dotnet publish "$root/src/$project" -c Release -r win-x64 --self-contained -o $folder --artifacts-path "$Out/build" -p:Version=$Version -p:DebugType=none -p:SatelliteResourceLanguages=en
     if ($LASTEXITCODE) { throw "$project could not be published" }
 }
 
+if ($Complete -and -not ((Test-Path "$folder/upscaler.onnx") -and (Test-Path "$folder/movies.db"))) { throw 'The upscaler or the film list is missing.' }
 if (-not (Test-Path "$folder/upscaler.onnx")) { Write-Warning 'The upscaler is missing. Run tools/get-upscaler.ps1 first.' }
 if (-not (Test-Path "$folder/movies.db")) { Write-Warning 'The film list is missing. Run tools/build-catalogue.py first.' }
 
@@ -39,6 +41,8 @@ foreach ($package in $shipped) {
 foreach ($entry in $texts.GetEnumerator()) { $notices += "`n$('=' * 80)`n$($entry.Key)`n$('=' * 80)`n$($entry.Value)" }
 Set-Content "$folder/THIRD-PARTY-NOTICES.txt" $notices
 Copy-Item "$root/LICENSE" "$folder/LICENSE.txt"
+Copy-Item "$root/TRADEMARKS.md" "$folder/TRADEMARKS.txt"
+Set-Content "$folder/SOURCE.txt" "The source code of this version is at https://github.com/tapewrightapp/desktop/tree/$($Version -match "-dev" ? "main" : "v$Version")"
 
 Remove-Item "$folder/*.pdb"
 $zip = "$folder.zip"
