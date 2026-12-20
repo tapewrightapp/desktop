@@ -151,9 +151,9 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
 
             string made = At("master.mkv");
             Task makeMaster = making.RunAsync(() => MakeMasterAsync(made, making));
-            Task checkMaster = CheckMasterAsync(made, master, makeMaster, checking);
+            Task makeSound = copies ? MakeSoundAsync(made, makeMaster) : Task.CompletedTask;
+            Task checkMaster = CheckMasterAsync(made, master, makeMaster, makeSound, checking);
             Task makePicture = picture is null ? Task.CompletedTask : picture.RunAsync(() => MakePictureAsync(times, picture));
-            Task makeSound = copies ? MakeSoundAsync() : Task.CompletedTask;
             Task watch = WatchRecordingAsync();
             await WhenAllOrFirstProblem([makeMaster, checkMaster, makePicture, makeSound, watch]);
 
@@ -200,8 +200,6 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
                     .. Input(),
                     .. MasterFile.Output(made, _gentle ? "4" : null),
                     .. MasterFile.Hashes(At("before.txt"), At("before-sound.txt")),
-                    "-map", "0:v", "-fps_mode:v", "passthrough", "-filter:v", $"{PlexVideo.Crop},{Fingerprints.Filter}", "-f", "rawvideo", At("tape.gray"),
-                    "-map", "0:a", "-filter:a", SteadySound, "-ac", "2", "-ar", "48000", "-f", "s16le", At("sound.raw"),
                 ],
                 done =>
                 {
@@ -214,32 +212,44 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
             return $"{new FileInfo(made).Length / 1e9:0.0} GB";
         }
 
-        // On its own because ffmpeg 9.1 often freezes when one command makes both AAC sound and pictures. It
-        // follows the plain sound from the master step, which saves reading the whole recording again.
-        private Task MakeSoundAsync() => _ffmpeg.RunAsync(
-            "Making the sound",
-            [
-                "-f", "s16le", "-ar", "48000", "-ac", "2", "-i", "pipe:0", "-map", "0:a", "-c:a", "aac", "-b:a", "192k", "-f", "matroska", At("sound.mka"),
-                "-map", "0:a", "-ac", "1", "-ar", SyncRate, "-f", "s16le", At("tape.sound"),
-            ],
-            null,
-            At("sound.raw"),
-            _gentle,
-            cancel);
-
-        private static string SyncRate => SyncCheck.SoundRate.ToString(CultureInfo.InvariantCulture);
-
-        private Task CheckMasterAsync(string made, string master, Task makeMaster, ConversionStep step) => step.RunAsync(async () =>
+        // ffmpeg 9.1 can freeze when one command makes pictures and several kinds of sound, so this is on its
+        // own. Following the new master is quicker than reading the recording from the disk again.
+        private async Task MakeSoundAsync(string made, Task makeMaster)
         {
-            // Waits for a little of it, in case making it has to start again.
-            while (!makeMaster.IsCompleted && (!File.Exists(made) || new FileInfo(made).Length < 10_000_000))
+            await WaitForAsync(made, makeMaster);
+            await _ffmpeg.RunAsync(
+                "Making the sound",
+                [
+                    "-f", "matroska", "-i", "pipe:0",
+                    "-map", "0:a", "-filter:a", SteadySound, "-c:a", "aac", "-b:a", "192k", "-f", "matroska", At("sound.mka"),
+                    "-map", "0:a", "-filter:a", SteadySound, "-ac", "1", "-ar", SyncRate, "-f", "s16le", At("tape.sound"),
+                ],
+                null,
+                made,
+                _gentle,
+                cancel);
+        }
+
+        // Waits for a little of a new file, in case making it has to start again.
+        private async Task WaitForAsync(string made, Task making)
+        {
+            while (!making.IsCompleted && (!File.Exists(made) || new FileInfo(made).Length < 10_000_000))
             {
                 await Task.Delay(250, cancel);
             }
+        }
 
+        private static string SyncRate => SyncCheck.SoundRate.ToString(CultureInfo.InvariantCulture);
+
+        private Task CheckMasterAsync(string made, string master, Task makeMaster, Task makeSound, ConversionStep step) => step.RunAsync(async () =>
+        {
+            await WaitForAsync(made, makeMaster);
             await _ffmpeg.RunAsync(
                 "Checking the master",
-                ["-f", "matroska", "-i", "pipe:0", .. MasterFile.Hashes(At("after.txt"), At("after-sound.txt"))],
+                [
+                    "-f", "matroska", "-i", "pipe:0", .. MasterFile.Hashes(At("after.txt"), At("after-sound.txt")),
+                    "-map", "0:v", "-fps_mode:v", "passthrough", "-filter:v", $"{PlexVideo.Crop},{Fingerprints.Filter}", "-f", "rawvideo", At("tape.gray"),
+                ],
                 step.Report,
                 made,
                 _gentle,
@@ -251,6 +261,7 @@ public sealed class TapeConverter(string ffmpegProgram, Action<string>? say = nu
                 throw new InvalidDataException("The recording should have exactly one sound track.");
             }
 
+            await makeSound; // It reads the same file.
             Directory.CreateDirectory(Path.GetDirectoryName(master)!);
             File.Move(made, master);
             progress.AddFile(master);
