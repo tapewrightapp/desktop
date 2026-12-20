@@ -30,6 +30,16 @@ public class CardModesTests
     public void PicksTheBestFormatThatFitsATape(string text, string? format) => Assert.Equal(format, CardModes.Parse(text).PixelFormat);
 
     [Fact]
+    public void NotesTheCardsSettingsInTheRecording()
+    {
+        var state = new CardState { Controls = [new CardControl(0, "Brightness", 140, 128, 0, 255), new CardControl(1, "Contrast", 105, 105, 0, 255)] };
+        Assert.Equal("Brightness 140 (usually 128), Contrast 105", state.Describe());
+        Assert.Null(new CardState().Describe());
+        List<string> arguments = [.. FfmpegCaptureArguments.Build(["-i", "x"], "tape.mkv", "tape.txt", cardSettings: "Contrast 105")];
+        Assert.Equal("CAPTURE_SETTINGS=Contrast 105", arguments[arguments.IndexOf("tape.mkv") - 1]);
+    }
+
+    [Fact]
     public void AsksForTheChosenSocket()
     {
         string plain = string.Join(' ', FfmpegCaptureArguments.CardInput(CaptureProfile.GvUsb2Ntsc));

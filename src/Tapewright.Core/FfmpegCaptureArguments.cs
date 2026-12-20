@@ -36,13 +36,15 @@ public static class FfmpegCaptureArguments
     /// Records <paramref name="input"/> to <paramref name="outputPath"/>, logs every frame's timing
     /// to <paramref name="timingLogPath"/>, and sends small monitoring pictures to standard output.
     /// With addresses for them, also sends full pictures and sound for watching live.
+    /// The card's settings, if given, are noted inside the recording.
     /// </summary>
     public static IReadOnlyList<string> Build(
         IReadOnlyList<string> input,
         string outputPath,
         string timingLogPath,
         string? livePicture = null,
-        string? liveSound = null)
+        string? liveSound = null,
+        string? cardSettings = null)
     {
         ArgumentNullException.ThrowIfNull(input);
         ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
@@ -75,6 +77,7 @@ public static class FfmpegCaptureArguments
             .. KeepCardTiming,
             "-c:v", "utvideo", "-pred", "median", "-pix_fmt", "yuv422p",
             "-c:a", "pcm_s16le",
+            .. cardSettings is null ? (string[])[] : ["-metadata", $"CAPTURE_SETTINGS={cardSettings}"],
             outputPath,
 
             // 2. One text line per frame and audio block, written as it happens.

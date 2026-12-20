@@ -28,6 +28,10 @@ public sealed record CardState
     public int? Lines { get; init; }
 
     public IReadOnlyList<CardControl> Controls { get; init; } = [];
+
+    /// <summary>Returns the picture controls in one line, to keep with a recording, or null if there are none.</summary>
+    public string? Describe() => Controls.Count == 0 ? null
+        : string.Join(", ", Controls.Select(c => c.Value == c.Default ? $"{c.Name} {c.Value}" : $"{c.Name} {c.Value} (usually {c.Default})"));
 }
 
 /// <summary>Finds capture devices and talks to their drivers.</summary>

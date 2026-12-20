@@ -23,8 +23,9 @@ archive copy is exact, and makes copies that are nice to watch.
 - A checked lossless master and Plex copies, made while the tape plays
 - Finding previews and blank ends, and keeping picture and sound together
 - A report of lost frames and places worth checking
+- Watching the card live, in the app, in its own window or full screen, with optional clean-up
+- Comparing finished copies with the tape, side by side
 - A library of your tapes, with film data that works offline and VHS editions by barcode
-
 - Settings for every extra, and one "Just record" switch that turns them all off
 
 Tapewright uses no generative AI. The upscaler is [limited](docs/adr/0009-upscaling.md) to what is on the tape.
@@ -51,8 +52,8 @@ pwsh tools/package.ps1
 
 ## Hardware
 
-Tuned first for the [I-O DATA GV-USB2](docs/cards/gv-usb2.md) with NTSC tapes. Support for other
-DirectShow cards is planned.
+Tuned first for the [I-O DATA GV-USB2](docs/cards/gv-usb2.md) with NTSC tapes. Other DirectShow cards that deliver
+720x480 can be chosen under Source, but none has been tested yet. PAL is not supported.
 
 ## Licence
 

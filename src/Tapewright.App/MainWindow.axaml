@@ -155,6 +155,7 @@
 
           <StackPanel Grid.Row="3" Spacing="12">
             <Button Classes="primary" Content="{Binding ButtonText}" Command="{Binding ToggleCommand}" />
+            <TextBlock x:Name="CardWarning" x:DataType="w:WatchViewModel" Classes="attention" Text="{Binding CardWarning}" IsVisible="{Binding CardWarning, Converter={x:Static ObjectConverters.IsNotNull}}" FontSize="13" LineHeight="19" TextWrapping="Wrap" />
             <TextBlock Classes="soft" Text="{Binding Hint}" FontSize="13" LineHeight="19" TextWrapping="Wrap" />
           </StackPanel>
         </Grid>

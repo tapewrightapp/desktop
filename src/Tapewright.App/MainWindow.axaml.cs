@@ -62,6 +62,7 @@ public sealed partial class MainWindow : Window
             ConversionsTab.Content = conversions.TabText;
         });
         _watching = new WatchViewModel(conversions.Settings);
+        CardWarning.DataContext = _watching;
         _session = new LiveSession(_watching);
         _sideWidth = Desk.ColumnDefinitions[2].Width;
         Live.Attach(_session, _watching, isOwnWindow: false);

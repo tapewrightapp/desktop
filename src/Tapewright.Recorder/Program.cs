@@ -156,8 +156,14 @@ bool stopping = false;
 string stopReason = "the recording ended unexpectedly";
 using var recorder = new Process { StartInfo = start };
 await using LiveView? live = liveName is null ? null : new LiveView(liveName, () => Stop("stopped by you"));
+string? cardSettings = simulateSeconds > 0 ? null : CaptureDevices.Ask(source.VideoDevice)?.Describe();
+if (cardSettings is not null)
+{
+    Console.WriteLine($"Card: {cardSettings}");
+}
+
 foreach (string argument in FfmpegCaptureArguments.Build(
-    input, output, timingLog, live?.PictureAddress, live?.SoundAddress))
+    input, output, timingLog, live?.PictureAddress, live?.SoundAddress, cardSettings))
 {
     start.ArgumentList.Add(argument);
 }

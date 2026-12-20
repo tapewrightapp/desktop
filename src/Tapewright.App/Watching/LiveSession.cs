@@ -99,6 +99,8 @@ internal sealed class LiveSession : IAsyncDisposable
                 return;
             }
 
+            // The last session's pictures take up a lot of memory, and nothing else here would make .NET look for it.
+            GC.Collect(2, GCCollectionMode.Forced, blocking: false);
             _triedAt = Stopwatch.GetTimestamp();
             WatchSettings now = _model.Current;
             _playing = (now.OriginalLines, now.CleanUp, now.Source, _simulate);

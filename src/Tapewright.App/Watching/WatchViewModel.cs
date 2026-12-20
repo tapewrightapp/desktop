@@ -20,6 +20,8 @@ public sealed partial class CardControlItem(string card, CardControl control) : 
 
     public string Name { get; } = control.Name;
 
+    public bool IsUsual => _value == control.Default;
+
     public double Least { get; } = control.Least;
 
     public double Most { get; } = control.Most;
@@ -56,7 +58,7 @@ public sealed partial class WatchViewModel(SettingsViewModel settings) : Observa
 
     public static IReadOnlyList<string> Sizes { get; } = ["Fit", "Fill, cutting edges", "Original size", "Double size"];
 
-    public static IReadOnlyList<string> CleanUps { get; } = ["No clean-up", "Gentle, as in copies", "Strong"];
+    public static IReadOnlyList<string> CleanUps { get; } = ["No clean-up", "Gentle clean-up", "Strong clean-up"];
 
     public WatchSettings Current => settings.Watch;
 
@@ -133,6 +135,10 @@ public sealed partial class WatchViewModel(SettingsViewModel settings) : Observa
     public ObservableCollection<CardControlItem> CardControls { get; } = [];
 
     public bool HasCardControls => CardControls.Count > 0;
+
+    /// <summary>Gets a warning if recordings would differ from what the card usually sends.</summary>
+    public string? CardWarning => CardControls.Where(c => !c.IsUsual).Select(c => c.Name).ToList() is { Count: > 0 } names
+        ? $"Changed on the card: {string.Join(", ", names)}. This becomes part of every recording. Press Card to change it back." : null;
 
     public ObservableCollection<SourceItem> Sockets { get; } = [AsItIs];
 
@@ -215,11 +221,14 @@ public sealed partial class WatchViewModel(SettingsViewModel settings) : Observa
             CardControls.Clear();
             foreach (CardControl control in state.Controls)
             {
-                CardControls.Add(new CardControlItem(card, control));
+                var item = new CardControlItem(card, control);
+                item.PropertyChanged += (_, _) => OnPropertyChanged(nameof(CardWarning));
+                CardControls.Add(item);
             }
         }
 
         OnPropertyChanged(nameof(HasCardControls));
+        OnPropertyChanged(nameof(CardWarning));
     }
 
     [RelayCommand]
@@ -246,6 +255,7 @@ public sealed partial class WatchViewModel(SettingsViewModel settings) : Observa
         UsedVideo = profile.VideoDevice;
         UsedSource = $"{profile.VideoDevice}, {profile.Width} × {profile.Height}, {profile.PixelFormat}";
         OnPropertyChanged(string.Empty);
+        _ = RefreshCardAsync();
     }
 
     private static string NameOf(string socket) => socket.Replace("Video Composite", "Composite", StringComparison.Ordinal);

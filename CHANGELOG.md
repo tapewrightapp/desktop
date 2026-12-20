@@ -39,7 +39,8 @@ Based on [Keep a Changelog](https://keepachangelog.com), using [Semantic Version
 - Less certain VHS editions and tapes sold in France, shown only if asked for.
 - Watching the card live without recording, in the main window, a window of its own or full screen, with optional
   clean-up, a Before/After line, performance readout, saved pictures, and a choice of video, socket and sound.
-- The card's own picture controls, such as brightness and contrast.
+- The card's own picture controls, such as brightness and contrast, noted in each recording, with a warning
+  when they are not at their usual values.
 - Comparing a finished copy with the tape, moment by moment.
 - Barcode scanning that remembers each tape, VHS editions with studio barcodes for each film, and export to a spreadsheet.
 - Film search with 194,000 titles that works offline, and file names that Plex matches exactly.

@@ -42,11 +42,10 @@
       <WrapPanel ItemSpacing="8" LineSpacing="8">
         <Button x:Name="PlayStop" Classes="bar" Content="{Binding PlayText}" IsEnabled="{Binding CanChangeSource}" ToolTip.Tip="Stop lets other programs use the capture card." />
         <StackPanel Orientation="Horizontal" Spacing="7">
-          <TextBlock Classes="soft" Text="Volume" FontSize="13" VerticalAlignment="Center" />
-          <Slider Value="{Binding Volume}" Minimum="0" Maximum="100" Width="90" VerticalAlignment="Center" Margin="0,-8" AutomationProperties.Name="Volume" ToolTip.Tip="M switches the sound off and on. The mouse wheel changes it too." />
+          <Slider Value="{Binding Volume}" Minimum="0" Maximum="100" Width="90" VerticalAlignment="Center" Margin="0,-8" AutomationProperties.Name="Volume" ToolTip.Tip="Volume. M switches the sound off and on. The mouse wheel changes it too." />
         </StackPanel>
         <ComboBox ItemsSource="{x:Static w:WatchViewModel.CleanUps}" SelectedIndex="{Binding CleanUp}" IsEnabled="{Binding CanCleanUp}" FontSize="13" AutomationProperties.Name="Clean-up"
-                  ToolTip.Tip="Cleans up only what you watch. Recordings are never changed, and while one runs it is shown as it is." />
+                  ToolTip.Tip="Gentle is the same as in copies. Cleans up only what you watch. Recordings are never changed, and while one runs it is shown as it is." />
         <ToggleButton Classes="bar" Content="Before/After" IsChecked="{Binding IsComparing}" IsEnabled="{Binding CanCompare}" ToolTip.Tip="Drag the line over the picture to compare. Choose a clean-up first." />
         <Button x:Name="PictureMenu" Classes="bar" Content="Picture">
           <Button.Flyout>
