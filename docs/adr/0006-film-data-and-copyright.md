@@ -33,14 +33,15 @@ This records how the project limits risk. It is not legal advice.
 GS1 runs the official barcode registry. It can tell who owns a barcode, but not which barcodes a film has,
 and its free service is for people, 30 lookups a day. No open, official list of VHS releases exists.
 
-When a tape without a barcode is added or selected, Tapewright sends its title to
-[UPCitemdb](https://www.upcitemdb.com/wp/docs/main/development/api-rate-limits/) and
-[MusicBrainz](https://musicbrainz.org/doc/MusicBrainz_API), and combines what they know. A scanned barcode is
-looked up in the same order, stopping at the first answer.
+A source is used only if its terms allow a paid app, without a monthly fee. When a tape without a barcode is
+added or selected, Tapewright sends its title to every such source and combines what they know. A scanned
+barcode is looked up in the same order, stopping at the first answer. With no source for US tapes, the user
+types or scans the barcode, and `Studios.cs` still names the studio from its first digits, offline.
 
-UPCitemdb's names come from shops and sellers, so they are never shown. A listing is ignored if its check
-digit is wrong, it names a sequel or another film, it is for a DVD, a shirt or a foreign tape, or its
-catalogue number disagrees with its barcode.
+**Dropped on 2026-12-22:** UPCitemdb and MusicBrainz. UPCitemdb's free access allows 20 searches a day, its
+terms do not cover storage, and commercial use is reported to need a paid plan. MusicBrainz's web service is
+free only for non-commercial use, and it found 2 editions in 10 tapes. The code is in the history before
+that date, should either agree to free use.
 
 The first digits of a barcode are official: GS1 gives them to one company. Tapewright scores each edition:
 
@@ -58,8 +59,8 @@ The first digits of a barcode are official: GS1 gives them to one company. Tapew
 Five points or more are shown. The rest may be small distributors or seller mistakes, so they stay behind a
 button and carry a warning. The user always confirms the edition against the box.
 
-Answers from MusicBrainz (public domain) and the French library (Open Licence, with source and date) are kept
-for 90 days. UPCitemdb's are remembered only until the app closes, because its terms do not cover storage.
+Answers from the French library (Open Licence, with source and date) are kept for 90 days. A source whose
+terms do not cover storage is remembered only until the app closes.
 
 A film's editions are asked of every source at once, so their order does not matter. A barcode is asked of one
 after another, to save the daily limits. Tapewright counts how fast each source is, and how many editions only
@@ -68,10 +69,6 @@ it knew. Point at the sources in the library to see it. `OnlineBenchmark.cs` com
 **Tapes sold in France** come from the [French national library](https://api.bnf.fr/fr/api-sru-catalogue-general),
 only when the user asks or turns it on in Settings. Its records are under the Open Licence, so the source and date are shown with each
 one. These are SECAM or PAL tapes, which most American recorders cannot play.
-
-UPCitemdb's documentation allows 40 searches a day for each connection, but on 2026-12-19 the service
-itself reported 20. Tapewright does not ask again before the time the service gives. Its [general terms](https://www.upcitemdb.com/terms) mention registration and do not
-cover storage. Recheck them before the first public release.
 
 **Opened in the browser only:** [ctlgs](https://ctlgs.org/about/), VHSCollector, Video Collector and eBay.
 None offers a public API without a key. The `robots.txt` of ctlgs keeps automated tools out of its search

@@ -348,6 +348,12 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
             return;
         }
 
+        if (!_online.CanSearch(abroad))
+        {
+            CanLookAbroad = !abroad && _online.CanSearch(abroad: true);
+            return;
+        }
+
         // Browsing through the tapes should not use up the sources' daily limits.
         await Task.Delay(wait);
         if (Selected != item)

@@ -22,6 +22,9 @@ public sealed class ReleaseSearch(IReadOnlyList<IReleaseSource> sources, FilmCat
 
     private readonly Dictionary<(string Key, bool Abroad), ReleaseResults> _remembered = [];
 
+    /// <summary>Checks whether any source covers these tapes, so that nothing is promised when none does.</summary>
+    public bool CanSearch(bool abroad) => sources.Any(s => abroad || !s.IsAbroad);
+
     /// <summary>Finds the editions of a film.</summary>
     /// <param name="title">The film.</param>
     /// <param name="abroad">Whether to look for tapes sold outside the US as well.</param>

@@ -34,7 +34,7 @@ public class OnlineBenchmark
         var report = new StringBuilder();
         using (var library = new TapeLibrary(Path.Combine(folder, "library.db")))
         {
-            var search = new ReleaseSearch([new UpcItemDb(http), new MusicBrainz(http), new FrenchLibrary(http)], store: library);
+            var search = new ReleaseSearch([new FrenchLibrary(http)], store: library);
             foreach ((string title, int year, string why) in Tapes)
             {
                 ReleaseResults results = await search.FindTitleAsync(title, abroad: true, year);
@@ -44,7 +44,7 @@ public class OnlineBenchmark
                     report.AppendLine($"  {release.Evidence,2}  {release.Title} | {release.Name} | {release.Facts} | {release.Barcode}");
                 }
 
-                await Task.Delay(TimeSpan.FromSeconds(16)); // UPCitemdb allows two searches in half a minute.
+                await Task.Delay(TimeSpan.FromSeconds(16)); // Kind to the services.
             }
 
             report.AppendLine();

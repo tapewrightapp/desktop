@@ -5,18 +5,6 @@ namespace Tapewright.Library.Tests;
 public class ReleaseSearchTests
 {
     [Theory]
-    [InlineData("A Walt Disney Masterpiece-The Lion King VHS Tape", "The Lion King")]
-    [InlineData("Walt Disney The Lion King The Special Edition VHS Platinum EDITION/NEW/SEAL", "The Lion King")]
-    [InlineData("Lion King Walt Disney Masterpiece Vhs Sealed", "Lion King")]
-    [InlineData("Walt Disney Masterpiece Many Adventures Of Winnie The Pooh Vhs Clamshell", "Many Adventures Of Winnie The Pooh")]
-    [InlineData("Pinocchio Walt Disney s Masterpiece (VHS Tape)", "Pinocchio")]
-    [InlineData("robin hood (a walt disney masterpiece) [vhs]", "robin hood")]
-    [InlineData("Hercules (A Walt Disney Masterpiece) [VHS] (0788805843)", "Hercules")]
-    [InlineData("The Jungle Book, Fully Restored, Limited Edition, 30th Anniversary, Walt Disneys Masterpiece (VHS Ta", "The Jungle Book")]
-    public void Finds_the_film_title_in_a_shop_title(string shop, string film) =>
-        Assert.Equal(film, UpcItemDb.CleanTitle(shop));
-
-    [Theory]
     [InlineData("765362977031", "Walt Disney Home Video")]
     [InlineData("0786936217612", "Buena Vista Home Entertainment")]
     [InlineData("12257239034", "Walt Disney Home Video")]
@@ -26,37 +14,6 @@ public class ReleaseSearchTests
     [InlineData("5017182297727", null)]
     public void Knows_which_studio_issued_a_barcode(string barcode, string? studio) =>
         Assert.Equal(studio, Studios.Issuer(barcode));
-
-    [Theory]
-    [InlineData("A Walt Disney Masterpiece-The Lion King VHS Tape", "Masterpiece Collection")]
-    [InlineData("Walt Disney The Lion King The Special Edition VHS Platinum EDITION/NEW", "Platinum Edition, Special Edition")]
-    [InlineData("The Jungle Book, Fully Restored, 30th Anniversary (VHS Ta", "30th Anniversary Edition")]
-    [InlineData("Home Alone Vhs", null)]
-    public void Names_the_edition(string listing, string? edition) =>
-        Assert.Equal(edition, UpcItemDb.EditionName(listing));
-
-    [Fact]
-    public async Task Keeps_only_us_tapes_and_trusts_known_studios_more()
-    {
-        var web = new Web((HttpStatusCode.OK, """
-            {"items":[
-            {"title":"A Walt Disney Masterpiece-The Lion King VHS Tape","upc":"765362977031"},
-            {"title":"Men s Lion King Retro VHS Tape Cover Graphic Tee","upc":"192715663875"},
-            {"title":"The Lion King MASTERPIECE COLLECTION VHS #2977","upc":"786936238433"},
-            {"title":"Titanic Hebrew Cover Israeli Vhs","upc":"097361549163"},
-            {"title":"The Lion King [DVD]","upc":"786936217612"},
-            {"title":"The Lion King VHS","upc":"5017182297727"},
-            {"title":"The Lion King VHS","upc":"400000000008"},
-            {"title":"Small Film VHS","upc":"747960426104"},
-            {"title":"Titanic (VHS, 1998, 2-Tape Set)","upc":"097363348122"}]}
-            """));
-        IReadOnlyList<Release> tapes = await new UpcItemDb(new HttpClient(web)).FindTitleAsync("any", default);
-
-        Assert.Equal(
-            [new("The Lion King", "Masterpiece Collection", null, "765362977031", "Walt Disney Home Video"), new("Small Film", null, null, "747960426104", null), new("Titanic", null, 1998, "097363348122", "Paramount Home Video")],
-            tapes);
-        Assert.Equal([true, false, true], tapes.Select(t => t.IsLikely));
-    }
 
     [Theory]
     [InlineData("Ghostbusters 2", "Ghostbusters", true)]
@@ -84,23 +41,6 @@ public class ReleaseSearchTests
 
         results = await search.FindTitleAsync("Toy Story", abroad: true);
         Assert.Equal("5", results.Releases[^1].Barcode);
-    }
-
-    [Fact]
-    public async Task Other_evidence_makes_up_for_an_unknown_company()
-    {
-        var web = new Web((HttpStatusCode.OK, """
-            {"items":[
-            {"title":"Small Film VHS #26104","upc":"747960426104"},
-            {"title":"Small Film (VHS, 1985)","upc":"012257239034"},
-            {"title":"Small Film Special Edition (VHS, 1996)","upc":"717951000002"}]}
-            """));
-        ReleaseResults results = await new ReleaseSearch([new UpcItemDb(new HttpClient(web))]).FindTitleAsync("The Small Film", year: 1990);
-
-        Release small = results.Releases.Single(r => r.Barcode == "747960426104");
-        Assert.Equal((false, null), (small.IsLikely, small.Studio)); // One short of enough.
-        Assert.True((small with { Mentions = 2 }).IsLikely);
-        Assert.False(results.Releases.Single(r => r.Barcode == "012257239034").IsLikely); // Older than the film.
     }
 
     [Fact]
@@ -138,29 +78,20 @@ public class ReleaseSearchTests
     }
 
     [Fact]
+    public void Knows_when_no_source_covers_the_tapes()
+    {
+        var search = new ReleaseSearch([new Source("France") { IsAbroad = true }]);
+        Assert.False(search.CanSearch(abroad: false));
+        Assert.True(search.CanSearch(abroad: true));
+    }
+
+    [Fact]
     public async Task Stops_at_the_first_source_that_knows_a_barcode()
     {
         var first = new Source("A", Tape("765362977031"));
         var second = new Source("B");
         await new ReleaseSearch([first, second]).FindBarcodeAsync("765362977031");
         Assert.Equal((1, 0), (first.Times, second.Times));
-    }
-
-    [Fact]
-    public async Task UPCitemdb_is_not_asked_again_before_its_limit_ends()
-    {
-        var clock = new Clock();
-        var web = new Web((HttpStatusCode.TooManyRequests, "{}"), (HttpStatusCode.OK, "{}"), (HttpStatusCode.OK, """{"items":[]}""")) { Reset = clock.Now.AddHours(2) };
-        var source = new UpcItemDb(new HttpClient(web), clock);
-
-        await Assert.ThrowsAsync<LimitReachedException>(() => source.FindTitleAsync("any", default));
-        await Assert.ThrowsAsync<LimitReachedException>(() => source.FindTitleAsync("any", default));
-        Assert.Single(web.Asked);
-
-        await source.FindBarcodeAsync("765362977031", default); // Has its own limit.
-        clock.Now = clock.Now.AddHours(3);
-        await source.FindTitleAsync("any", default);
-        Assert.Equal(3, web.Asked.Count);
     }
 
     [Fact]
@@ -196,18 +127,6 @@ public class ReleaseSearchTests
         await Assert.ThrowsAsync<ArgumentException>(() => search.FindBarcodeAsync("our wedding"));
     }
 
-    [Fact]
-    public async Task MusicBrainz_is_asked_again_when_busy()
-    {
-        var web = new Web(
-            (HttpStatusCode.ServiceUnavailable, "{}"),
-            (HttpStatusCode.OK, """{"releases":[{"title":"No barcode"},{"title":"Live","date":"1994-11-15","barcode":"720642454138","label-info":[{"label":null},{"label":{"name":"Geffen"}}]}]}"""));
-
-        IReadOnlyList<Release> tapes = await new MusicBrainz(new HttpClient(web), TimeSpan.Zero).FindTitleAsync("Live", default);
-        Assert.Equal([new("No barcode", null, null, string.Empty, null), new("Live", null, 1994, "720642454138", "Geffen")], tapes);
-        Assert.NotNull(tapes[0].Caution);
-    }
-
     private static Release Tape(string barcode) => new("Toy Story", null, null, barcode, null);
 
     private sealed class Source(string name, params Release[] tapes) : IReleaseSource
@@ -237,26 +156,11 @@ public class ReleaseSearchTests
     {
         public List<string> Asked { get; } = [];
 
-        public DateTimeOffset? Reset { get; init; }
-
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             (HttpStatusCode status, string body) = answers[Asked.Count];
             Asked.Add(request.RequestUri!.AbsoluteUri);
-            var answer = new HttpResponseMessage(status) { Content = new StringContent(body) };
-            if (status == HttpStatusCode.TooManyRequests && Reset is { } reset)
-            {
-                answer.Headers.Add("X-RateLimit-Reset", reset.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture));
-            }
-
-            return Task.FromResult(answer);
+            return Task.FromResult(new HttpResponseMessage(status) { Content = new StringContent(body) });
         }
-    }
-
-    private sealed class Clock : TimeProvider
-    {
-        public DateTimeOffset Now { get; set; } = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
-
-        public override DateTimeOffset GetUtcNow() => Now;
     }
 }

@@ -20,10 +20,8 @@ public sealed class App : Application
             http.DefaultRequestHeaders.UserAgent.ParseAdd($"Tapewright/{AppInfo.Version} (+https://tapewright.app)");
             BringAlong(AppSettings.Cache, AppSettings.Home);
 
-            // MusicBrainz is free only for non-commercial use, and the Store app is paid for. See ADR 13.
-            IReleaseSource[] sources = AppInfo.IsInstalled
-                ? [new UpcItemDb(http), new FrenchLibrary(http)]
-                : [new UpcItemDb(http), new MusicBrainz(http), new FrenchLibrary(http)];
+            // Only sources whose terms allow a paid app. See ADR 6.
+            IReleaseSource[] sources = [new FrenchLibrary(http)];
             var library = new LibraryViewModel(
                 Option(desktop.Args, "--library") ?? Path.Combine(AppSettings.Home, "library.db"),
                 Path.Combine(AppContext.BaseDirectory, "movies.db"),

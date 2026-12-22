@@ -35,4 +35,3 @@ price is always sent, and read back before submitting.
 - The first submission, the account and the age rating are done by hand.
 - Prices per country and planned sales do not survive an update, [until Microsoft changes its interface](https://github.com/microsoft/msstore-cli/issues/195).
 - Windows asks installed apps for camera access. It treats a capture card as a camera. The app explains this.
-- The installed app does not use MusicBrainz, whose free service is for non-commercial use.

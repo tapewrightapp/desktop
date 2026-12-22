@@ -92,5 +92,5 @@ name and no price.
 
 The build stops if a component has no licence text.
 
-**MusicBrainz** is free only for non-commercial use, so the installed app does not ask it. To turn it on, agree on a
-[commercial plan](https://metabrainz.org/supporters/account-type) and change `App.axaml.cs`.
+Every online source must allow a paid app without a monthly fee. UPCitemdb and MusicBrainz were dropped for that
+reason (ADR 6).

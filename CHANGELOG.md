@@ -25,6 +25,10 @@ Based on [Keep a Changelog](https://keepachangelog.com), using [Semantic Version
   what was sent.
 - The release build can sign its programs, once a certificate is set up.
 
+### Removed
+
+- UPCitemdb and MusicBrainz are no longer asked about editions and barcodes. Their free use does not cover a paid app.
+
 ### Changed
 
 - One switch turns the sound off, for watching and for recording, and the app remembers it. It is the speaker button beside

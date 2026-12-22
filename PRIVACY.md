@@ -21,8 +21,7 @@ app leaves your tapes and library in place.
 | When | What is sent | To whom |
 |---|---|---|
 | You agree to download FFmpeg or more codecs | A request for the file | GitHub |
-| You look for editions of a film, or scan a barcode | The title or the barcode | UPCitemdb and, in the portable app, MusicBrainz |
-| The same, with tapes from outside the US included | The title or the barcode | Bibliothèque nationale de France |
+| You look for editions of a film, or scan a barcode, with tapes from outside the US included | The title or the barcode | Bibliothèque nationale de France |
 | You agree to anonymous statistics | [The list below](#anonymous-statistics), and nothing else | TelemetryDeck |
 | You press a link | What your browser sends | The site you open |
 
