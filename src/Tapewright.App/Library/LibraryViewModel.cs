@@ -175,6 +175,26 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         item.Picture = Picture(bytes.ToArray());
     }
 
+    /// <summary>Uses a picture from the clipboard or a drop as the cover.</summary>
+    internal void SetCover(Bitmap picture)
+    {
+        using var bytes = new MemoryStream();
+        picture.Save(bytes, new PngBitmapEncoderOptions());
+        bytes.Position = 0;
+        SetCover(bytes);
+    }
+
+    /// <summary>Goes back to the cover drawn from the title.</summary>
+    [RelayCommand]
+    private void RemoveCover()
+    {
+        if (Selected is { } item)
+        {
+            _library.RemoveCover(item.Tape.Id);
+            item.Picture = null;
+        }
+    }
+
     internal void Export(TextWriter output) => TapeList.WriteCsv(_library.All(), output);
 
     /// <summary>Gets the tapes the user owns, for choosing which one to record.</summary>

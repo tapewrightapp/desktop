@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Media.Imaging;
 using Tapewright.App.Library;
 using Tapewright.Library;
 
@@ -141,6 +142,18 @@ public sealed class LibraryViewModelTests : IDisposable
 
         Reopen();
         Assert.Equal(900, _screen.Selected!.Picture!.PixelSize.Height);
+
+        // A pasted picture is kept the same way, and removing it brings back the drawn cover.
+        using (var pasted = new WriteableBitmap(new PixelSize(300, 450), new Vector(96, 96)))
+        {
+            _screen.SetCover(pasted);
+        }
+
+        Assert.True(_screen.Selected!.HasPicture);
+        _screen.RemoveCoverCommand.Execute(null);
+        Assert.False(_screen.Selected.HasPicture);
+        Reopen();
+        Assert.Null(_screen.Selected!.Picture);
     }
 
     private LibraryViewModel Open() => new(Path.Combine(_folder, "library.db"), "no film list", new Shop());

@@ -111,7 +111,7 @@
 
     <Grid Grid.Column="1" RowDefinitions="*,Auto">
       <ScrollViewer IsVisible="{Binding HasSelected}">
-        <StackPanel Margin="0,0,16,0" x:Name="Details" DataContext="{Binding Selected}" x:DataType="l:TapeItem">
+        <StackPanel Margin="0,0,16,0" x:Name="Details" DataContext="{Binding Selected}" x:DataType="l:TapeItem" DragDrop.AllowDrop="True" Background="Transparent">
           <c:Cover Title="{Binding Title}" Year="{Binding Year}" Picture="{Binding Picture}" Width="160" Height="240" HorizontalAlignment="Left" />
           <TextBlock Text="{Binding Title}" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,18,0,0" />
           <TextBlock Classes="soft" Text="{Binding Details}" Margin="0,4,0,14" />
@@ -180,11 +180,13 @@
           </Grid>
           <TextBlock Classes="soft" Text="File name for Plex" FontSize="13" Margin="0,14,0,4" />
           <SelectableTextBlock Text="{Binding Tape.PlexName}" Foreground="{StaticResource Text}" FontSize="13" TextWrapping="Wrap" />
-          <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,18,0,0">
-            <Button Content="Use my own picture" Click="OnChoosePicture" />
-            <Button Content="{Binding #View.((l:LibraryViewModel)DataContext).RemoveText}"
-                    Command="{Binding #View.((l:LibraryViewModel)DataContext).RemoveCommand}" />
-          </StackPanel>
+          <WrapPanel ItemSpacing="8" LineSpacing="8" Margin="0,18,0,0">
+            <Button Content="Use my own picture" Click="OnChoosePicture" ToolTip.Tip="Or drop a picture here, or copy one and press Ctrl+V." />
+            <Button Content="Paste a picture" Click="OnPastePicture" ToolTip.Tip="Uses a picture you copied, such as one from your browser." />
+            <Button Content="Remove the picture" IsVisible="{Binding HasPicture}" Command="{Binding #View.((l:LibraryViewModel)DataContext).RemoveCoverCommand}" />
+          </WrapPanel>
+          <TextBlock Classes="soft" Text="Or drop a picture anywhere here, or copy one and press Ctrl+V." FontSize="13" TextWrapping="Wrap" Margin="0,8,0,0" />
+          <TextBlock x:Name="FileProblem" Classes="attention" FontSize="13" TextWrapping="Wrap" Margin="0,8,0,0" />
           <TextBlock Classes="soft" Text="Look for this tape in your browser" FontSize="13" Margin="0,16,0,6" />
           <WrapPanel ItemSpacing="8" LineSpacing="8">
             <Button Content="VHSCollector" Click="OnOpenSite" Tag="https://duckduckgo.com/?q=site%3Avhscollector.com+" />
@@ -192,7 +194,8 @@
             <Button Content="Video Collector" Click="OnOpenSite" Tag="https://duckduckgo.com/?q=site%3Avideocollector.co+" />
             <Button Content="eBay" Click="OnOpenSite" Tag="https://www.ebay.com/sch/i.html?_nkw=vhs+" />
           </WrapPanel>
-          <TextBlock x:Name="FileProblem" Classes="attention" FontSize="13" TextWrapping="Wrap" Margin="0,8,0,0" />
+          <Button Content="{Binding #View.((l:LibraryViewModel)DataContext).RemoveText}" Margin="0,20,0,0"
+                  Command="{Binding #View.((l:LibraryViewModel)DataContext).RemoveCommand}" />
         </StackPanel>
       </ScrollViewer>
       <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,12,0,0">

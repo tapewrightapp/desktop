@@ -16,7 +16,10 @@ public sealed partial class TapeItem(Tape tape) : ObservableObject
 
     /// <summary>Gets or sets the user's own picture of the box, if there is one.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPicture))]
     public partial Bitmap? Picture { get; set; }
+
+    public bool HasPicture => Picture is not null;
 
     /// <summary>Gets or sets what the checks of its files found, if it was recorded with Tapewright.</summary>
     [ObservableProperty]

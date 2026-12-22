@@ -228,6 +228,8 @@ public sealed class TapeLibrary : IAnswerStore, IDisposable
         return command.ExecuteScalar() as byte[];
     }
 
+    public void RemoveCover(long id) => Run("DELETE FROM cover WHERE tape_id = $id", ("$id", id));
+
     public void SetCover(long id, byte[] image) => Run(
         "INSERT INTO cover VALUES ($id, $image) ON CONFLICT (tape_id) DO UPDATE SET image = excluded.image",
         ("$id", id), ("$image", image));

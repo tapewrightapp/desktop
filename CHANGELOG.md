@@ -6,6 +6,7 @@ Based on [Keep a Changelog](https://keepachangelog.com), using [Semantic Version
 
 ### Added
 
+- A tape's own picture can be dropped onto it or pasted with Ctrl+V, as well as chosen from a file, and removed again.
 - A Recordings screen in place of Conversions. It lists every recording, newest first, also those with no film, with how long
   each is, how it stopped, and what was made from it. Each says whether it holds the whole tape or a part: one that stopped
   before the end of the tape, or is shorter than the film, is a part, and only a whole tape marks its film as recorded. A
