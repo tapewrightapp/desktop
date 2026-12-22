@@ -38,6 +38,13 @@ added or selected, Tapewright sends its title to every such source and combines 
 barcode is looked up in the same order, stopping at the first answer. With no source for US tapes, the user
 types or scans the barcode, and `Studios.cs` still names the studio from its first digits, offline.
 
+**Tapewright's own VHS list** comes first. The [vhs-database](https://github.com/tapewrightapp/vhs-database)
+repository collects US editions from tapes people own, under CC0, with each film's Wikidata number. Only records a
+person checked against the box ("verified") are copied into the app, by `tools/update-vhs-list.ps1`, into
+`packaging/vhs-releases.csv`, with the commit they came from beside it. It is read on this computer, so it works with
+lookups online turned off and sends nothing. Its editions are matched to a film by Wikidata number, not by title, and
+several printings may share a barcode. No seller listings or restricted databases go into it.
+
 **Dropped on 2026-12-22:** UPCitemdb and MusicBrainz. UPCitemdb's free access allows 20 searches a day, its
 terms do not cover storage, and commercial use is reported to need a paid plan. MusicBrainz's web service is
 free only for non-commercial use, and it found 2 editions in 10 tapes. The code is in the history before

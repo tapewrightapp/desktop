@@ -6,6 +6,9 @@ Based on [Keep a Changelog](https://keepachangelog.com), using [Semantic Version
 
 ### Added
 
+- Tapewright's own list of US VHS editions, built into the app and searched offline. A scanned barcode or a film finds its
+  checked editions, with the stock number, matched by the film's Wikidata number. Several printings may share a barcode.
+- The tape chosen when the app opens now shows its editions too.
 - Before a new version converts the library to a newer form, it keeps a copy in the old form, so going back loses nothing.
 - The Store app waits until it is closed before updating, so an update never stops a recording (Windows 11 24H2 and later).
 - A tape's own picture can be dropped onto it or pasted with Ctrl+V, as well as chosen from a file, and removed again.

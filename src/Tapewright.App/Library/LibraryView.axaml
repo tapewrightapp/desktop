@@ -199,7 +199,7 @@
         </StackPanel>
       </ScrollViewer>
       <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,12,0,0">
-        <TextBlock Classes="soft" Text="Films: Wikidata&#10;Barcodes: BnF" ToolTip.Tip="{Binding SourceText}" Background="Transparent" FontSize="12" VerticalAlignment="Center" />
+        <TextBlock Classes="soft" Text="Films: Wikidata&#10;Editions: Tapewright VHS list, BnF" ToolTip.Tip="{Binding SourceText}" Background="Transparent" FontSize="12" VerticalAlignment="Center" />
         <Button Grid.Column="1" Content="Export list" Click="OnExport" />
       </Grid>
     </Grid>

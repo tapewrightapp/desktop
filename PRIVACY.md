@@ -28,6 +28,8 @@ app leaves your tapes and library in place.
 As with any request, the receiving service also sees your IP address, and that the request came from Tapewright. Each has
 its own privacy policy. All connections are encrypted.
 
+Tapewright's own list of VHS editions is part of the app and is searched on your computer, so it sends nothing.
+
 Turn off **Settings → Look up editions and barcodes online** to stop the lookups. Everything else in the app keeps working
 without the internet.
 

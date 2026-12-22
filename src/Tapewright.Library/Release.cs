@@ -14,6 +14,15 @@ public sealed record Release(string Title, string? Edition, int? Year, string Ba
     /// <summary>Gets where the tape was sold, if it was not the US.</summary>
     public string? Country { get; init; }
 
+    /// <summary>Gets the film's Wikidata number, from sources that know it.</summary>
+    public long? FilmId { get; init; }
+
+    /// <summary>Gets the studio's stock number printed on the box, if known.</summary>
+    public string? CatalogNumber { get; init; }
+
+    /// <summary>Gets a value indicating whether a person checked this edition against the box.</summary>
+    public bool IsChecked { get; init; }
+
     /// <summary>Gets who to credit, for sources that ask for it.</summary>
     public string? Source { get; init; }
 
@@ -38,7 +47,7 @@ public sealed record Release(string Title, string? Edition, int? Year, string Ba
     /// </summary>
     [JsonIgnore]
     public int Evidence =>
-        (Studio is null ? 0 : 5) + (NumberAgrees ? 3 : 0) + Math.Min(Mentions - 1, 3) + (TitleAgrees ? 1 : 0)
+        (IsChecked ? 10 : 0) + (Studio is null ? 0 : 5) + (NumberAgrees ? 3 : 0) + Math.Min(Mentions - 1, 3) + (TitleAgrees ? 1 : 0)
         + (Edition is null ? 0 : 1) + (Year is null ? 0 : 1) - (TitleDiffers ? 4 : 0) - (IsTooEarly ? 6 : 0);
 
     [JsonIgnore]
@@ -54,16 +63,19 @@ public sealed record Release(string Title, string? Edition, int? Year, string Ba
 
     [JsonIgnore]
     public string Facts => string.Join(
-        "  ·  ", new[] { Studio ?? "Unknown distributor", Country, Year?.ToString(CultureInfo.InvariantCulture) }.Where(f => !string.IsNullOrEmpty(f)));
+        "  ·  ", new[] { Studio ?? "Unknown distributor", CatalogNumber is null ? null : $"No. {CatalogNumber}", Country, Year?.ToString(CultureInfo.InvariantCulture) }.Where(f => !string.IsNullOrEmpty(f)));
 }
 
-/// <summary>An online service that knows the barcodes of VHS releases.</summary>
+/// <summary>A list or online service that knows the barcodes of VHS releases.</summary>
 public interface IReleaseSource
 {
     string Name { get; }
 
     /// <summary>Gets a value indicating whether it knows tapes sold outside the US, which are searched only if asked for.</summary>
     bool IsAbroad => false;
+
+    /// <summary>Gets a value indicating whether it is on this computer, so that it is asked even when lookups online are off.</summary>
+    bool IsOffline => false;
 
     /// <summary>Gets a value indicating whether its titles have no extra words, unlike those of shops.</summary>
     bool HasCleanTitles => false;

@@ -43,6 +43,11 @@
     <AvaloniaResource Include="../../assets/tapewright.ico" Link="Assets/tapewright.ico" />
   </ItemGroup>
 
+  <!-- Checked US VHS editions, from the vhs-database repository. Updated by tools/update-vhs-list.ps1. -->
+  <ItemGroup>
+    <None Include="../../packaging/vhs-releases.csv" Link="vhs-releases.csv" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!-- The film list, made by tools/build-catalogue.py. Without it, titles can still be typed in. -->
   <ItemGroup>
     <None Include="../../.local/movies.db" Link="movies.db" CopyToOutputDirectory="PreserveNewest" Condition="Exists('../../.local/movies.db')" />

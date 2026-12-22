@@ -70,6 +70,13 @@ public sealed partial class MainWindow : Window
                 _watching.Message = PressPlay;
             }
         };
+        LibraryTab.IsCheckedChanged += (_, _) =>
+        {
+            if (LibraryTab.IsChecked == true)
+            {
+                library.Opened();
+            }
+        };
         RecordTab.IsCheckedChanged += (_, _) =>
         {
             if (RecordTab.IsChecked == true)

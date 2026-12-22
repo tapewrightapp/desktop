@@ -193,7 +193,7 @@
       <StackPanel Spacing="10">
         <TextBlock Text="About Tapewright" FontSize="16" FontWeight="SemiBold" />
         <TextBlock Classes="soft" TextWrapping="Wrap" LineHeight="20">
-          <Run Text="Version" /> <Run Text="{x:Static app:AppInfo.Version}" /><Run Text=". Source-available under the PolyForm Strict License 1.0.0. Film data comes from Wikidata, and French tapes from the Bibliothèque nationale de France (Licence Ouverte). FFmpeg is a separate program from its own makers, under the GNU GPL, and is used from this computer or downloaded if you agree." />
+          <Run Text="Version" /> <Run Text="{x:Static app:AppInfo.Version}" /><Run Text=". Source-available under the PolyForm Strict License 1.0.0. Film data comes from Wikidata, US editions from Tapewright's own VHS list (public domain, CC0), and French tapes from the Bibliothèque nationale de France (Licence Ouverte). FFmpeg is a separate program from its own makers, under the GNU GPL, and is used from this computer or downloaded if you agree." />
         </TextBlock>
         <WrapPanel x:Name="Documents" ItemSpacing="8" LineSpacing="8" />
       </StackPanel>

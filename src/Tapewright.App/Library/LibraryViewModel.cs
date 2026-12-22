@@ -287,10 +287,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         }
         else
         {
-            if (IsOnline)
-            {
-                _ = IdentifyAsync(typed);
-            }
+            _ = IdentifyAsync(typed);
         }
     }
 
@@ -321,7 +318,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     /// <summary>Asks which film a new barcode belongs to, and searches for it.</summary>
     internal async Task IdentifyAsync(string barcode)
     {
-        ReleaseResults results = await _online.FindBarcodeAsync(barcode);
+        ReleaseResults results = await _online.FindBarcodeAsync(barcode, IsOnline);
         if (NewBarcode != barcode || Query.Length > 0)
         {
             return; // The user has moved on.
@@ -343,14 +340,14 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     {
         ClearEditions();
         abroad |= Settings?.Current.SearchAbroad == true;
-        if (item.Barcode.Length > 0 || !IsOnline)
+        if (item.Barcode.Length > 0)
         {
             return;
         }
 
-        if (!_online.CanSearch(abroad))
+        if (!_online.CanSearch(abroad, IsOnline))
         {
-            CanLookAbroad = !abroad && _online.CanSearch(abroad: true);
+            CanLookAbroad = IsOnline && !abroad && _online.CanSearch(abroad: true);
             return;
         }
 
@@ -362,7 +359,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         }
 
         EditionStatus = "Finding the VHS editions…";
-        ReleaseResults results = await _online.FindTitleAsync(item.Title, abroad, item.Tape.Year);
+        ReleaseResults results = await _online.FindTitleAsync(item.Title, abroad, item.Tape.Year, item.Tape.FilmId, IsOnline);
         OnPropertyChanged(nameof(SourceText));
         if (Selected != item || item.Barcode.Length > 0)
         {
@@ -489,6 +486,15 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     {
         _shown = MostTapes;
         Refresh();
+    }
+
+    /// <summary>Looks up the editions of the tape chosen when the app started, now that the Library is shown.</summary>
+    internal void Opened()
+    {
+        if (Selected is { } item && EditionStatus is null && Editions.Count == 0)
+        {
+            _ = ShowEditionsAsync(item, Pause);
+        }
     }
 
     partial void OnSelectedChanged(TapeItem? value)

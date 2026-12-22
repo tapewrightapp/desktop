@@ -20,8 +20,9 @@ public sealed class App : Application
             http.DefaultRequestHeaders.UserAgent.ParseAdd($"Tapewright/{AppInfo.Version} (+https://tapewright.app)");
             BringAlong(AppSettings.Cache, AppSettings.Home);
 
-            // Only sources whose terms allow a paid app. See ADR 6.
-            IReleaseSource[] sources = [new FrenchLibrary(http)];
+            // Only sources whose terms allow a paid app. See ADR 6. Our own list is asked first, and works offline.
+            var list = VhsList.Load(Path.Combine(AppContext.BaseDirectory, "vhs-releases.csv"));
+            IReleaseSource[] sources = list.Count > 0 ? [list, new FrenchLibrary(http)] : [new FrenchLibrary(http)];
             var library = new LibraryViewModel(
                 Option(desktop.Args, "--library") ?? Path.Combine(AppSettings.Home, "library.db"),
                 Path.Combine(AppContext.BaseDirectory, "movies.db"),

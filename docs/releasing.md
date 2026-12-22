@@ -14,12 +14,14 @@ Builds from the source without a tag are called `0.x.0-dev`, after the next vers
 
 ## Making a release
 
-1. In `CHANGELOG.md`, move what is under `Unreleased` to a heading such as `## [0.2.0-beta.1] - 2027-01-31`.
-2. Merge that to `main` and wait for CI.
-3. Sign and push a tag: `git tag -s v0.2.0-beta.1 -m "Tapewright 0.2.0-beta.1"`, then `git push origin v0.2.0-beta.1`.
-4. The release workflow runs every test, builds the portable zip and the Store package, lists the licences of what they ship,
+1. Bring in the latest checked VHS editions: `pwsh tools/update-vhs-list.ps1 -Commit <sha>` with the newest commit of
+   [vhs-database](https://github.com/tapewrightapp/vhs-database), and commit `packaging/vhs-releases.*`.
+2. In `CHANGELOG.md`, move what is under `Unreleased` to a heading such as `## [0.2.0-beta.1] - 2027-01-31`.
+3. Merge that to `main` and wait for CI.
+4. Sign and push a tag: `git tag -s v0.2.0-beta.1 -m "Tapewright 0.2.0-beta.1"`, then `git push origin v0.2.0-beta.1`.
+5. The release workflow runs every test, builds the portable zip and the Store package, lists the licences of what they ship,
    [signs](signing.md) the zip's programs if that is set up, and makes a **draft** release with the changelog text and a SHA-256 checksum.
-5. Download the zip, try it on a tape, and publish the draft by hand. A finished version then also goes to the
+6. Download the zip, try it on a tape, and publish the draft by hand. A finished version then also goes to the
    [Microsoft Store](store.md), once that is set up.
 
 Running the workflow by hand builds the same zip without making a release.

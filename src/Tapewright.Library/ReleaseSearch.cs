@@ -20,35 +20,42 @@ public sealed class ReleaseSearch(IReadOnlyList<IReleaseSource> sources, FilmCat
 {
     private const int MostRivals = 30;
 
-    private readonly Dictionary<(string Key, bool Abroad), ReleaseResults> _remembered = [];
+    private readonly Dictionary<(string Key, bool Abroad, bool Online), ReleaseResults> _remembered = [];
 
     /// <summary>Checks whether any source covers these tapes, so that nothing is promised when none does.</summary>
-    public bool CanSearch(bool abroad) => sources.Any(s => abroad || !s.IsAbroad);
+    /// <param name="abroad">Whether tapes sold outside the US count.</param>
+    /// <param name="online">Whether services on the internet may be asked.</param>
+    public bool CanSearch(bool abroad, bool online = true) => sources.Any(s => Asks(s, abroad, online));
 
     /// <summary>Finds the editions of a film.</summary>
     /// <param name="title">The film.</param>
     /// <param name="abroad">Whether to look for tapes sold outside the US as well.</param>
     /// <param name="year">The year the film came out, if known. No tape of it can be older.</param>
+    /// <param name="film">The film's Wikidata number, if known. Editions that know theirs are matched by it, not by title.</param>
+    /// <param name="online">Whether services on the internet may be asked.</param>
     /// <param name="cancel">Stops looking.</param>
-    public Task<ReleaseResults> FindTitleAsync(string title, bool abroad = false, int? year = null, CancellationToken cancel = default)
+    public Task<ReleaseResults> FindTitleAsync(string title, bool abroad = false, int? year = null, long? film = null, bool online = true, CancellationToken cancel = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(title);
 
         // "The Lost World: Jurassic Park" has every word of "Jurassic Park", but is another film.
         string[] rivals = [.. (films?.Search(title, MostRivals) ?? []).Select(f => f.Title).Where(t => Matches(t, title) && !Matches(title, t))];
         return FindAsync(
-            $"{Simple(title)}|{year}",
+            $"{Simple(title)}|{year}|{film}",
             abroad,
+            online,
             source => source.FindTitleAsync(title.Trim(), cancel),
             (source, found) => [.. found
-                .Where(r => Matches(r.Title, title) && !IsSequel(r.Title, title) && !rivals.Any(rival => Matches(r.Title, rival)))
+                .Where(r => film is not null && r.FilmId is not null
+                    ? r.FilmId == film
+                    : Matches(r.Title, title) && !IsSequel(r.Title, title) && !rivals.Any(rival => Matches(r.Title, rival)))
                 .Select(r => r with { TitleAgrees = IsSame(r.Title, title), TitleDiffers = source.HasCleanTitles && !IsSame(r.Title, title), IsTooEarly = r.Year < year })],
             stopAtFirst: false,
             cancel);
     }
 
     /// <summary>Finds the tape with this barcode.</summary>
-    public Task<ReleaseResults> FindBarcodeAsync(string barcode, CancellationToken cancel = default)
+    public Task<ReleaseResults> FindBarcodeAsync(string barcode, bool online = true, CancellationToken cancel = default)
     {
         ArgumentNullException.ThrowIfNull(barcode);
         if (barcode.Length is < 8 or > 14 || !barcode.All(char.IsAsciiDigit))
@@ -56,7 +63,7 @@ public sealed class ReleaseSearch(IReadOnlyList<IReleaseSource> sources, FilmCat
             throw new ArgumentException("A barcode has 8 to 14 digits.", nameof(barcode));
         }
 
-        return FindAsync(barcode, !Studios.IsAmerican(barcode), source => source.FindBarcodeAsync(barcode, cancel), (_, found) => found, stopAtFirst: true, cancel);
+        return FindAsync(barcode, !Studios.IsAmerican(barcode), online, source => source.FindBarcodeAsync(barcode, cancel), (_, found) => found, stopAtFirst: true, cancel);
     }
 
     /// <summary>Checks that a found title has every word that was asked for.</summary>
@@ -124,23 +131,29 @@ public sealed class ReleaseSearch(IReadOnlyList<IReleaseSource> sources, FilmCat
         _ => $"{source} could not be reached.",
     };
 
+    private static bool Asks(IReleaseSource source, bool abroad, bool online) => (abroad || !source.IsAbroad) && (online || source.IsOffline);
+
+    // Several printings can share a barcode. Checked ones are told apart by their edition.
     private static string Key(Release release) =>
-        release.Barcode.Length > 0 ? release.Barcode.TrimStart('0') : $"{release.Edition}|{release.Year}|{release.Studio}";
+        release.Barcode.Length == 0 ? $"{release.Edition}|{release.Year}|{release.Studio}"
+        : release.IsChecked ? $"{release.Barcode.TrimStart('0')}|{release.Edition}"
+        : release.Barcode.TrimStart('0');
 
     private async Task<ReleaseResults> FindAsync(
         string key,
         bool abroad,
+        bool online,
         Func<IReleaseSource, Task<IReadOnlyList<Release>>> ask,
         Func<IReleaseSource, IReadOnlyList<Release>, IReadOnlyList<Release>> choose,
         bool stopAtFirst,
         CancellationToken cancel)
     {
-        if (_remembered.TryGetValue((key, abroad), out ReleaseResults? before))
+        if (_remembered.TryGetValue((key, abroad, online), out ReleaseResults? before))
         {
             return before;
         }
 
-        IReleaseSource[] asked = [.. sources.Where(s => abroad || !s.IsAbroad)];
+        IReleaseSource[] asked = [.. sources.Where(s => Asks(s, abroad, online))];
         var answers = new List<Answer>();
         if (stopAtFirst)
         {
@@ -172,7 +185,7 @@ public sealed class ReleaseSearch(IReadOnlyList<IReleaseSource> sources, FilmCat
         var results = new ReleaseResults(Merge(answers.SelectMany(a => a.Releases)), [.. answers.Select(a => a.Problem).OfType<string>()]);
         if (results.Problems.Count == 0)
         {
-            _remembered[(key, abroad)] = results;
+            _remembered[(key, abroad, online)] = results;
         }
 
         return results;
