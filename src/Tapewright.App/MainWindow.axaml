@@ -45,7 +45,7 @@
       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" WindowDecorationProperties.ElementRole="User">
         <RadioButton x:Name="RecordTab" Classes="nav" GroupName="nav" Content="Record" IsChecked="True" />
         <RadioButton x:Name="LibraryTab" Classes="nav" GroupName="nav" Content="Library" />
-        <RadioButton x:Name="ConversionsTab" Classes="nav" GroupName="nav" Content="Conversions" />
+        <RadioButton x:Name="ConversionsTab" Classes="nav" GroupName="nav" Content="Recordings" />
         <RadioButton x:Name="SettingsTab" Classes="nav" GroupName="nav" Content="Settings" />
       </StackPanel>
     </Grid>

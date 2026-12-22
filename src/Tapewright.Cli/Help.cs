@@ -24,6 +24,7 @@ internal static class Help
                                   Make the files from a recording. Takes --tape, --name, --folder and --no-wait.
         tapewright-cli check <master>
                                   Play a master again, to see whether it has changed since it was made.
+        tapewright-cli recordings List every recording, newest first, with its film and the files made from it.
         tapewright-cli tapes      List the tapes in your library.
         tapewright-cli add "<title> <year>"
                                   Add a tape to your library.

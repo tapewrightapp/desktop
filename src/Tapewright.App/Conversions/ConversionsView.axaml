@@ -24,8 +24,8 @@
   <Grid ColumnDefinitions="*,328" ColumnSpacing="40" Margin="24,12,32,24">
     <Grid RowDefinitions="Auto,*">
       <StackPanel Spacing="4" Margin="0,0,0,20">
-        <TextBlock Text="Conversions" FontSize="24" FontWeight="SemiBold" />
-        <TextBlock Classes="soft" Text="Each recording becomes a lossless master and a copy to watch. They keep going if you close this window." TextWrapping="Wrap" />
+        <TextBlock Text="Recordings" FontSize="24" FontWeight="SemiBold" />
+        <TextBlock Classes="soft" Text="Everything you have recorded, newest first, with the files made from each. Making files goes on if you close this window." TextWrapping="Wrap" />
       </StackPanel>
 
       <TextBlock Grid.Row="1" Classes="soft" IsVisible="{Binding IsEmpty}" VerticalAlignment="Center" HorizontalAlignment="Center"
@@ -33,27 +33,66 @@
 
       <ScrollViewer Grid.Row="1">
         <StackPanel Spacing="32">
+        <ItemsControl ItemsSource="{Binding Entries}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Spacing="20" Margin="0,0,16,0" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="v:RecordingEntry">
+            <Border Background="#16181B" CornerRadius="12" Padding="20,16">
+            <StackPanel Spacing="14">
+              <StackPanel Spacing="3">
+                <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <TextBlock Classes="soft" Text="{Binding Facts}" TextWrapping="Wrap" />
+              </StackPanel>
+
+              <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsEditing}">
+                <TextBox Text="{Binding NewName}" MinWidth="360" AutomationProperties.Name="New name" />
+                <Button Classes="primary" Content="Rename" Command="{Binding $parent[v:ConversionsView].((v:ConversionsViewModel)DataContext).SaveNameCommand}" CommandParameter="{Binding}" />
+                <Button Content="Cancel" Command="{Binding $parent[v:ConversionsView].((v:ConversionsViewModel)DataContext).CancelEditCommand}" CommandParameter="{Binding}" />
+              </StackPanel>
+
+              <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12" IsVisible="{Binding IsFinished}">
+                <TextBlock Classes="soft" Text="Film" VerticalAlignment="Center" />
+                <ComboBox Grid.Column="1" ItemsSource="{Binding Choices}" SelectedItem="{Binding Choice}" IsVisible="{Binding CanConvert}" MaxWidth="420" HorizontalAlignment="Left"
+                          AutomationProperties.Name="Film" ToolTip.Tip="The files are named after the film. It can change until files are made." />
+                <TextBlock Grid.Column="1" Text="{Binding FilmText}" IsVisible="{Binding !CanConvert}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="2" Classes="soft" Text="{Binding WholeText}" VerticalAlignment="Center" ToolTip.Tip="{Binding WholeTip}" />
+                <ToggleSwitch Grid.Column="3" IsChecked="{Binding IsWhole}" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6"
+                              AutomationProperties.Name="The whole tape" ToolTip.Tip="{Binding WholeTip}" />
+              </Grid>
+
+              <WrapPanel ItemSpacing="8" LineSpacing="8">
+                <Button AutomationProperties.Name="Watch" IsVisible="{Binding CanWatch}" Click="OnWatch" ToolTip.Tip="{Binding WatchTip}">
+                  <StackPanel Classes="label"><PathIcon Data="{StaticResource PlayIcon}" /><TextBlock Text="Watch" /></StackPanel>
+                </Button>
+                <Button Content="Open with…" IsVisible="{Binding CanOpenLossless}" Click="OnOpenWith"
+                        ToolTip.Tip="Opens the lossless master, or the recording, in a player you choose. VLC and mpv can play it." />
+                <Button AutomationProperties.Name="Show in folder" IsVisible="{Binding CanShowFolder}" Click="OnShowFolder">
+                  <StackPanel Classes="label"><PathIcon Data="{StaticResource FolderIcon}" /><TextBlock Text="Show in folder" /></StackPanel>
+                </Button>
+                <Button Content="Rename" IsVisible="{Binding CanEdit}"
+                        Command="{Binding $parent[v:ConversionsView].((v:ConversionsViewModel)DataContext).EditCommand}" CommandParameter="{Binding}" />
+                <Button Content="Make master and copies" IsVisible="{Binding CanConvert}" ToolTip.Tip="Makes what is chosen in Settings from this recording."
+                        Command="{Binding $parent[v:ConversionsView].((v:ConversionsViewModel)DataContext).ConvertEntryCommand}" CommandParameter="{Binding}" />
+              </WrapPanel>
+
         <ItemsControl ItemsSource="{Binding Jobs}" IsVisible="{Binding Jobs.Count}">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>
-              <StackPanel Spacing="32" Margin="0,0,16,0" />
+              <StackPanel Spacing="24" Margin="0,8,0,0" />
             </ItemsPanelTemplate>
           </ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="v:JobItem">
               <StackPanel Spacing="16">
-                <Grid ColumnDefinitions="*,Auto">
-                  <StackPanel Spacing="3">
-                    <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" />
-                    <TextBlock Classes="soft" Classes.attention="{Binding HasProblem}" Text="{Binding Summary}" TextWrapping="Wrap" />
-                  </StackPanel>
-                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
-                    <Button AutomationProperties.Name="Watch" IsVisible="{Binding CanWatch}" Click="OnWatch" ToolTip.Tip="Opens the finished copy in your video player. If it looks and sounds right, mark the tape as verified in the Library.">
-                      <StackPanel Classes="label"><PathIcon Data="{StaticResource PlayIcon}" /><TextBlock Text="Watch" /></StackPanel>
-                    </Button>
-                    <Button AutomationProperties.Name="Show in folder" IsVisible="{Binding HasFiles}" Click="OnShowFolder">
-                      <StackPanel Classes="label"><PathIcon Data="{StaticResource FolderIcon}" /><TextBlock Text="Show in folder" /></StackPanel>
-                    </Button>
+                <StackPanel Spacing="3">
+                  <TextBlock Text="{Binding KindText}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" />
+                  <TextBlock Classes="soft" Classes.attention="{Binding HasProblem}" Text="{Binding Summary}" TextWrapping="Wrap" />
+                </StackPanel>
+                <WrapPanel ItemSpacing="8" LineSpacing="8" Margin="0,-6,0,0">
                     <Button Content="Before/After" IsVisible="{Binding CanCompare}" ToolTip.Tip="Shows the same moment on the tape and in a finished copy."
                             Command="{Binding $parent[v:ConversionsView].((v:ConversionsViewModel)DataContext).CompareCommand}" CommandParameter="{Binding}" />
                     <Button Content="Try again" IsVisible="{Binding CanRetry}"
@@ -69,8 +108,7 @@
                             Command="{Binding $parent[v:ConversionsView].((v:ConversionsViewModel)DataContext).StopCommand}" CommandParameter="{Binding}" />
                     <Button Content="Clear" IsVisible="{Binding CanClear}" ToolTip.Tip="Takes this off the list. The files stay."
                             Command="{Binding $parent[v:ConversionsView].((v:ConversionsViewModel)DataContext).ClearCommand}" CommandParameter="{Binding}" />
-                  </StackPanel>
-                </Grid>
+                </WrapPanel>
 
                 <ItemsControl ItemsSource="{Binding Steps}">
                   <ItemsControl.ItemsPanel>
@@ -201,23 +239,11 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <StackPanel Spacing="12" Margin="0,0,16,0" IsVisible="{Binding HasRecordings}">
-          <TextBlock Text="Recordings to convert" FontSize="18" FontWeight="SemiBold" />
-          <ItemsControl ItemsSource="{Binding Recordings}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="v:RecordingItem">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="0,0,0,12">
-                  <StackPanel Spacing="3">
-                    <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
-                    <TextBlock Classes="soft" Text="{Binding Facts}" FontSize="13" TextWrapping="Wrap" />
-                  </StackPanel>
-                  <Button Grid.Column="1" Content="Convert" VerticalAlignment="Center"
-                          Command="{Binding $parent[v:ConversionsView].((v:ConversionsViewModel)DataContext).ConvertFoundCommand}" CommandParameter="{Binding}" />
-                </Grid>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </StackPanel>
+            </StackPanel>
+            </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
         </StackPanel>
       </ScrollViewer>
     </Grid>
@@ -231,6 +257,12 @@
       <TextBlock Text="Save to" FontWeight="SemiBold" Margin="0,14,0,0" />
       <TextBlock Classes="soft" Text="{Binding Settings.Folder}" TextWrapping="Wrap" />
       <TextBlock Classes="soft" FontSize="13" LineHeight="19" TextWrapping="Wrap" Text="Choose the folder and what to make in Settings." />
+      <TextBlock Text="Play with" FontWeight="SemiBold" Margin="0,14,0,0" />
+      <TextBlock Classes="soft" Text="{Binding Settings.PlayerText}" TextWrapping="Wrap" />
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button Content="Choose a player…" Click="OnChoosePlayer" />
+        <Button Content="Use the usual one" IsVisible="{Binding Settings.Player, Converter={x:Static ObjectConverters.IsNotNull}}" Command="{Binding Settings.ForgetPlayerCommand}" />
+      </StackPanel>
 
       <Button Classes="primary" Content="Convert a recording…" Click="OnConvert" Margin="0,18,0,0" />
       <TextBlock Classes="attention" Text="{Binding Problem}" TextWrapping="Wrap" FontSize="13" />

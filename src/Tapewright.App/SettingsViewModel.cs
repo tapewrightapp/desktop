@@ -199,9 +199,21 @@ public sealed partial class SettingsViewModel(string path) : ObservableObject
         set => Change(Current with { ShowDetails = value });
     }
 
+    /// <summary>Gets or sets the program that plays recordings and copies, or null for the one Windows uses.</summary>
+    public string? Player
+    {
+        get => Current.Player;
+        set => Change(Current with { Player = value });
+    }
+
+    public string PlayerText => Current.Player is { } player ? Path.GetFileNameWithoutExtension(player) : "The video player Windows uses";
+
+    [RelayCommand]
+    private void ForgetPlayer() => Player = null;
+
     /// <summary>Puts every choice back to how it started, except the folders and the answer about statistics.</summary>
     [RelayCommand]
-    private void Reset() => Change(new AppSettings { Folder = Current.Folder, BackupFolder = Current.BackupFolder, Watch = Current.Watch, SendStatistics = Current.SendStatistics, InstallId = Current.InstallId });
+    private void Reset() => Change(new AppSettings { Folder = Current.Folder, BackupFolder = Current.BackupFolder, Watch = Current.Watch, Player = Current.Player, SendStatistics = Current.SendStatistics, InstallId = Current.InstallId });
 
     [RelayCommand]
     private void StopBackups() => BackupFolder = null;

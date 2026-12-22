@@ -9,10 +9,7 @@ using Tapewright.Library;
 
 namespace Tapewright.App.Conversions;
 
-/// <summary>A recording that nothing has been made from yet.</summary>
-public sealed record RecordingItem(string Path, string Title, string Facts);
-
-/// <summary>Every conversion, running or finished. Each is its own program that keeps a status file.</summary>
+/// <summary>Every recording, with what is made from it. Each conversion is its own program that keeps a status file.</summary>
 public sealed partial class ConversionsViewModel : ObservableObject
 {
     // Measured on real tapes: 26 GB for the recording, 22 GB for the master and 1 GB for each copy.
@@ -21,6 +18,9 @@ public sealed partial class ConversionsViewModel : ObservableObject
     private readonly string _folder;
     private readonly LibraryViewModel _library;
     private readonly bool _isOpen;
+    private readonly RecordingNotes _notes;
+    private readonly Dictionary<string, RecordingEntry> _entries = new(StringComparer.OrdinalIgnoreCase);
+    private int _ticks;
 
     /// <param name="home">Where the app keeps its own files.</param>
     /// <param name="settings">The user's choices.</param>
@@ -28,6 +28,7 @@ public sealed partial class ConversionsViewModel : ObservableObject
     public ConversionsViewModel(string home, SettingsViewModel settings, LibraryViewModel library)
     {
         _folder = Directory.CreateDirectory(Path.Combine(home, "conversions")).FullName;
+        _notes = new RecordingNotes(Path.Combine(home, "recordings.json"));
         Settings = settings;
         string folder = Folder;
         settings.PropertyChanged += (_, _) =>
@@ -46,17 +47,15 @@ public sealed partial class ConversionsViewModel : ObservableObject
 
     public ObservableCollection<JobItem> Jobs { get; } = [];
 
-    /// <summary>Gets recordings in the folder that nothing has been made from yet.</summary>
-    public ObservableCollection<RecordingItem> Recordings { get; } = [];
+    /// <summary>Gets every recording, newest first, with what is made from it.</summary>
+    public ObservableCollection<RecordingEntry> Entries { get; } = [];
 
-    public bool HasRecordings => Recordings.Count > 0;
-
-    public bool IsEmpty => Jobs.Count == 0 && Recordings.Count == 0;
+    public bool IsEmpty => Entries.Count == 0;
 
     /// <summary>Gets the name of the tab, with how far the work is.</summary>
     public string TabText => Jobs.FirstOrDefault(j => j.IsWorking) is { } job
-        ? job.Status?.IsRecording == true ? "Conversions · live" : $"Conversions · {job.Percent:0}%"
-        : "Conversions";
+        ? job.Status?.IsRecording == true ? "Recordings · live" : $"Recordings · {job.Percent:0}%"
+        : "Recordings";
 
     [ObservableProperty]
     public partial string? Problem { get; set; }
@@ -69,9 +68,11 @@ public sealed partial class ConversionsViewModel : ObservableObject
     /// <summary>Reads what every converter has written. Call twice a second.</summary>
     public void Update()
     {
+        bool isNew = false;
         foreach (string path in Directory.EnumerateFiles(_folder, "*.json").Where(p => Jobs.All(j => j.Path != p)).Order())
         {
             Jobs.Insert(0, new JobItem(path) { Recording = RecordingOf(path) });
+            isNew = true;
         }
 
         foreach (JobItem job in Jobs.Where(j => j.IsWorking).ToList())
@@ -103,7 +104,7 @@ public sealed partial class ConversionsViewModel : ObservableObject
                 {
                     _library.MarkBackedUp(tape);
                 }
-                else if (status is { TapeId: { } made, Report: { } report })
+                else if (status is { TapeId: { } made, Report: { } report } && IsWhole(job))
                 {
                     _library.MarkRecorded(made, report);
                 }
@@ -115,8 +116,19 @@ public sealed partial class ConversionsViewModel : ObservableObject
             }
         }
 
-        OnPropertyChanged(nameof(IsEmpty));
+        // New recordings and finished ones are noticed every few seconds. The recorder can be started by another program.
+        if (isNew || _ticks++ % 6 == 0)
+        {
+            FindRecordings();
+        }
+
         OnPropertyChanged(nameof(TabText));
+    }
+
+    private bool IsWhole(JobItem job)
+    {
+        FindRecordings();
+        return !_entries.TryGetValue(KeyOf(job), out RecordingEntry? entry) || entry.IsWhole;
     }
 
     // Makes a note that only one program can make, and only once. So undoing the mark by hand stays undone too.
@@ -169,45 +181,159 @@ public sealed partial class ConversionsViewModel : ObservableObject
     }
 
     /// <summary>Makes files from a recording that is already finished.</summary>
-    public void Convert(string recording) => Convert(recording, _library.FindFor(Path.GetFileNameWithoutExtension(recording)), null);
+    public void Convert(string recording) => Convert(recording, FilmOf(recording), null);
 
     internal void Convert(string recording, Tape? tape, string? name)
     {
-        Start(recording, FreeName(tape?.PlexName ?? name ?? Path.GetFileNameWithoutExtension(recording)), tape);
+        Start(recording, FreeName(tape?.PlexName ?? name ?? Path.GetFileNameWithoutExtension(recording), recording), tape);
     }
 
-    /// <summary>Lists Tapewright's recordings that nothing has been made from yet.</summary>
+    /// <summary>Returns the tape a recording is of: the one the user chose, or the one its name matches.</summary>
+    internal Tape? FilmOf(string recording) => _notes.Of(recording) switch
+    {
+        { NoFilm: true } => null,
+        { TapeId: { } id } => _library.Everything.Select(t => t.Tape).FirstOrDefault(t => t.Id == id),
+        _ => _library.FindFor(Path.GetFileNameWithoutExtension(recording)),
+    };
+
+    /// <summary>Returns which recording a conversion, check or backup belongs to.</summary>
+    private string KeyOf(JobItem job)
+    {
+        if (job.Kind == JobKind.Conversion)
+        {
+            return job.Source ?? job.Path;
+        }
+
+        string? master = job.Source;
+        return Jobs.FirstOrDefault(j => j.Kind == JobKind.Conversion && master is not null && string.Equals(j.Master, master, StringComparison.OrdinalIgnoreCase)) is { } made
+            ? KeyOf(made)
+            : master ?? job.Path;
+    }
+
+    /// <summary>Lists every recording, with the conversions of each.</summary>
     [RelayCommand]
     internal void FindRecordings()
     {
-        Recordings.Clear();
-        var used = Jobs.Select(j => j.Recording).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var found = new List<string>();
         try
         {
-            // The recorder always leaves its timing log beside a recording, which tells it from other videos.
-            foreach (string path in new[] { Folder, Path.Combine(Folder, "Recordings") }.Where(Directory.Exists)
-                .SelectMany(f => Directory.EnumerateFiles(f, "*.mkv")).Order(StringComparer.CurrentCultureIgnoreCase)
-                .Where(p => !used.Contains(p) && File.Exists(Path.ChangeExtension(p, ".frames.txt")) && !GrowingFile.IsBeingWritten(p)))
-            {
-                string name = Path.GetFileNameWithoutExtension(path);
-                Tape? tape = _library.FindFor(name);
-                Recordings.Add(new RecordingItem(
-                    path,
-                    name.Split(" {")[0],
-                    $"{new FileInfo(path).Length / 1e9:0.#} GB, {(tape is null ? "not in your library" : $"matches {tape.Title} in your library")}"));
-            }
+            found.AddRange(new[] { Folder, Path.Combine(Folder, "Recordings") }.Where(Directory.Exists)
+                .SelectMany(f => Directory.EnumerateFiles(f, "*.mkv")).Where(RecordingFile.IsRecording));
         }
         catch (Exception problem) when (problem is IOException or UnauthorizedAccessException)
         {
             Problem = $"{Folder} could not be read. {problem.Message}";
         }
 
-        OnPropertyChanged(nameof(HasRecordings));
+        ILookup<string, JobItem> jobs = Jobs.ToLookup(KeyOf, StringComparer.OrdinalIgnoreCase);
+        var keys = found.Concat(jobs.Select(g => g.Key)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        foreach (string gone in _entries.Keys.Except(keys, StringComparer.OrdinalIgnoreCase).ToList())
+        {
+            Entries.Remove(_entries[gone]);
+            _entries.Remove(gone);
+        }
+
+        Tape[] tapes = [.. _library.Everything.Select(t => t.Tape)];
+        foreach (string key in keys)
+        {
+            if (!_entries.TryGetValue(key, out RecordingEntry? entry))
+            {
+                entry = new RecordingEntry(key) { WholeChosen = ChooseWhole, FilmChosen = ChooseFilm };
+                _entries[key] = entry;
+            }
+
+            entry.Show([.. jobs[key]]);
+            bool isRecording = entry.Jobs.Any(j => j.Status?.IsRecording == true && j.IsWorking) || (File.Exists(key) && GrowingFile.IsBeingWritten(key));
+            entry.Refresh(_notes.Of(key), FilmOf(key), isRecording, tapes);
+        }
+
+        // Newest first. Moves only what is out of place, so that the screen does not jump.
+        List<RecordingEntry> order = [.. _entries.Values.OrderByDescending(e => e.Recorded)];
+        for (int i = 0; i < order.Count; i++)
+        {
+            int at = Entries.IndexOf(order[i]);
+            if (at < 0)
+            {
+                Entries.Insert(i, order[i]);
+            }
+            else if (at != i)
+            {
+                Entries.Move(at, i);
+            }
+        }
+
         OnPropertyChanged(nameof(IsEmpty));
     }
 
     [RelayCommand]
-    private void ConvertFound(RecordingItem recording) => Convert(recording.Path);
+    private void ConvertEntry(RecordingEntry entry) => Convert(entry.Path);
+
+    [RelayCommand]
+    private static void Edit(RecordingEntry entry) => (entry.NewName, entry.IsEditing) = (entry.Name, true);
+
+    [RelayCommand]
+    private static void CancelEdit(RecordingEntry entry) => entry.IsEditing = false;
+
+    /// <summary>Gives a recording, and the files beside it, the name the user typed.</summary>
+    [RelayCommand]
+    private void SaveName(RecordingEntry entry)
+    {
+        string name = string.Concat(entry.NewName.Where(c => !Path.GetInvalidFileNameChars().Contains(c))).Trim(' ', '.');
+        entry.IsEditing = false;
+        if (name.Length == 0 || name == entry.Name || !entry.CanEdit)
+        {
+            return;
+        }
+
+        string target = Path.Combine(Path.GetDirectoryName(entry.Path)!, name + ".mkv");
+        if (File.Exists(target))
+        {
+            Problem = $"There is already a recording called {name}.";
+            return;
+        }
+
+        try
+        {
+            string old = entry.Path;
+            string renamed = RecordingFile.Rename(old, name);
+            _notes.Move(old, renamed);
+            _entries.Remove(old);
+            _entries[renamed] = entry;
+            entry.Renamed(renamed);
+            Problem = null;
+            FindRecordings();
+        }
+        catch (Exception problem) when (problem is IOException or UnauthorizedAccessException)
+        {
+            Problem = $"The recording could not be renamed. {problem.Message}";
+        }
+    }
+
+    private void ChooseFilm(RecordingEntry entry, Tape? tape)
+    {
+        RecordingNote note = _notes.Of(entry.Path);
+        _notes.Keep(entry.Path, note with { TapeId = tape?.Id, NoFilm = tape is null });
+        FindRecordings();
+    }
+
+    /// <summary>Keeps whether a recording holds the whole tape. Only a whole tape marks its film as recorded.</summary>
+    private void ChooseWhole(RecordingEntry entry, bool isWhole)
+    {
+        _notes.Keep(entry.Path, _notes.Of(entry.Path) with { Whole = isWhole });
+        if (entry.Film is { } film && entry.Jobs.FirstOrDefault(j => j is { Kind: JobKind.Conversion, Status: { Finished: true, Report: not null } }) is { Status.Report: { } report })
+        {
+            if (isWhole)
+            {
+                _library.MarkRecorded(film.Id, report);
+            }
+            else if (!_entries.Values.Any(e => e != entry && e.IsWhole && e.Film?.Id == film.Id && e.Jobs.Any(j => j.Kind == JobKind.Conversion && j.Status?.Finished == true)))
+            {
+                _library.MarkNotRecorded(film.Id);
+            }
+        }
+
+        FindRecordings();
+    }
 
     /// <summary>Deletes a recording whose master has passed every check. The user must press twice.</summary>
     [RelayCommand]
@@ -224,8 +350,15 @@ public sealed partial class ConversionsViewModel : ObservableObject
         {
             if (job.CanDeleteRecording)
             {
-                File.Delete(job.Recording!);
+                string recording = job.Recording!;
+                File.Delete(recording);
+                foreach (string end in RecordingFile.Companions.Where(e => File.Exists(Path.ChangeExtension(recording, e))))
+                {
+                    File.Delete(Path.ChangeExtension(recording, end));
+                }
+
                 job.Recording = null;
+                FindRecordings();
             }
         }
         catch (Exception problem) when (problem is IOException or UnauthorizedAccessException)
@@ -242,10 +375,12 @@ public sealed partial class ConversionsViewModel : ObservableObject
     }
 
     /// <summary>Returns a name that no recording, master or copy has yet.</summary>
-    public string FreeName(string name)
+    /// <param name="name">The name wanted.</param>
+    /// <param name="own">The recording the files are made from, which may have that name already.</param>
+    public string FreeName(string name, string? own = null)
     {
         string free = name;
-        for (int take = 2; File.Exists(RecordingPath(free)) || File.Exists(Path.Combine(Folder, ConversionRequest.MastersFolder, free + ".mkv"))
+        for (int take = 2; (File.Exists(RecordingPath(free)) && !string.Equals(RecordingPath(free), own, StringComparison.OrdinalIgnoreCase)) || File.Exists(Path.Combine(Folder, ConversionRequest.MastersFolder, free + ".mkv"))
             || Directory.Exists(Path.Combine(Folder, ConversionRequest.PlexFolder, free)); take++)
         {
             free = $"{name} - take {take}";

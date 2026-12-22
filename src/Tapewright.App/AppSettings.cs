@@ -89,6 +89,9 @@ public sealed record AppSettings
     /// <summary>Gets a value indicating whether to show technical details of conversions.</summary>
     public bool ShowDetails { get; set; }
 
+    /// <summary>Gets the program that plays recordings and copies, or null for the one Windows uses.</summary>
+    public string? Player { get; set; }
+
     /// <summary>Gets a value indicating whether the advanced encoder settings are in view.</summary>
     public bool ShowAdvanced { get; set; }
 

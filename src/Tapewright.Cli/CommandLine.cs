@@ -139,6 +139,7 @@ internal sealed class CommandLine : IDisposable
         "convert" => ConvertAsync(),
         "check" => CheckAsync(),
         "tapes" => Task.FromResult(ListTapes()),
+        "recordings" => Task.FromResult(ListRecordings()),
         "add" => Task.FromResult(AddTape()),
         "devices" => DevicesAsync(),
         "setup" => SetUpAsync(),
@@ -420,6 +421,37 @@ internal sealed class CommandLine : IDisposable
         }
 
         _screen.Result(Library.Everything.Select(t => t.Tape));
+        return Fine;
+    }
+
+    private int ListRecordings()
+    {
+        var recordings = new ConversionsViewModel(_home, _settings, Library);
+        foreach (RecordingEntry entry in recordings.Entries)
+        {
+            _screen.Say(entry.Title);
+            _screen.Say($"    {entry.Facts}");
+            _screen.Say($"    {entry.FilmText}, {entry.WholeText.ToLowerInvariant()}{(entry.Made.Any() ? $", {entry.Made.Count()} files made" : string.Empty)}");
+            _screen.Say($"    {entry.Path}");
+        }
+
+        if (recordings.Entries.Count == 0)
+        {
+            _screen.Say($"There are no recordings in {recordings.Folder} yet.");
+        }
+
+        _screen.Result(recordings.Entries.Select(e => new
+        {
+            e.Path,
+            e.Title,
+            e.Recorded,
+            Seconds = e.Length?.TotalSeconds,
+            TapeId = e.Film?.Id,
+            e.IsWhole,
+            RecordingExists = e.Exists,
+            e.IsBeingRecorded,
+            Files = e.Made,
+        }));
         return Fine;
     }
 

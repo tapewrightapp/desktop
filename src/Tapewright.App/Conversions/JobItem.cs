@@ -4,6 +4,14 @@ using Tapewright.Core.Conversion;
 
 namespace Tapewright.App.Conversions;
 
+/// <summary>What a converter was asked to do.</summary>
+public enum JobKind
+{
+    Conversion,
+    Check,
+    Backup,
+}
+
 /// <summary>The files being made for one tape.</summary>
 public sealed partial class JobItem(string path) : ObservableObject
 {
@@ -11,6 +19,25 @@ public sealed partial class JobItem(string path) : ObservableObject
 
     /// <summary>Gets the status file the converter writes.</summary>
     public string Path { get; } = path;
+
+    /// <summary>Gets what it was asked to do.</summary>
+    public JobKind Kind { get; } = File.Exists(path + ".args") ? File.ReadLines(path + ".args").FirstOrDefault() switch
+    {
+        "--check" => JobKind.Check,
+        "--backup" => JobKind.Backup,
+        _ => JobKind.Conversion,
+    } : JobKind.Conversion;
+
+    /// <summary>Gets what it was asked to do, as a heading.</summary>
+    public string KindText => Kind switch
+    {
+        JobKind.Check => "Master checked again",
+        JobKind.Backup => "Backup of the master",
+        _ => "Master and copies",
+    };
+
+    /// <summary>Gets the file it was given: the recording for a conversion, the master for a check or backup.</summary>
+    internal string? Source => File.Exists(Path + ".args") && File.ReadAllLines(Path + ".args") is [_, string source, ..] ? source : null;
 
     public ObservableCollection<StepItem> Steps { get; } = [];
 

@@ -6,6 +6,11 @@ Based on [Keep a Changelog](https://keepachangelog.com), using [Semantic Version
 
 ### Added
 
+- A Recordings screen in place of Conversions. It lists every recording, newest first, also those with no film, with how long
+  each is, how it stopped, and what was made from it. Each says whether it holds the whole tape or a part: one that stopped
+  before the end of the tape, or is shorter than the film, is a part, and only a whole tape marks its film as recorded. A
+  recording can be renamed and given a film until files are made from it. Watch plays a copy in your own player, which can
+  be chosen there, and Open with plays the lossless file in another. `tapewright-cli recordings` lists them too.
 - A command line, `tapewright-cli`, that records, converts and checks tapes without opening a window. It comes with the app,
   shares its settings and library, and can be used while the app is open. See [the command line](docs/command-line.md).
 - The Record screen shows which sound track the VCR plays: Hi-Fi stereo, one sound on both sides, or the mono linear track.

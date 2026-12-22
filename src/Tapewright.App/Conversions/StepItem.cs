@@ -4,7 +4,7 @@ using Tapewright.Core.Conversion;
 
 namespace Tapewright.App.Conversions;
 
-/// <summary>One step on the Conversions screen.</summary>
+/// <summary>One step of making files, on the Recordings screen.</summary>
 public sealed partial class StepItem(string name) : ObservableObject
 {
     public string Name { get; } = name;

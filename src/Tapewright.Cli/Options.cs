@@ -23,6 +23,7 @@ internal sealed class Options
         ["convert"] = ["--tape=", "--name=", "--folder=", "--no-wait"],
         ["check"] = ["--no-wait"],
         ["tapes"] = [],
+        ["recordings"] = [],
         ["add"] = [],
         ["devices"] = [],
         ["setup"] = ["--download"],

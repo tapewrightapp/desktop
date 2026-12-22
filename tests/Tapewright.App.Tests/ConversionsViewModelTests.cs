@@ -38,7 +38,7 @@ public sealed class ConversionsViewModelTests : IDisposable
         Assert.Equal("The Lion King (1994)", job.Title);
         Assert.Equal("25%", job.Steps[0].Summary);
         Assert.Equal("About 5 minutes left", job.Summary); // 75 minutes of tape at 15 times playing speed.
-        Assert.Equal("Conversions · 25%", _screen.TabText);
+        Assert.Equal("Recordings · 25%", _screen.TabText);
         Assert.False(job.CanClear);
     }
 
@@ -48,7 +48,7 @@ public sealed class ConversionsViewModelTests : IDisposable
         JobItem job = Show(Status() with { IsRecording = true });
 
         Assert.Equal("75 minutes behind the tape", job.Steps[0].Summary);
-        Assert.Equal("Conversions · live", _screen.TabText);
+        Assert.Equal("Recordings · live", _screen.TabText);
     }
 
     [Fact]
@@ -122,15 +122,100 @@ public sealed class ConversionsViewModelTests : IDisposable
     }
 
     [Fact]
-    public void Recordings_nobody_has_converted_are_listed()
+    public void Every_recording_is_listed_with_its_film()
     {
         string path = Recorded("The Lion King (1994)");
         File.WriteAllText(Path.Combine(_screen.Folder, "Recordings", "holiday.mkv"), "not ours");
         _screen.FindRecordings();
 
-        RecordingItem found = Assert.Single(_screen.Recordings);
-        Assert.Equal((path, "The Lion King (1994)"), (found.Path, found.Title));
-        Assert.Contains("matches The Lion King", found.Facts, StringComparison.Ordinal);
+        RecordingEntry found = Assert.Single(_screen.Entries);
+        Assert.Equal((path, "The Lion King (1994)", Tape.Id), (found.Path, found.Title, found.Film?.Id));
+        Assert.True(found.CanConvert);
+        Assert.True(found.IsWhole); // Recorded before Tapewright noted how recordings end.
+        Assert.Equal(path, found.ToWatch);
+    }
+
+    [Fact]
+    public void A_recording_stopped_early_is_a_part_of_the_tape_and_does_not_mark_the_film()
+    {
+        string recording = Recorded("The Lion King (1994)", seconds: 64, end: "you");
+        File.WriteAllLines(Path.Combine(_home, "conversions", "1.json.args"), ["--convert", recording]);
+        var report = new TapeReport("1", DateTimeOffset.UtcNow, 10, 0, [], new Dictionary<string, string>(), "ab");
+        Show(Status() with { Finished = true, TapeId = Tape.Id, Report = report });
+
+        RecordingEntry entry = Assert.Single(_screen.Entries);
+        Assert.Equal((false, "Part of the tape"), (entry.IsWhole, entry.WholeText));
+        Assert.Contains("1:04 · ", entry.Facts, StringComparison.Ordinal);
+        Assert.Contains("Stopped by you", entry.Facts, StringComparison.Ordinal);
+        Assert.Null(Tape.Recorded);
+        Assert.False(entry.CanConvert);
+
+        entry.IsWhole = true;
+        Assert.NotNull(Tape.Recorded);
+        entry.IsWhole = false;
+        Assert.Null(Tape.Recorded);
+        Assert.False(new ConversionsViewModel(_home, _settings, _library).Entries.Single().IsWhole); // Remembered.
+    }
+
+    [Fact]
+    public void A_recording_that_reached_the_end_of_the_tape_is_whole()
+    {
+        Recorded("Holiday", seconds: 5, end: "tape");
+        _screen.FindRecordings();
+        RecordingEntry entry = Assert.Single(_screen.Entries);
+        Assert.Equal((true, null), (entry.IsWhole, entry.Film));
+        Assert.Contains("Stopped at the end of the tape", entry.Facts, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_recording_can_be_renamed_and_given_a_film_until_files_are_made()
+    {
+        string recording = Recorded("Tape 2026-12-21 22.39", seconds: 5, end: "you");
+        _screen.FindRecordings();
+        RecordingEntry entry = Assert.Single(_screen.Entries);
+        Assert.Null(entry.Film);
+
+        entry.Choice = entry.Choices.Single(c => c.Tape?.Id == Tape.Id);
+        Assert.Equal(Tape.Id, _screen.FilmOf(recording)?.Id);
+        _screen.EditCommand.Execute(entry);
+        entry.NewName = "Lion King: the first minute";
+        _screen.SaveNameCommand.Execute(entry);
+
+        string renamed = Path.Combine(_screen.Folder, "Recordings", "Lion King the first minute.mkv");
+        Assert.Equal(renamed, Assert.Single(_screen.Entries).Path);
+        Assert.False(File.Exists(recording));
+        Assert.True(File.Exists(Path.ChangeExtension(renamed, ".frames.txt")) && File.Exists(Path.ChangeExtension(renamed, ".end.txt")));
+        Assert.Equal(Tape.Id, _screen.FilmOf(renamed)?.Id); // The film went with it.
+
+        entry.Choice = entry.Choices[0];
+        Assert.Null(_screen.FilmOf(renamed));
+    }
+
+    [Fact]
+    public void Checks_and_backups_are_shown_with_the_recording_their_master_came_from()
+    {
+        string recording = Recorded("Film"), master = Path.Combine(_home, "Film - Master.mkv");
+        File.WriteAllText(master, "frames");
+        var report = new TapeReport("1", DateTimeOffset.UtcNow, 10, 0, [], new Dictionary<string, string>(), "ab");
+        string conversions = Path.Combine(_home, "conversions");
+        File.WriteAllLines(Path.Combine(conversions, "1.json.args"), ["--convert", recording]);
+        (Status() with { Finished = true, Files = [master], Report = report }).Write(Path.Combine(conversions, "1.json"));
+        File.WriteAllLines(Path.Combine(conversions, "2.json.args"), ["--check", master]);
+        (Status() with { Finished = true }).Write(Path.Combine(conversions, "2.json"));
+        _screen.Update();
+        _screen.FindRecordings();
+
+        RecordingEntry entry = Assert.Single(_screen.Entries);
+        Assert.Equal(["Master checked again", "Master and copies"], entry.Jobs.Select(j => j.KindText).Order().Reverse());
+        Assert.Equal(master, entry.Lossless);
+    }
+
+    [Fact]
+    public void The_length_comes_from_the_end_of_the_timing_log()
+    {
+        string recording = Recorded("Film", seconds: 3725);
+        Assert.Equal(3725, RecordingFile.LengthOf(recording)!.Value.TotalSeconds, 1);
+        Assert.Null(RecordingFile.LengthOf(Path.Combine(_home, "none.mkv")));
     }
 
     [Fact]
@@ -223,12 +308,23 @@ public sealed class ConversionsViewModelTests : IDisposable
         Assert.Equal(new AppSettings { ShowDetails = true }, AppSettings.Load(path));
     }
 
-    private string Recorded(string name)
+    private string Recorded(string name, int seconds = 0, string? end = null)
     {
         string path = _screen.RecordingPath(name);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, "frames");
-        File.WriteAllText(Path.ChangeExtension(path, ".frames.txt"), "times");
+        // As ffmpeg writes it: a header, then video (0) and sound (1) packets with their times.
+        string[] times = seconds == 0 ? ["times"] :
+        [
+            "#tb 0: 1/90000", "#tb 1: 1/48000",
+            .. Enumerable.Range(0, 300).SelectMany(i => new[] { $"0, {(seconds * 90000L) - ((299 - i) * 3003),10}, 0, 3003, 512, 0x0", $"1, {i * 2400,10}, 0, 2400, 9600, 0x0" }),
+        ];
+        File.WriteAllLines(Path.ChangeExtension(path, ".frames.txt"), times);
+        if (end is not null)
+        {
+            File.WriteAllText(Path.ChangeExtension(path, ".end.txt"), end);
+        }
+
         return path;
     }
 

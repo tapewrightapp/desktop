@@ -68,5 +68,5 @@ internal sealed class Screen(bool isJson, TextWriter output, TextWriter errors, 
     }
 
     // Older consoles cannot show these.
-    private static string Plain(string text) => text.Replace("…", "...", StringComparison.Ordinal).Replace('–', '-').Replace('×', 'x');
+    private static string Plain(string text) => text.Replace("…", "...", StringComparison.Ordinal).Replace(" · ", ", ", StringComparison.Ordinal).Replace('–', '-').Replace('×', 'x');
 }

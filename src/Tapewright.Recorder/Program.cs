@@ -299,6 +299,23 @@ foreach (string line in log.ReadNew())
 
 timing.Finish();
 live?.Publish(Status(stopReason));
+try
+{
+    // The app reads this to tell a whole tape from a part of one.
+    File.WriteAllText(Path.ChangeExtension(output, ".end.txt"), stopReason switch
+    {
+        "end of tape" => "tape",
+        "stopped by you" => "you",
+        "time limit reached" => "limit",
+        "disk almost full" => "disk",
+        "the capture card stopped sending pictures" => "card",
+        _ => "unexpected",
+    });
+}
+catch (Exception problem) when (problem is IOException or UnauthorizedAccessException)
+{
+    Console.Error.WriteLine($"Could not note how the recording ended. {problem.Message}");
+}
 
 if (!File.Exists(timingLog))
 {

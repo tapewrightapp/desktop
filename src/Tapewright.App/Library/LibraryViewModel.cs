@@ -206,6 +206,18 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>Takes the mark off a tape whose only recording turned out to be a part of it.</summary>
+    internal void MarkNotRecorded(long id)
+    {
+        if (_all.FirstOrDefault(t => t.Tape.Id == id) is { } item)
+        {
+            _library.SetRecorded(id, false);
+            item.Tape = _library.All().First(t => t.Id == id);
+            item.Report = null;
+            Refresh();
+        }
+    }
+
     /// <summary>Reads a tape again that another Tapewright has marked.</summary>
     internal void ReadAgain(long id)
     {

@@ -38,7 +38,7 @@ public sealed class CommandLineTests : IDisposable
     public async Task Help_lists_every_option_that_people_need()
     {
         Assert.Equal(0, await RunAsync());
-        foreach (string word in new[] { "--tape", "--folder", "--detach", "--json", " stop ", " status ", " convert ", " check ", " tapes ", " add ", " devices ", " setup " })
+        foreach (string word in new[] { "--tape", "--folder", "--detach", "--json", " stop ", " status ", " convert ", " check ", " tapes ", " recordings ", " add ", " devices ", " setup " })
         {
             Assert.Contains(word, _output.ToString(), StringComparison.Ordinal);
         }
@@ -53,6 +53,28 @@ public sealed class CommandLineTests : IDisposable
         using var tapes = JsonDocument.Parse(_output.ToString());
         JsonElement tape = Assert.Single(tapes.RootElement.EnumerateArray());
         Assert.Equal(("Our Summer", 1991), (tape.GetProperty("title").GetString(), tape.GetProperty("year").GetInt32()));
+    }
+
+    [Fact]
+    public async Task Recordings_are_listed_with_their_film_and_length()
+    {
+        string folder = Path.Combine(_home, "tapes"), recording = Path.Combine(folder, "Recordings", "Our Summer (1991).mkv");
+        _ = new SettingsViewModel(Path.Combine(_home, "settings.json")) { Folder = folder };
+        Assert.Equal(0, await RunAsync("recordings"));
+        Assert.Contains("There are no recordings in", _output.ToString(), StringComparison.Ordinal);
+
+        Assert.Equal(0, await RunAsync("add", "Our Summer 1991"));
+        Directory.CreateDirectory(Path.GetDirectoryName(recording)!);
+        File.WriteAllText(recording, "frames");
+        File.WriteAllLines(Path.ChangeExtension(recording, ".frames.txt"), ["#tb 0: 1/90000", "0, 5400000, 5400000, 3003, 512, 0x0"]);
+        File.WriteAllText(Path.ChangeExtension(recording, ".end.txt"), "you");
+        _output.GetStringBuilder().Clear();
+        Assert.Equal(0, await RunAsync("recordings", "--json"));
+
+        using var recordings = JsonDocument.Parse(_output.ToString());
+        JsonElement found = Assert.Single(recordings.RootElement.EnumerateArray());
+        Assert.Equal((recording, 60.0, false), (found.GetProperty("path").GetString(), found.GetProperty("seconds").GetDouble(), found.GetProperty("isWhole").GetBoolean()));
+        Assert.Equal(JsonValueKind.Number, found.GetProperty("tapeId").ValueKind);
     }
 
     [Fact]

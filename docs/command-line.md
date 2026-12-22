@@ -26,6 +26,7 @@ says what the checks found. `tapewright-cli help` lists everything.
 | `tapewright-cli status` | Shows the recording, and the files being made |
 | `tapewright-cli stop` | Stops the recording, and keeps everything up to there |
 | `tapewright-cli convert tape.mkv` | Makes the files from a recording you already have |
+| `tapewright-cli recordings` | Lists every recording, with its film and the files made from it |
 | `tapewright-cli record --simulate 20 --folder C:\Temp\test` | Tries it all with a test pattern, without a VCR |
 
 ## Together with the app
