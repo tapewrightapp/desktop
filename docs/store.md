@@ -22,9 +22,9 @@ Only the owner can do these, in this order.
       Tapewright. Policy 10.14 wants a company account if people would take the name for a business, so never write as if a
       company is behind it.
 - [x] Fill in the payout and tax forms. Done in December 2026.
-- [x] Reserve the name Tapewright, and copy three values from *Product identity* to repository variables:
-      `STORE_IDENTITY_NAME` (Package/Identity/Name), `STORE_PUBLISHER` (the one starting with `CN=`) and
-      `STORE_PUBLISHER_NAME`. Customers see the last one. The Store ID is `9N442CK2B3LJ`.
+- [x] Reserve the name Tapewright, and copy three values from *Product identity*: `STORE_IDENTITY_NAME`
+      (Package/Identity/Name) and `STORE_PUBLISHER` (the one starting with `CN=`) as repository secrets, which keeps them out
+      of the public build logs, and `STORE_PUBLISHER_NAME` as a variable. Customers see the last one. The Store ID is `9N442CK2B3LJ`.
 - [ ] Push a version tag. Download the `store` artifact of its Release run.
 - [ ] Make the first submission by hand with that file and [the listing below](#the-first-submission). Microsoft does not allow the first one
       to be automated.

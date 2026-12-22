@@ -52,7 +52,7 @@ jobs:
         run: ./tools/package.ps1 -Version $env:VERSION -Complete -Only Folder
         env:
           VERSION: ${{ steps.version.outputs.version }}
-          TELEMETRYDECK_APP_ID: ${{ vars.TELEMETRYDECK_APP_ID }}
+          TELEMETRYDECK_APP_ID: ${{ secrets.TELEMETRYDECK_APP_ID }}
           TELEMETRYDECK_NAMESPACE: ${{ vars.TELEMETRYDECK_NAMESPACE }}
       # Only for the portable zip, and only once it is set up. See docs/signing.md.
       - name: Sign our own programs
@@ -90,8 +90,8 @@ jobs:
         run: ./tools/package-store.ps1 -Version $env:VERSION
         env:
           VERSION: ${{ steps.version.outputs.version }}
-          STORE_IDENTITY_NAME: ${{ vars.STORE_IDENTITY_NAME }}
-          STORE_PUBLISHER: ${{ vars.STORE_PUBLISHER }}
+          STORE_IDENTITY_NAME: ${{ secrets.STORE_IDENTITY_NAME }}
+          STORE_PUBLISHER: ${{ secrets.STORE_PUBLISHER }}
           STORE_PUBLISHER_NAME: ${{ vars.STORE_PUBLISHER_NAME }}
       - name: Install, open, certify and remove the Store package
         run: ./tools/test-store-package.ps1 -Package (Get-Item artifacts/package/*.msix).FullName -Certify

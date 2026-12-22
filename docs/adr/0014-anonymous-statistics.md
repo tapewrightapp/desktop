@@ -16,8 +16,9 @@ they use it for, and what breaks. [PRIVACY.md](../../PRIVACY.md#anonymous-statis
 - **Nothing free-form.** Only fixed words, yes or no, and ranges. Times are cut to the hour before sending. The message of an error
   is never sent, because it often holds a file name.
 - **No package.** There is no TelemetryDeck SDK for .NET, and one request to [its interface](https://telemetrydeck.com/docs/ingest/v3/) is enough.
-- **Only official builds.** The release workflow adds the address from the repository variables `TELEMETRYDECK_APP_ID` and
-  `TELEMETRYDECK_NAMESPACE`. Neither is a secret. Forks and own builds send nothing, so they cannot disturb the figures either.
+- **Only official builds.** The release workflow adds the address from the repository secret `TELEMETRYDECK_APP_ID` and
+  the variable `TELEMETRYDECK_NAMESPACE`. The app ID is not truly secret, since it is inside every official build, but as
+  a secret it stays out of the public build logs. Forks and own builds send nothing, so they cannot disturb the figures either.
 
 ## Crashes
 

@@ -25,7 +25,8 @@ Only the owner can do these. [Microsoft's instructions](https://learn.microsoft.
       Certificate Profile Signer* on that profile, and nothing else. The secret expires, so note the date.
 - [ ] On GitHub, add the repository secrets `SIGNING_TENANT_ID`, `SIGNING_CLIENT_ID` and `SIGNING_CLIENT_SECRET`.
 - [ ] Add the repository variables `SIGNING_ENDPOINT` (the address of the region, such as `https://eus.codesigning.azure.net/`),
-      `SIGNING_ACCOUNT` and `SIGNING_PROFILE`. `SIGNING_ACCOUNT` turns signing on.
+      `SIGNING_ACCOUNT` and `SIGNING_PROFILE`. `SIGNING_ACCOUNT` turns signing on. Variables show in the public build logs. These names are
+      also in every signed program's certificate, so that is harmless.
 
 The next release then signs our own programs, stops if a signature is not valid, and says so in its notes. The programs of
 others in the zip stay as their makers shipped them.
