@@ -85,7 +85,9 @@ See [getting help](SUPPORT.md), [measurements](docs/diagnostics.md) and
 
 ## Licence
 
-[Mozilla Public License 2.0](LICENSE). The [name and logo](TRADEMARKS.md) are separate. Tapewright runs
+Source-available under the [PolyForm Strict License 1.0.0](LICENSE): you may read the code, build it and use it for any
+non-commercial purpose, but not change it or share copies. The Microsoft Store copy may be used for anything, business
+included. The [name and logo](TRADEMARKS.md) are separate. Tapewright runs
 [FFmpeg](https://ffmpeg.org) as a separate program with its own licence. See
 [how dependencies are handled](docs/adr/0004-distribution-and-licensing.md) and [codecs](docs/adr/0011-codecs.md). Only
 digitize tapes you have the right to copy.

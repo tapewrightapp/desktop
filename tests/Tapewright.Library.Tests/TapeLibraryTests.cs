@@ -72,6 +72,22 @@ public sealed class TapeLibraryTests : IDisposable
         Assert.Equal([1, 2], library.Cover(7));
         library.Remove(7);
         Assert.Null(library.Cover(7));
+
+        // The old form is kept, for going back to an older version, and a new library makes no such copy.
+        using (var before = new SqliteConnection($"Data Source={Database}.before-upgrade-1.backup;Pooling=False"))
+        {
+            before.Open();
+            using SqliteCommand command = before.CreateCommand();
+            command.CommandText = "SELECT (SELECT user_version FROM pragma_user_version), (SELECT title FROM tape)";
+            using SqliteDataReader row = command.ExecuteReader();
+            row.Read();
+            Assert.Equal((1L, "Aladdin"), (row.GetInt64(0), row.GetString(1)));
+        }
+
+        using (new TapeLibrary(Path.Combine(Path.GetDirectoryName(Database)!, "new.db")))
+        {
+            Assert.Single(Directory.GetFiles(Path.GetDirectoryName(Database)!, "*before-upgrade*"));
+        }
     }
 
     [Fact]

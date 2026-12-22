@@ -17,7 +17,7 @@ called "Tapewright (test)" and step 2 is skipped.
 
 Only the owner can do these, in this order.
 
-- [ ] Make the source code public. The MPL requires it, and the workflow refuses to submit before that.
+- [ ] Make the source code public. Every version sold can be read, as promised, and the workflow refuses to submit before that.
 - [x] Register at [storedeveloper.microsoft.com](https://storedeveloper.microsoft.com). Done in December 2026, as an individual developer with the publisher name
       Tapewright. Policy 10.14 wants a company account if people would take the name for a business, so never write as if a
       company is behind it.
@@ -51,17 +51,18 @@ To change the price, change the variable.
 >
 > Tested with the I-O DATA GV-USB2. Other capture devices may work but have not been tested.
 >
-> Tapewright is made by an independent developer and is open source. The same program is free to download and build at github.com/tapewrightapp/desktop. The Store
-> version is installed and updated for you.
+> Tapewright is made by an independent developer, and its source code can be read at github.com/tapewrightapp/desktop. A free portable copy for
+> non-commercial use is there too. The Store version is installed and updated for you, and may be used for anything, business included.
 >
 > Record only tapes that you have the right to copy.
 
-**Licence terms.** Do not leave this empty. Microsoft's standard terms would apply, and they forbid copying and reverse
-engineering, which the MPL allows. Use:
+**Licence terms.** Do not leave this empty. The Store copy may be used for business too, which the code's licence alone
+does not allow. Use:
 
-> Tapewright is licensed under the Mozilla Public License 2.0: https://mozilla.org/MPL/2.0/. The source code of each
-> version is at https://github.com/tapewrightapp/desktop. Nothing in these terms limits your rights under that licence.
-> Other components have their own licences, listed in the app under Settings, About Tapewright, Third-party notices.
+> You may install and use this copy of Tapewright on your devices for any purpose, personal or business. You may not
+> sell, share or change it. Its source code can be read at https://github.com/tapewrightapp/desktop, under the PolyForm
+> Strict License 1.0.0, which does not limit this licence. Other components have their own licences, listed in the app
+> under Settings, About Tapewright, Third-party notices. The app comes as is, without warranty, as far as the law allows.
 
 **Privacy policy.** Required for every desktop app, and it must name the [anonymous statistics](adr/0014-anonymous-statistics.md). Link to the published copy of [PRIVACY.md](../PRIVACY.md).
 
@@ -83,7 +84,7 @@ name and no price.
 
 | Part | Licence | In the package |
 |---|---|---|
-| Tapewright | MPL 2.0 | `LICENSE.txt`, and `SOURCE.txt` with where to get the source |
+| Tapewright | PolyForm Strict 1.0.0, and the Store terms above for the Store copy | `LICENSE.txt`, and `SOURCE.txt` with where to read the source |
 | .NET, Avalonia, Skia, SQLite and the other libraries | Mostly MIT, Apache 2.0 and BSD | Every one in `THIRD-PARTY-NOTICES.txt`, made from what is really shipped |
 | Inter typeface | SIL Open Font License 1.1 | The same file |
 | ONNX Runtime, Real-ESRGAN | MIT, BSD 3-Clause | Their own files |

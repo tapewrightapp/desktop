@@ -1,6 +1,7 @@
 # 12. One app, a portable build here, and the MPL
 
-Status: accepted, 2026-12-19. Replaces the distribution part of [ADR 4](0004-distribution-and-licensing.md).
+Status: accepted, 2026-12-19. Replaces the distribution part of [ADR 4](0004-distribution-and-licensing.md). The licence
+part is replaced by [ADR 15](0015-source-available-licence.md).
 
 ## Decision
 

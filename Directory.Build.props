@@ -9,6 +9,6 @@
     <Version>0.1.0-dev</Version>
     <Product>Tapewright</Product>
     <Company>Tapewright</Company>
-    <PackageLicenseExpression>MPL-2.0</PackageLicenseExpression>
+    <!-- PolyForm Strict 1.0.0, in LICENSE. It has no SPDX identifier. -->
   </PropertyGroup>
 </Project>

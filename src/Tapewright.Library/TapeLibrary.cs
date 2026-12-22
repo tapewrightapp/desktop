@@ -111,7 +111,7 @@ public sealed class TapeLibrary : IAnswerStore, IDisposable
             _db.Open();
             Run("PRAGMA journal_mode = WAL");
             BackUp(path + ".backup");
-            Upgrade();
+            Upgrade(path);
         }
         catch
         {
@@ -311,12 +311,22 @@ public sealed class TapeLibrary : IAnswerStore, IDisposable
         return (long)command.ExecuteScalar()!;
     }
 
-    private void Upgrade()
+    private void Upgrade(string path)
     {
         long version = Version();
         if (version > Steps.Length)
         {
             throw new InvalidDataException("This library was made by a newer version of Tapewright.");
+        }
+
+        // A copy in the old form, kept for good, so that going back to an older version loses nothing.
+        string before = string.Create(CultureInfo.InvariantCulture, $"{path}.before-upgrade-{version}.backup");
+        if (version > 0 && version < Steps.Length && !File.Exists(before))
+        {
+            string unfinished = before + ".new";
+            File.Delete(unfinished);
+            Run("VACUUM INTO $path", ("$path", unfinished));
+            File.Move(unfinished, before);
         }
 
         // Rebuilding a table would otherwise delete the covers that belong to it.

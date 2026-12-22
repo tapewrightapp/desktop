@@ -4,11 +4,10 @@ The [licence](LICENSE) covers the code. It does not cover the name "Tapewright" 
 
 You are welcome to:
 
-- say that something works with, is based on, or is a review of Tapewright;
-- share unchanged copies of an official release under its name;
-- build the app from this repository for yourself.
+- say that something works with, or is a review of, Tapewright;
+- link to the official downloads.
 
-If you share a changed version, please give it another name and logo, so that nobody takes it for an official
-release. The logo files are in `assets` and `packaging`.
+The licence does not allow sharing copies or changed versions, under this name or any other. The logo files are in
+`assets` and `packaging`.
 
 Official releases come only from this organization, and from stores that [tapewright.app](https://tapewright.app) links to.

@@ -3,7 +3,8 @@
 - Branch from `main`; open a pull request for every change. `main` must always build.
 - Use [Conventional Commits](https://www.conventionalcommits.org), such as `feat: detect end of tape`.
 - Sign your commits.
-- Contributions are under the [Mozilla Public License 2.0](LICENSE), like the rest of the code.
+- The code can be read, but the [licence](LICENSE) does not let others change or share it, so code from outside is not
+  accepted. Bug reports and ideas are welcome as issues.
 - Add tests for behaviour you change, and run `dotnet test` and `dotnet format --verify-no-changes`.
 - Say "frame" for one image of a video, and use the official name of everything technical, with a plain explanation
   beside it or when pointing at it.

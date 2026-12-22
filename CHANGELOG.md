@@ -6,6 +6,8 @@ Based on [Keep a Changelog](https://keepachangelog.com), using [Semantic Version
 
 ### Added
 
+- Before a new version converts the library to a newer form, it keeps a copy in the old form, so going back loses nothing.
+- The Store app waits until it is closed before updating, so an update never stops a recording (Windows 11 24H2 and later).
 - A tape's own picture can be dropped onto it or pasted with Ctrl+V, as well as chosen from a file, and removed again.
 - A Recordings screen in place of Conversions. It lists every recording, newest first, also those with no film, with how long
   each is, how it stopped, and what was made from it. Each says whether it holds the whole tape or a part: one that stopped
@@ -31,6 +33,8 @@ Based on [Keep a Changelog](https://keepachangelog.com), using [Semantic Version
 
 ### Changed
 
+- The licence is now the PolyForm Strict License 1.0.0: the code can be read and used for non-commercial purposes, but not
+  changed or shared. The Microsoft Store copy may be used for anything.
 - One switch turns the sound off, for watching and for recording, and the app remembers it. It is the speaker button beside
   the volume, or the M key, and the volume is kept. "Listen while recording" is gone. It did nothing until a recording
   started, and the recording could then turn the sound on by itself.

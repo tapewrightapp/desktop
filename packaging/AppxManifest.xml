@@ -5,13 +5,16 @@
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
   xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
   xmlns:desktop4="http://schemas.microsoft.com/appx/manifest/desktop/windows10/4"
+  xmlns:uap17="http://schemas.microsoft.com/appx/manifest/uap/windows10/17"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
-  IgnorableNamespaces="uap uap5 desktop4 rescap">
+  IgnorableNamespaces="uap uap5 uap17 desktop4 rescap">
   <Identity Name="#IDENTITY#" Publisher="#PUBLISHER#" Version="#VERSION#" ProcessorArchitecture="x64" />
   <Properties>
     <DisplayName>#NAME#</DisplayName>
     <PublisherDisplayName>#PUBLISHERNAME#</PublisherDisplayName>
     <Logo>images\StoreLogo.png</Logo>
+    <!-- An update waits until Tapewright is closed, so it never stops a recording. Windows 11 24H2 and later. -->
+    <uap17:UpdateWhileInUse>defer</uap17:UpdateWhileInUse>
   </Properties>
   <Dependencies>
     <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />

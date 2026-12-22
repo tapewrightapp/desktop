@@ -56,7 +56,7 @@ Set-Content "$folder/THIRD-PARTY-NOTICES.txt" $notices
 Copy-Item "$root/LICENSE" "$folder/LICENSE.txt"
 Copy-Item "$root/TRADEMARKS.md" "$folder/TRADEMARKS.txt"
 Copy-Item "$root/PRIVACY.md" "$folder/PRIVACY.txt"
-Set-Content "$folder/SOURCE.txt" "The source code of this version is at https://github.com/tapewrightapp/desktop/tree/$($Version -match "-dev" ? "main" : "v$Version")"
+Set-Content "$folder/SOURCE.txt" "The source code of this version can be read at https://github.com/tapewrightapp/desktop/tree/$($Version -match "-dev" ? "main" : "v$Version")"
 
 Remove-Item "$folder/*.pdb"
 if ($Only -ne 'Folder') { Compress-Folder }

@@ -9,7 +9,7 @@ foreach ($name in 'PRODUCT_ID', 'PRICE_ID', 'TENANT_ID', 'SELLER_ID', 'CLIENT_ID
 # An update always sets the price again, and without a valid one the Store makes the app free.
 if ($env:STORE_PRICE_ID -cnotmatch '^Tier\d+$') { throw 'STORE_PRICE_ID must be a price tier, such as Tier1072' }
 
-# The MPL lets us sell the program only if its source is there for everyone who gets it.
+# The code of every version sold can be read, as promised (ADR 15).
 if ((gh repo view --json visibility --jq .visibility) -ne 'PUBLIC') { throw 'The source code is not public, so this version may not be sold yet.' }
 
 $work = (New-Item -ItemType Directory (Join-Path ([IO.Path]::GetTempPath()) "store-$([guid]::NewGuid())")).FullName
