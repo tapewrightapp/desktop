@@ -29,6 +29,8 @@ try {
     }
 
     $installed = Get-AppxPackage $identity.Name
+    # The publisher's short code would otherwise show in the public build log.
+    if ($env:GITHUB_ACTIONS) { "::add-mask::$($installed.PublisherId)" }
     Start-Process explorer.exe "shell:AppsFolder\$($installed.PackageFamilyName)!App"
     $mine = { Get-Process Tapewright -ErrorAction Ignore | Where-Object { $_.Path -like "$($installed.InstallLocation)*" } }
     $end = (Get-Date).AddSeconds(60)
