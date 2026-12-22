@@ -4,6 +4,9 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    ignore:
+      # Must match the native DirectML runtime that tools/get-upscaler.ps1 downloads. Update both together, by hand.
+      - dependency-name: Microsoft.ML.OnnxRuntime.Managed
   - package-ecosystem: github-actions
     directory: /
     schedule:

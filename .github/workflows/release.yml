@@ -16,8 +16,8 @@ jobs:
       run:
         shell: pwsh
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
       - name: Read the version
@@ -36,14 +36,14 @@ jobs:
       - name: Get the upscaler
         run: ./tools/get-upscaler.ps1
       # Wikidata is often too busy. Its answers are kept, also from a failed build, so that a new try only asks for the rest.
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v6
         with:
           path: .local/wikidata
           key: film-list-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: film-list-
       - name: Build the film list
         run: python tools/build-catalogue.py .local/movies.db --answers .local/wikidata
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@v6
         if: always() && hashFiles('.local/wikidata/*.csv') != ''
         with:
           path: .local/wikidata
@@ -97,19 +97,19 @@ jobs:
         run: ./tools/test-store-package.ps1 -Package (Get-Item artifacts/package/*.msix).FullName -Certify
         timeout-minutes: 15
       # Not part of the GitHub release. The Store workflow takes exactly this file.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: store
           path: artifacts/package/*.msix
           compression-level: 0
           retention-days: 90
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: portable
           path: artifacts/package/*.zip*
           compression-level: 0
           retention-days: 7
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: github.ref_type == 'tag'
         with:
           name: notes
@@ -123,7 +123,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: "[np]o*"
           merge-multiple: true

@@ -21,7 +21,7 @@ Only the owner can do these, in this order.
 - [x] Register at [storedeveloper.microsoft.com](https://storedeveloper.microsoft.com). Done in December 2026, as an individual developer with the publisher name
       Tapewright. Policy 10.14 wants a company account if people would take the name for a business, so never write as if a
       company is behind it.
-- [ ] Fill in the payout and tax forms.
+- [x] Fill in the payout and tax forms. Done in December 2026.
 - [x] Reserve the name Tapewright, and copy three values from *Product identity* to repository variables:
       `STORE_IDENTITY_NAME` (Package/Identity/Name), `STORE_PUBLISHER` (the one starting with `CN=`) and
       `STORE_PUBLISHER_NAME`. Customers see the last one. The Store ID is `9N442CK2B3LJ`.

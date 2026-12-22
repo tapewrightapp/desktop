@@ -36,6 +36,8 @@ Based on [Keep a Changelog](https://keepachangelog.com), using [Semantic Version
 
 ### Changed
 
+- Updated SQLite, the .NET tensor library, the test tools and the build actions. ONNX Runtime stays at the version of its
+  graphics-card part, which must match.
 - The licence is now the PolyForm Strict License 1.0.0: the code can be read and used for non-commercial purposes, but not
   changed or shared. The Microsoft Store copy may be used for anything.
 - One switch turns the sound off, for watching and for recording, and the app remembers it. It is the speaker button beside

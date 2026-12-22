@@ -23,7 +23,7 @@ jobs:
     timeout-minutes: 60
     environment: store
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Send to the Store
         shell: pwsh
         run: ./tools/submit-store.ps1 -Tag $env:TAG
